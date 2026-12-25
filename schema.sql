@@ -51,6 +51,12 @@ CREATE TABLE external_ids (
 
 CREATE INDEX external_ids_lookup ON external_ids (system, value, title_id);
 
+CREATE TABLE discovery_cache (
+    scope TEXT PRIMARY KEY NOT NULL,
+    refreshed_at INTEGER NOT NULL,
+    results TEXT NOT NULL
+);
+
 CREATE TABLE memberships (
     parent_id TEXT NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
     member_id TEXT NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
