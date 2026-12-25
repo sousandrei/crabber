@@ -1,0 +1,15 @@
+[workspace]
+resolver = "3"
+
+[workspace.lints.clippy]
+pedantic = "warn"
+
+[package]
+name = "crabber"
+version = "0.1.0"
+edition = "2024"
+
+[lints]
+workspace = true
+
+[dependencies]

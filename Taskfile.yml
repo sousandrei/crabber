@@ -1,0 +1,20 @@
+version: '3'
+
+tasks:
+  check:
+    desc: Check formatting, lint, compile and test the workspace
+    cmds:
+      - cargo fmt --all -- --check
+      - cargo clippy --locked --workspace --all-targets -- -D warnings
+      - cargo build --locked --workspace
+      - cargo test --locked --workspace
+
+  deps:
+    desc: Check for unused Rust dependencies
+    cmds:
+      - cargo machete
+
+  coverage:
+    desc: Report test coverage with cargo-llvm-cov
+    cmds:
+      - cargo llvm-cov --workspace --summary-only

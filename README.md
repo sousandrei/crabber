@@ -1,0 +1,16 @@
+# Crabber
+
+Crabber is a self-hosted companion for Jellyfin. It aims to bring the everyday tasks of Seerr, Radarr, Sonarr, Prowlarr and Cleanuparr into a single application.
+
+**Early development.** The repository currently contains a Rust starter. The service and web interface are still to come.
+
+## How it will work
+
+1. Connect your Jellyfin server, choose a media folder and add a download client and compatible indexer.
+2. Browse or search for a movie or series, choose a quality preset and select **Download**.
+3. Follow progress in Crabber and select **Watch** to open Jellyfin.
+4. Remove downloads yourself or set a retention policy to recover space automatically.
+
+Crabber will run as a single executable or Docker container. You will need Jellyfin and either qBittorrent for torrents or SABnzbd for Usenet. Existing Jellyfin media stays outside Crabber's cleanup rules.
+
+For local development, see [Contributing](CONTRIBUTING.md).
