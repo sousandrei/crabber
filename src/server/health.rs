@@ -13,7 +13,7 @@ impl Readiness {
         self.0.store(ready, Ordering::Relaxed);
     }
 
-    fn status(&self) -> StatusCode {
+    pub(super) fn status(&self) -> StatusCode {
         if self.0.load(Ordering::Relaxed) {
             StatusCode::OK
         } else {

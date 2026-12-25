@@ -1,5 +1,6 @@
 mod health;
 mod settings;
+mod shutdown;
 
 use std::time::Duration;
 
@@ -9,7 +10,7 @@ use axum::{
     extract::{MatchedPath, Request},
     response::Response,
 };
-use tokio::net::TcpListener;
+use tokio::{net::TcpListener, sync::oneshot};
 use tower::ServiceBuilder;
 use tower_http::{
     request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer},
@@ -35,13 +36,25 @@ pub(crate) async fn run(settings: Server) -> Result<()> {
 
     let readiness = Readiness::default();
     let app = router(readiness.clone());
+    let signal = shutdown::signal().context("cannot register shutdown handlers")?;
+
+    let (stop, stopping) = oneshot::channel();
+    let server = axum::serve(listener, app)
+        .with_graceful_shutdown(async move {
+            let _ = stopping.await;
+        })
+        .into_future();
+    tokio::pin!(server);
 
     readiness.set(true);
     tracing::info!(%address, "HTTP server listening");
 
-    axum::serve(listener, app)
-        .await
-        .context("HTTP server failed")
+    tokio::select! {
+        result = &mut server => return result.context("HTTP server failed"),
+        () = signal => {}
+    }
+
+    shutdown::drain(&readiness, stop, server).await
 }
 
 fn router(readiness: Readiness) -> Router {
