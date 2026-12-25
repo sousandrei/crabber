@@ -1,4 +1,5 @@
 mod resolution;
+mod series;
 use super::*;
 use crate::media::{
     Audience, CollectionId, CollectionKind, MediaId, MediaKind, Membership, Metadata, ReleaseDates,

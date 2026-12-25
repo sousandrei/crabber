@@ -1,6 +1,7 @@
 mod memberships;
 mod metadata;
 mod resolution;
+mod series;
 #[cfg(test)]
 mod tests;
 mod types;

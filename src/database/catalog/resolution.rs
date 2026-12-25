@@ -11,27 +11,7 @@ impl Database {
     /// Fails for a reused provisional ID, invalid stored data or database errors.
     pub async fn resolve_or_insert(&self, title: &Title) -> Result<Resolution> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
-        let matches = candidates(&mut tx, title).await?;
-        let result = resolve(title, &matches);
-
-        match result {
-            Resolution::Created(_) => {
-                if !matches.is_empty() {
-                    tracing::warn!("external identifier spans different kinds or audiences");
-                }
-                insert_title(&mut tx, title).await?;
-            }
-            Resolution::Matched(id) => {
-                write_ids(&mut tx, &id.to_string(), &title.external_ids).await?;
-            }
-            Resolution::Ambiguous => {
-                tracing::warn!(
-                    candidates = matches.len(),
-                    "conflicting external identifiers"
-                );
-            }
-        }
-
+        let result = resolve_title(&mut tx, title).await?;
         tx.commit().await?;
         Ok(result)
     }
@@ -47,6 +27,31 @@ impl Database {
         tx.commit().await?;
         Ok(())
     }
+}
+
+pub(super) async fn resolve_title(db: &mut SqliteConnection, title: &Title) -> Result<Resolution> {
+    let matches = candidates(&mut *db, title).await?;
+    let result = resolve(title, &matches);
+
+    match result {
+        Resolution::Created(_) => {
+            if !matches.is_empty() {
+                tracing::warn!("external identifier spans different kinds or audiences");
+            }
+            insert_title(&mut *db, title).await?;
+        }
+        Resolution::Matched(id) => {
+            write_ids(&mut *db, &id.to_string(), &title.external_ids).await?;
+        }
+        Resolution::Ambiguous => {
+            tracing::warn!(
+                candidates = matches.len(),
+                "conflicting external identifiers"
+            );
+        }
+    }
+
+    Ok(result)
 }
 
 async fn candidates(db: &mut SqliteConnection, title: &Title) -> Result<Vec<Candidate>> {

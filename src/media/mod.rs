@@ -3,6 +3,7 @@ mod identity;
 mod membership;
 mod metadata;
 mod resolution;
+mod series;
 
 pub use resolution::Resolution;
 pub(crate) use resolution::{Candidate, resolve};
@@ -12,6 +13,7 @@ use std::collections::BTreeSet;
 pub use identity::{CollectionId, ExternalId, InvalidId, MediaId, TitleId};
 pub use membership::{InvalidMembership, Membership};
 pub use metadata::{Audience, Metadata, ReleaseDates};
+pub use series::{Season, Series};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MediaKind {

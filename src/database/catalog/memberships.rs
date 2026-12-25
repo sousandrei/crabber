@@ -12,18 +12,7 @@ impl Database {
         let child = lookup_item(&mut tx, membership.member).await?;
         Membership::new(parent, child, membership.position)?;
 
-        let parent_id = membership.parent.to_string();
-        let member_id = membership.member.to_string();
-        let position = membership.position.map(i64::from);
-        sqlx::query!(
-            "INSERT INTO memberships (parent_id, member_id, position) VALUES (?, ?, ?)
-             ON CONFLICT(parent_id, member_id) DO UPDATE SET position = excluded.position",
-            parent_id,
-            member_id,
-            position
-        )
-        .execute(&mut *tx)
-        .await?;
+        write(&mut tx, membership).await?;
         tx.commit().await?;
         Ok(())
     }
@@ -54,4 +43,20 @@ impl Database {
             })
             .collect()
     }
+}
+
+pub(super) async fn write(db: &mut sqlx::SqliteConnection, membership: Membership) -> Result<()> {
+    let parent_id = membership.parent.to_string();
+    let member_id = membership.member.to_string();
+    let position = membership.position.map(i64::from);
+    sqlx::query!(
+        "INSERT INTO memberships (parent_id, member_id, position) VALUES (?, ?, ?)
+             ON CONFLICT(parent_id, member_id) DO UPDATE SET position = excluded.position",
+        parent_id,
+        member_id,
+        position
+    )
+    .execute(db)
+    .await?;
+    Ok(())
 }
