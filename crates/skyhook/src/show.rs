@@ -66,5 +66,21 @@ pub struct Image {
 #[derive(Debug, Deserialize)]
 pub struct Rating {
     pub count: Option<u32>,
+    #[serde(deserialize_with = "rating_value")]
     pub value: f64,
+}
+
+// Skyhook sends decimal values as strings as well as JSON numbers.
+fn rating_value<'de, D: serde::Deserializer<'de>>(input: D) -> Result<f64, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Value {
+        Decimal(f64),
+        Text(String),
+    }
+
+    match Value::deserialize(input)? {
+        Value::Decimal(value) => Ok(value),
+        Value::Text(value) => value.parse().map_err(serde::de::Error::custom),
+    }
 }

@@ -11,12 +11,12 @@ async fn client() -> Client {
         .route("/v2/tvdb/search/", get(|uri: axum::http::Uri| async move {
             match uri.query() {
                 Some("language=eng&term=A+%26+B") => r#"[{"tvdbId":2},{"tvdbId":1}]"#,
-                Some("language=eng&term=tmdb%3A95396") => r#"[{"tvdbId":371980,"seasons":[{"seasonNumber":0}]}]"#,
+                Some("language=eng&term=tmdb%3A95396") => r#"[{"tvdbId":371980,"rating":{"value":8.6},"seasons":[{"seasonNumber":0}]}]"#,
                 _ => "invalid query",
             }
         }))
         .route("/v2/tvdb/shows/eng/371980/official", get(|| async {
-            r#"{"tvdbId":371980,"episodes":[{"tvdbId":10872740,"tvdbShowId":371980,"seasonNumber":0,"episodeNumber":11}]}"#
+            r#"{"tvdbId":371980,"rating":{"count":12,"value":"8.6"},"episodes":[{"tvdbId":10872740,"tvdbShowId":371980,"seasonNumber":0,"episodeNumber":11}]}"#
         }))
         .route("/v2/tvdb/shows/eng/1/official", get(|| async { r#"{"tvdbId":2}"# }))
         .route("/v2/tvdb/shows/eng/2/official", get(|| async {
@@ -50,6 +50,10 @@ async fn search_encodes_terms_and_details_supply_episodes() {
     let show = &results[0];
     assert!(show.episodes.is_empty());
     let detail = client.details(show.tvdb_id).await.unwrap();
+    assert_eq!(
+        detail.rating.unwrap().value,
+        show.rating.as_ref().unwrap().value
+    );
     assert_eq!(
         detail.episodes[0].season_number,
         show.seasons[0].season_number
