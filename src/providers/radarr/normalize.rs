@@ -1,27 +1,8 @@
+use crate::providers::{date, imdb, nonempty};
 use radarr::Movie;
-use time::{Date, format_description::well_known::Iso8601};
 
 use super::Error;
 use crate::media::{Audience, ExternalId, Item, MediaId, MediaKind, Metadata, ReleaseDates, Title};
-
-fn nonempty(value: Option<String>) -> Option<String> {
-    value.filter(|text| !text.trim().is_empty())
-}
-
-fn date(value: Option<&str>) -> Option<Date> {
-    let day = value?.split('T').next()?;
-    Date::parse(day, &Iso8601::DATE)
-        .ok()
-        .filter(|d| d.year() > 1)
-}
-
-fn imdb(value: &str) -> bool {
-    value.strip_prefix("tt").is_some_and(|digits| {
-        !digits.is_empty()
-            && digits.bytes().all(|b| b.is_ascii_digit())
-            && digits.bytes().any(|b| b != b'0')
-    })
-}
 
 pub(super) fn normalize(movie: Movie) -> Result<Title, Error> {
     let mut ids =

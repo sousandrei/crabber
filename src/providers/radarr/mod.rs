@@ -9,9 +9,10 @@ use crabber_http::{Limits, Metrics};
 use radarr::{Client, Movie};
 
 use self::normalize::normalize;
+use super::{Source, store};
 use crate::{
     CatalogError, Database,
-    media::{Audience, InvalidId, Resolution, Title},
+    media::{InvalidId, Title},
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -26,12 +27,7 @@ pub enum Error {
     MissingTitle,
 }
 
-#[derive(Debug)]
-pub enum MovieResult {
-    Stored(Title),
-    /// Display separately. Its provisional ID does not refer to a stored title.
-    Ambiguous(Title),
-}
+pub type MovieResult = super::ProviderResult<Title>;
 
 #[derive(Clone)]
 pub struct Radarr {
@@ -67,13 +63,8 @@ impl Radarr {
     /// Fails if the provider, normalization or catalog operation fails.
     pub async fn details(&self, id: NonZeroU32) -> Result<Option<MovieResult>, Error> {
         let title = normalize(self.client.movie(id).await?)?;
-        store(&self.database, title, Source::Details).await
+        Ok(store(&self.database, title, Source::Details).await?)
     }
-}
-
-enum Source {
-    List,
-    Details,
 }
 
 async fn store_list(db: &Database, movies: Vec<Movie>) -> Result<Vec<MovieResult>, Error> {
@@ -92,25 +83,4 @@ async fn store_list(db: &Database, movies: Vec<Movie>) -> Result<Vec<MovieResult
         }
     }
     Ok(results)
-}
-
-async fn store(db: &Database, title: Title, source: Source) -> Result<Option<MovieResult>, Error> {
-    if title.audience != Audience::General {
-        return Ok(None);
-    }
-
-    let result = match db.resolve_or_insert(&title).await? {
-        Resolution::Created(_) => MovieResult::Stored(title),
-        Resolution::Ambiguous => MovieResult::Ambiguous(title),
-        Resolution::Matched(id) => {
-            let mut stored = db.title(id).await?.ok_or(CatalogError::MissingTitle)?;
-            // Sparse lists must not replace previously fetched details.
-            if matches!(source, Source::Details) || stored.metadata.title.is_empty() {
-                db.update_metadata(id, &title.metadata).await?;
-                stored.metadata = title.metadata;
-            }
-            MovieResult::Stored(stored)
-        }
-    };
-    Ok(Some(result))
 }

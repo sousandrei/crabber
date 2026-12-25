@@ -1,5 +1,5 @@
 use super::*;
-use crate::media::ExternalId;
+use crate::media::{Audience, ExternalId};
 use serde_json::{from_value, json};
 
 #[test]

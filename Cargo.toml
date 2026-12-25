@@ -41,6 +41,7 @@ prometheus-client.workspace = true
 radarr = { version = "0.1.0", path = "crates/radarr" }
 rusqlite = { version = "0.43", default-features = false, features = ["backup"] }
 serde = { workspace = true, features = ["derive"] }
+skyhook = { version = "0.1.0", path = "crates/skyhook" }
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate", "time"] }
 tempfile = "3"
 thiserror.workspace = true
