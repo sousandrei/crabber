@@ -15,7 +15,7 @@ pub use membership::{InvalidMembership, Membership};
 pub use metadata::{Audience, Metadata, ReleaseDates};
 pub use series::{Season, Series};
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum MediaKind {
     Movie,
     Episode,
@@ -23,7 +23,7 @@ pub enum MediaKind {
     Scene,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum CollectionKind {
     Series,
     Season,
@@ -31,7 +31,7 @@ pub enum CollectionKind {
     Specials,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Item {
     Media(MediaId, MediaKind),
     Collection(CollectionId, CollectionKind),
@@ -47,7 +47,7 @@ impl Item {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Title {
     pub item: Item,
     pub audience: Audience,

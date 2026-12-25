@@ -1,0 +1,69 @@
+use super::{
+    Discovery, Error, Page, Source,
+    request::{Action, Request, audience},
+};
+use crate::{
+    media::{CollectionKind, Item, MediaKind, Title, TitleId},
+    providers::Mode,
+};
+
+impl Discovery {
+    /// Resolve details from a Crabber ID. Use the existing membership APIs for seasons and episodes.
+    ///
+    /// # Errors
+    /// Fails for disabled modes, inaccessible titles, unsupported identities or storage errors.
+    pub async fn details(&self, id: TitleId, mode: Mode) -> Result<Page, Error> {
+        self.cache.authorize(mode)?;
+        let db = &self.cache.db;
+        let title = db
+            .title(id)
+            .await?
+            .filter(|t| t.audience == audience(mode))
+            .ok_or(Error::Unavailable)?;
+        let mut requests = Vec::new();
+        let mut add = |source, value| {
+            requests.push(Request {
+                mode,
+                source,
+                action: Action::Details(id, value),
+            });
+        };
+
+        if let Some(primary) = db.primary_anime_id(id).await? {
+            add(Source::AniList, primary);
+            if let Item::Collection(series, CollectionKind::Series) = title.item
+                && mode == Mode::General
+                && db.members(series).await?.is_empty()
+                && let Some(tvdb) = external(&title, "tvdb")
+            {
+                add(Source::Skyhook, tvdb);
+            }
+        } else {
+            let (source, system) = match (mode, title.item) {
+                (Mode::General, Item::Media(_, MediaKind::Movie)) => (Source::Radarr, "tmdb"),
+                (Mode::General, Item::Collection(_, CollectionKind::Series)) => {
+                    (Source::Skyhook, "tvdb")
+                }
+                (Mode::Adult, Item::Media(_, MediaKind::Movie)) => (Source::WhisparrMovies, "tpdb"),
+                (Mode::Adult, Item::Media(_, MediaKind::Scene)) => {
+                    (Source::WhisparrScenes, "stash")
+                }
+                _ => return Err(Error::Unavailable),
+            };
+            add(source, external(&title, system).ok_or(Error::Unavailable)?);
+        }
+
+        let mut page = self.load(mode, requests).await?;
+        if page.items.is_empty() {
+            page.items
+                .push(crate::providers::ProviderResult::Stored(title));
+        }
+        Ok(page)
+    }
+}
+
+fn external(title: &Title, system: &str) -> Option<String> {
+    let mut values = title.external_ids.iter().filter(|id| id.system() == system);
+    let value = values.next()?;
+    values.next().is_none().then(|| value.value().to_owned())
+}

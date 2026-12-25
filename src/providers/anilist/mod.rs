@@ -3,7 +3,13 @@ mod normalize;
 #[cfg(test)]
 mod tests;
 
-use std::{num::NonZeroU32, sync::Arc};
+use std::{
+    num::NonZeroU32,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
 
 use anilist::{Anime, Client};
 use crabber_http::{Limits, Metrics};
@@ -31,7 +37,7 @@ pub enum Error {
 pub struct AniList {
     client: Client,
     database: Arc<Database>,
-    adult_enabled: bool,
+    pub(crate) adult_enabled: Arc<AtomicBool>,
 }
 
 impl AniList {
@@ -41,19 +47,19 @@ impl AniList {
         Ok(Self {
             client: Client::new(limits, metrics)?,
             database,
-            adult_enabled: false,
+            adult_enabled: Arc::default(),
         })
     }
 
     /// Apply the administrator's global setting independently of the requested mode.
     pub fn set_adult_enabled(&mut self, enabled: bool) {
-        self.adult_enabled = enabled;
+        self.adult_enabled.store(enabled, Ordering::Relaxed);
     }
 
     fn adult_filter(&self, mode: Mode) -> Result<bool, Error> {
         match mode {
             Mode::General => Ok(false),
-            Mode::Adult if self.adult_enabled => Ok(true),
+            Mode::Adult if self.adult_enabled.load(Ordering::Relaxed) => Ok(true),
             Mode::Adult => Err(Error::AdultDisabled),
         }
     }

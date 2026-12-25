@@ -1,0 +1,237 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT t.id, t.kind, t.audience, t.anime,\n                 m.title, m.original_title, m.original_language, m.synopsis, m.year,\n                 m.runtime_seconds, m.rating, m.poster, m.background, m.theatrical,\n                 m.digital, m.physical, m.aired, m.released,\n                 (SELECT json_group_array(json_array(e.system,e.value))\n                   FROM external_ids e WHERE e.title_id=t.id) AS \"aliases!: String\"\n               FROM titles t JOIN title_metadata m ON t.id=m.title_id\n               WHERE t.id IN (SELECT value FROM json_each(?))",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "titles",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "kind",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "titles",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "audience",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "titles",
+            "name": "audience"
+          }
+        }
+      },
+      {
+        "name": "anime",
+        "ordinal": 3,
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "titles",
+            "name": "anime"
+          }
+        }
+      },
+      {
+        "name": "title",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "original_title",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "original_title"
+          }
+        }
+      },
+      {
+        "name": "original_language",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "original_language"
+          }
+        }
+      },
+      {
+        "name": "synopsis",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "synopsis"
+          }
+        }
+      },
+      {
+        "name": "year",
+        "ordinal": 8,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "year"
+          }
+        }
+      },
+      {
+        "name": "runtime_seconds",
+        "ordinal": 9,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "runtime_seconds"
+          }
+        }
+      },
+      {
+        "name": "rating",
+        "ordinal": 10,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "rating"
+          }
+        }
+      },
+      {
+        "name": "poster",
+        "ordinal": 11,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "poster"
+          }
+        }
+      },
+      {
+        "name": "background",
+        "ordinal": 12,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "background"
+          }
+        }
+      },
+      {
+        "name": "theatrical",
+        "ordinal": 13,
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "theatrical"
+          }
+        }
+      },
+      {
+        "name": "digital",
+        "ordinal": 14,
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "digital"
+          }
+        }
+      },
+      {
+        "name": "physical",
+        "ordinal": 15,
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "physical"
+          }
+        }
+      },
+      {
+        "name": "aired",
+        "ordinal": 16,
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "aired"
+          }
+        }
+      },
+      {
+        "name": "released",
+        "ordinal": 17,
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "released"
+          }
+        }
+      },
+      {
+        "name": "aliases!: String",
+        "ordinal": 18,
+        "type_info": "Null",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "7e397a6193d4abbae9489b54259bf4fa5ec1ab197b2d91eb26b2736d4c144d29"
+}

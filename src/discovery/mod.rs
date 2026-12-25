@@ -1,0 +1,115 @@
+//! Cached discovery over the configured metadata providers.
+mod cache;
+mod details;
+mod error;
+mod page;
+mod request;
+mod sources;
+#[cfg(test)]
+mod tests;
+
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
+
+use prometheus_client::registry::Registry;
+
+use crate::{
+    Database,
+    providers::Mode,
+    scheduler::{Jobs, Scheduler},
+};
+use cache::{Cache, Fetch};
+pub use error::Error;
+pub use page::Page;
+pub use request::Source;
+use request::{Action, Request};
+
+#[derive(Clone)]
+pub struct Discovery {
+    cache: Arc<Cache>,
+    jobs: Jobs,
+}
+
+impl Discovery {
+    pub(crate) fn register(
+        db: Arc<Database>,
+        scheduler: &mut Scheduler,
+        registry: &mut Registry,
+    ) -> anyhow::Result<Self> {
+        let metrics = crabber_http::Metrics::register(registry);
+        let adult = Arc::default();
+        let sources = Arc::new(sources::Sources::new(db.clone(), &metrics, &adult)?);
+        let fetch: Arc<Fetch> = Arc::new(move |request| {
+            let sources = sources.clone();
+            Box::pin(async move { sources.fetch(request).await })
+        });
+
+        Ok(Self::with_fetch(db, scheduler, fetch, adult))
+    }
+
+    fn with_fetch(
+        db: Arc<Database>,
+        scheduler: &mut Scheduler,
+        fetch: Arc<Fetch>,
+        adult: Arc<AtomicBool>,
+    ) -> Self {
+        let cache = Arc::new(Cache::new(db, fetch, adult));
+        let worker = cache.clone();
+        let jobs = scheduler.register("discovery_refresh", move |scope| {
+            let worker = worker.clone();
+            async move {
+                let request = serde_json::from_str(&scope)?;
+                match worker.refresh(request, &scope).await {
+                    Ok(_) | Err(Error::AdultDisabled | Error::Unavailable) => Ok(()),
+                    Err(error) => Err(error.into()),
+                }
+            }
+        });
+        Self { cache, jobs }
+    }
+
+    /// Apply the administrator's global setting to foreground and queued work.
+    pub fn set_adult_enabled(&self, enabled: bool) {
+        self.cache.adult.store(enabled, Ordering::Relaxed);
+    }
+
+    /// # Errors
+    /// Fails for disabled modes or persistence errors. Provider outages are reported on the page.
+    pub async fn search(&self, term: &str, mode: Mode) -> Result<Page, Error> {
+        self.cache.authorize(mode)?;
+        let term = term.trim();
+        if term.is_empty() {
+            return Ok(Page::default());
+        }
+
+        let requests = Source::available(mode)
+            .iter()
+            .map(|&source| Request {
+                mode,
+                source,
+                action: Action::Search(term.to_owned()),
+            })
+            .collect();
+        self.load(mode, requests).await
+    }
+
+    /// # Errors
+    /// Returns catalog and scheduling errors for the hosted trending movie feed.
+    pub async fn trending_movies(&self, mode: Mode) -> Result<Page, Error> {
+        self.cache.authorize(mode)?;
+        if mode != Mode::General {
+            return Err(Error::Unavailable);
+        }
+        self.load(
+            mode,
+            vec![Request {
+                mode,
+                source: Source::Radarr,
+                action: Action::Trending,
+            }],
+        )
+        .await
+    }
+}

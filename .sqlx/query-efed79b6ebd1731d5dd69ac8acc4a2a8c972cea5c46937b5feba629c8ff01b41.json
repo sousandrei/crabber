@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO discovery_cache(scope, refreshed_at, results) VALUES (?, ?, ?)\n             ON CONFLICT(scope) DO UPDATE SET refreshed_at = excluded.refreshed_at,\n             results = excluded.results",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "efed79b6ebd1731d5dd69ac8acc4a2a8c972cea5c46937b5feba629c8ff01b41"
+}

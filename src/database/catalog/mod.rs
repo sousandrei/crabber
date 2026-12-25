@@ -1,4 +1,5 @@
 mod anime;
+mod cache;
 mod memberships;
 mod metadata;
 mod resolution;
@@ -18,6 +19,8 @@ use crate::media::{ExternalId, InvalidId, InvalidMembership, Item, Title, TitleI
 pub enum CatalogError {
     #[error(transparent)]
     Database(#[from] sqlx::Error),
+    #[error("invalid discovery cache encoding")]
+    Encoding(#[from] serde_json::Error),
     #[error(transparent)]
     Identifier(#[from] InvalidId),
     #[error(transparent)]

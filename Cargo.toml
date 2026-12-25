@@ -65,7 +65,8 @@ tempfile = "3"
 
 # Data types and serialization
 serde = { workspace = true, features = ["derive"] }
-time = { version = "0.3.55", features = ["parsing"] }
+serde_json.workspace = true
+time = { version = "0.3.55", features = ["parsing", "serde"] }
 uuid = { workspace = true, features = ["v7"] }
 
 # Error handling
@@ -78,7 +79,6 @@ tracing-subscriber = { version = "0.3", features = ["json", "time"] }
 prometheus-client.workspace = true
 
 [dev-dependencies]
-serde_json.workspace = true
 tempfile = "3"
 tokio = { workspace = true, features = ["test-util"] }
 

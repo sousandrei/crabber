@@ -1,5 +1,6 @@
 mod configuration;
 mod database;
+pub mod discovery;
 mod logging;
 pub mod media;
 mod metrics;
@@ -68,16 +69,18 @@ async fn run(deployment: Deployment) -> Result<()> {
     let http_metrics = server::HttpMetrics::register(registry.sub_registry_with_prefix("http"));
     let job_metrics =
         scheduler::SchedulerMetrics::register(registry.sub_registry_with_prefix("scheduler"));
-    let metrics_routes = metrics::routes(registry);
-
     let database = Arc::new(database);
     let mut scheduler = scheduler::Scheduler::new(database.clone(), job_metrics);
+    let discovery =
+        discovery::Discovery::register(database.clone(), &mut scheduler, &mut registry)?;
+    let metrics_routes = metrics::routes(registry);
     database::backup::register(&mut scheduler, path).await?;
 
     server::run(
         settings.server,
         http_metrics,
         metrics_routes,
+        discovery,
         database,
         scheduler,
     )

@@ -1,13 +1,13 @@
 use time::Date;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Audience {
     General,
     Adult,
     Unknown,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ReleaseDates {
     pub theatrical: Option<Date>,
     pub digital: Option<Date>,
@@ -17,7 +17,7 @@ pub struct ReleaseDates {
     pub released: Option<Date>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Metadata {
     pub title: String,
     pub original_title: Option<String>,

@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT refreshed_at, results FROM discovery_cache WHERE scope = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "refreshed_at",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "discovery_cache",
+            "name": "refreshed_at"
+          }
+        }
+      },
+      {
+        "name": "results",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "discovery_cache",
+            "name": "results"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "19c8fd1b17138658364ee09d4a69da23d22408ddefd0b6f92c2eb11da8992520"
+}

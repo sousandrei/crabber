@@ -28,6 +28,7 @@ pub(crate) async fn run(
     settings: Server,
     http_metrics: HttpMetrics,
     routes: Router,
+    discovery: crate::discovery::Discovery,
     database: std::sync::Arc<Database>,
     scheduler: crate::scheduler::Scheduler,
 ) -> Result<()> {
@@ -48,7 +49,8 @@ pub(crate) async fn run(
     let app = router(
         routes
             .merge(health::routes(readiness.clone(), database.clone()))
-            .merge(crate::rpc::routes(shutdown_streams)),
+            .merge(crate::rpc::routes(shutdown_streams))
+            .layer(axum::Extension(discovery)),
         http_metrics,
     );
     let signal = shutdown::signal().context("cannot register shutdown handlers")?;

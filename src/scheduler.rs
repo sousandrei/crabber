@@ -67,6 +67,12 @@ pub struct Jobs {
 }
 
 impl Jobs {
+    /// Keep a pending refresh's revision and retry deadline when another view opens.
+    pub(crate) async fn enqueue(&self, scope: &str) -> sqlx::Result<()> {
+        self.save(scope, OffsetDateTime::now_utc(), None, false)
+            .await
+    }
+
     /// Register a recurring default without resetting persisted progress on startup.
     pub(crate) async fn ensure_recurring(
         &self,
