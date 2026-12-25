@@ -1,19 +1,22 @@
 [workspace]
 resolver = "3"
-members = ["crates/anilist","crates/http", "crates/radarr", "crates/skyhook"]
+members = ["crates/anilist", "crates/http", "crates/radarr", "crates/skyhook"]
 
 [workspace.lints.clippy]
 pedantic = "warn"
 
 [workspace.dependencies]
 crabber-http = { version = "0.1.0", path = "crates/http" }
+
+tokio = { version = "1.55.0", default-features = false }
 axum = { version = "0.8.9", default-features = false }
-prometheus-client = "0.26.0"
+
 serde = "1"
 serde_json = "1"
 thiserror = "2.0.24"
-tokio = { version = "1.55.0", default-features = false }
+
 tracing = "0.1"
+prometheus-client = "0.26.0"
 
 [package]
 name = "crabber"
@@ -28,32 +31,49 @@ workspace = true
 ignored = ["buffa"]
 
 [dependencies]
+# Crabber crates
+crabber-http.workspace = true
 anilist = { version = "0.1.0", path = "crates/anilist" }
-anyhow = "1"
-axum = { workspace = true, features = ["http1", "http2", "matched-path", "tokio"] }
-buffa = { version = "0.9", features = ["json"] }
+radarr = { version = "0.1.0", path = "crates/radarr" }
+skyhook = { version = "0.1.0", path = "crates/skyhook" }
+
+# Async runtime
+tokio = { workspace = true, features = ["fs", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+
+# CLI and configuration
 clap = { version = "4", features = ["derive"] }
 config = { version = "0.15", default-features = false, features = ["yaml"] }
-connectrpc = { version = "0.10.0", default-features = false, features = ["axum", "json", "client"] }
-crabber-http.workspace = true
 dirs = "7.0.0"
-futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
-http-body = "1.1.0"
-prometheus-client.workspace = true
-radarr = { version = "0.1.0", path = "crates/radarr" }
-rusqlite = { version = "0.43", default-features = false, features = ["backup"] }
-serde = { workspace = true, features = ["derive"] }
-skyhook = { version = "0.1.0", path = "crates/skyhook" }
-sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate", "time"] }
-tempfile = "3"
-thiserror.workspace = true
-time = { version = "0.3.55", features = ["parsing"] }
-tokio = { workspace = true, features = ["fs", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+
+# HTTP and middleware
+axum = { workspace = true, features = ["http1", "http2", "matched-path", "tokio"] }
 tower = { version = "0.5.3", features = ["util"] }
 tower-http = { version = "0.7.1", features = ["request-id", "trace"] }
+http-body = "1.1.0"
+
+# RPC and Protobuf
+connectrpc = { version = "0.10.0", default-features = false, features = ["axum", "json", "client"] }
+buffa = { version = "0.9", features = ["json"] }
+
+# SQLite and backups
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate", "time"] }
+rusqlite = { version = "0.43", default-features = false, features = ["backup"] }
+tempfile = "3"
+
+# Data types and serialization
+serde = { workspace = true, features = ["derive"] }
+time = { version = "0.3.55", features = ["parsing"] }
+uuid = { version = "1.30.0", features = ["v7"] }
+
+# Error handling
+anyhow = "1"
+thiserror.workspace = true
+
+# Logging and metrics
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["json", "time"] }
-uuid = { version = "1.30.0", features = ["v7"] }
+prometheus-client.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
