@@ -1,3 +1,4 @@
+mod reference;
 mod system;
 
 use std::sync::Arc;
@@ -16,17 +17,20 @@ pub mod messages;
 #[path = "../generated/services/mod.rs"]
 pub mod services;
 
-pub(crate) fn routes(shutdown: watch::Receiver<()>) -> Router {
+fn services(shutdown: watch::Receiver<()>) -> connectrpc::Router {
     let system = system::System {
         started: Instant::now(),
         shutdown,
     };
-    let rpc = connectrpc::Router::new().add_service(Arc::new(system));
+    connectrpc::Router::new().add_service(Arc::new(system))
+}
 
+pub(crate) fn routes(shutdown: watch::Receiver<()>) -> Router {
     // Keep Axum's matched routes available to tracing and HTTP metrics.
+    let rpc = services(shutdown);
     let paths: Vec<_> = rpc.methods().map(|name| format!("/{name}")).collect();
     let service = rpc.into_axum_service();
-    paths.into_iter().fold(Router::new(), |app, path| {
+    paths.into_iter().fold(reference::routes(), |app, path| {
         app.route_service(&path, service.clone())
     })
 }
