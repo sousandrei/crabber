@@ -61,12 +61,7 @@ async fn run(deployment: Deployment) -> Result<()> {
     let http_metrics = server::HttpMetrics::register(registry.sub_registry_with_prefix("http"));
     let metrics_routes = metrics::routes(registry);
 
-    let server = server::run(
-        settings.server,
-        http_metrics,
-        metrics_routes,
-        database.close(),
-    );
+    let server = server::run(settings.server, http_metrics, metrics_routes, database);
 
     tokio::select! {
         result = server => result,

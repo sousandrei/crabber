@@ -3,7 +3,10 @@ mod settings;
 #[cfg(test)]
 mod tests;
 
-use std::path::Path;
+use std::{
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use anyhow::{Context, Result};
 use sqlx::{
@@ -18,6 +21,7 @@ pub(crate) use settings::{DatabaseSettings, SharedSetting};
 static MIGRATIONS: Migrator = sqlx::migrate!();
 
 pub(crate) struct Database {
+    path: PathBuf,
     pool: SqlitePool,
 }
 
@@ -31,7 +35,12 @@ impl Database {
             .filename(path)
             .create_if_missing(!existing)
             .foreign_keys(true);
-        let pool = SqlitePoolOptions::new().connect_with(options).await?;
+        let pool = SqlitePoolOptions::new()
+            .connect_with(options.clone())
+            .await?;
+
+        // Only bootstrap may create a file. Losing the mount must not start a new database.
+        pool.set_connect_options(options.create_if_missing(false));
 
         if existing && pending(&pool).await? {
             backup::before_migration(path)
@@ -43,7 +52,30 @@ impl Database {
             .run(&pool)
             .await
             .context("cannot migrate database")?;
-        Ok(Self { pool })
+        Ok(Self {
+            path: path.to_owned(),
+            pool,
+        })
+    }
+
+    pub(crate) async fn available(&self) -> bool {
+        let check = async {
+            if !fs::metadata(&self.path)
+                .await
+                .is_ok_and(|file| file.is_file())
+            {
+                return false;
+            }
+
+            sqlx::query!("SELECT name FROM shared_settings LIMIT 1")
+                .fetch_optional(&self.pool)
+                .await
+                .is_ok()
+        };
+
+        tokio::time::timeout(Duration::from_secs(2), check)
+            .await
+            .unwrap_or(false)
     }
 
     pub(crate) async fn close(&self) {

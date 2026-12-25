@@ -19,6 +19,7 @@ use tower_http::{
 };
 use tracing::Span;
 
+use crate::database::Database;
 use health::Readiness;
 pub(crate) use metrics::HttpMetrics;
 pub(crate) use settings::Server;
@@ -27,7 +28,7 @@ pub(crate) async fn run(
     settings: Server,
     http_metrics: HttpMetrics,
     routes: Router,
-    close: impl Future<Output = ()>,
+    database: Database,
 ) -> Result<()> {
     let listener = TcpListener::bind((settings.host.as_str(), settings.port))
         .await
@@ -42,8 +43,9 @@ pub(crate) async fn run(
         .context("cannot read HTTP listener address")?;
 
     let readiness = Readiness::default();
+    let database = std::sync::Arc::new(database);
     let app = router(
-        routes.merge(health::routes(readiness.clone())),
+        routes.merge(health::routes(readiness.clone(), database.clone())),
         http_metrics,
     );
     let signal = shutdown::signal().context("cannot register shutdown handlers")?;
@@ -66,7 +68,7 @@ pub(crate) async fn run(
 
     shutdown::drain(&readiness, stop, async {
         let result = server.await;
-        close.await;
+        database.close().await;
         result
     })
     .await

@@ -5,6 +5,8 @@ use std::sync::{
 
 use axum::{Router, extract::State, http::StatusCode, routing::get};
 
+use crate::database::Database;
+
 #[derive(Clone, Default)]
 pub(super) struct Readiness(Arc<AtomicBool>);
 
@@ -22,14 +24,20 @@ impl Readiness {
     }
 }
 
-pub(super) fn routes(readiness: Readiness) -> Router {
+pub(super) fn routes(readiness: Readiness, database: Arc<Database>) -> Router {
     Router::new()
         .route("/health/live", get(|| async { StatusCode::OK }))
-        .route(
-            "/health/ready",
-            get(|State(state): State<Readiness>| async move { state.status() }),
-        )
-        .with_state(readiness)
+        .route("/health/ready", get(ready))
+        .with_state((readiness, database))
+}
+
+async fn ready(State((readiness, database)): State<(Readiness, Arc<Database>)>) -> StatusCode {
+    if readiness.status() != StatusCode::OK || !database.available().await {
+        return StatusCode::SERVICE_UNAVAILABLE;
+    }
+
+    // Shutdown may have started while awaiting SQLite.
+    readiness.status()
 }
 
 #[cfg(test)]
@@ -54,9 +62,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn liveness_is_independent_of_readiness() {
+    async fn liveness_is_independent_of_readiness() -> anyhow::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let db = Arc::new(Database::open(&dir.path().join("crabber.db")).await?);
         let readiness = Readiness::default();
-        let app = routes(readiness.clone());
+        let app = routes(readiness.clone(), db.clone());
         assert_probes(&app, StatusCode::SERVICE_UNAVAILABLE).await;
 
         readiness.set(true);
@@ -64,5 +74,10 @@ mod tests {
 
         readiness.set(false);
         assert_probes(&app, StatusCode::SERVICE_UNAVAILABLE).await;
+
+        db.close().await;
+        readiness.set(true);
+        assert_probes(&app, StatusCode::SERVICE_UNAVAILABLE).await;
+        Ok(())
     }
 }
