@@ -9,6 +9,7 @@ pedantic = "warn"
 axum = { version = "0.8.9", default-features = false }
 prometheus-client = "0.26.0"
 serde = "1"
+thiserror = "2.0.24"
 tokio = { version = "1.55.0", default-features = false }
 tracing = "0.1"
 
@@ -37,14 +38,16 @@ http-body = "1.1.0"
 prometheus-client.workspace = true
 rusqlite = { version = "0.43", default-features = false, features = ["backup"] }
 serde = { workspace = true, features = ["derive"] }
-sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate", "time"] }
 tempfile = "3"
+thiserror.workspace = true
 time = { version = "0.3.55", features = ["parsing"] }
 tokio = { workspace = true, features = ["fs", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tower = { version = "0.5.3", features = ["util"] }
 tower-http = { version = "0.7.1", features = ["request-id", "trace"] }
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["json", "time"] }
+uuid = { version = "1.30.0", features = ["v7"] }
 
 [dev-dependencies]
 serde_json = "1"

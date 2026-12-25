@@ -1,6 +1,7 @@
 mod configuration;
 mod database;
 mod logging;
+pub mod media;
 mod metrics;
 mod rpc;
 pub mod scheduler;
