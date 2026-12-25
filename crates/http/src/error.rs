@@ -6,6 +6,8 @@ use reqwest::{Response, StatusCode, header::RETRY_AFTER};
 pub enum Error {
     #[error("expected an HTTP(S) base URL ending in / and a path inside that source")]
     InvalidUrl,
+    #[error("response body exceeds the byte limit")]
+    TooLarge,
     #[error("source request deadline elapsed")]
     Deadline,
     #[error("source returned HTTP {status}")]
@@ -39,7 +41,7 @@ impl Error {
     #[must_use]
     pub fn is_transient(&self) -> bool {
         match self {
-            Self::InvalidUrl => false,
+            Self::InvalidUrl | Self::TooLarge => false,
             Self::Deadline => true,
             Self::Request(error) => error.is_timeout() || error.is_connect() || error.is_body(),
             Self::Status { status, .. } => {

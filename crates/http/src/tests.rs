@@ -190,3 +190,25 @@ async fn transient_get_retries_once_and_restores_availability() {
     assert_eq!(result.unwrap(), 42);
     assert_eq!(calls.load(Ordering::Relaxed), 2);
 }
+
+#[tokio::test]
+async fn byte_limit_applies_to_streams_without_a_content_length() {
+    let base = serve(Router::new().route(
+        "/v1/file",
+        get(async || {
+            axum::body::Body::from_stream(futures_util::stream::iter([
+                Ok::<_, std::io::Error>("abc"),
+                Ok("def"),
+            ]))
+        }),
+    ))
+    .await;
+    let metrics = Metrics::register(&mut Registry::default());
+    let client = Client::new("bytes", &base, limits(), &metrics).unwrap();
+
+    assert_eq!(client.get_bytes("file", 6).await.unwrap(), b"abcdef");
+    assert!(matches!(
+        client.get_bytes("file", 5).await,
+        Err(Error::TooLarge)
+    ));
+}

@@ -101,7 +101,7 @@ impl Client {
         query: &impl Serialize,
     ) -> Result<T, Error> {
         let request = self.0.http.get(self.url(path)?).query(query).build()?;
-        self.send(request).await
+        self.send(request, decode_json).await
     }
 
     /// Post a JSON document once. The caller owns any decision to replay it.
@@ -114,7 +114,17 @@ impl Client {
         body: &impl Serialize,
     ) -> Result<T, Error> {
         let request = self.0.http.post(self.url(path)?).json(body).build()?;
-        self.send(request).await
+        self.send(request, decode_json).await
+    }
+
+    /// Download a bounded body, including responses without a length header.
+    ///
+    /// # Errors
+    /// Fails for invalid URLs, HTTP failures or bodies larger than the limit.
+    pub async fn get_bytes(&self, path: &str, limit: usize) -> Result<Vec<u8>, Error> {
+        let request = self.0.http.get(self.url(path)?).build()?;
+        self.send(request, |response| bounded(response, limit))
+            .await
     }
 
     fn url(&self, path: &str) -> Result<Url, Error> {
@@ -131,7 +141,11 @@ impl Client {
         Ok(url)
     }
 
-    async fn send<T: DeserializeOwned>(&self, request: Request) -> Result<T, Error> {
+    async fn send<T, F: Future<Output = Result<T, Error>>>(
+        &self,
+        request: Request,
+        decode: impl Fn(reqwest::Response) -> F,
+    ) -> Result<T, Error> {
         let deadline = Instant::now()
             .checked_add(self.0.timeout)
             .ok_or(Error::Deadline)?;
@@ -140,21 +154,22 @@ impl Client {
         } else {
             None
         };
-        let result = self.attempt(request, deadline).await;
+        let result = self.attempt(request, deadline, &decode).await;
 
         if let Some(request) = retry
             && result.as_ref().is_err_and(Error::is_transient)
             && self.0.gate.can_retry_before(deadline)
         {
-            return self.attempt(request, deadline).await;
+            return self.attempt(request, deadline, &decode).await;
         }
         result
     }
 
-    async fn attempt<T: DeserializeOwned>(
+    async fn attempt<T, F: Future<Output = Result<T, Error>>>(
         &self,
         request: Request,
         deadline: Instant,
+        decode: &impl Fn(reqwest::Response) -> F,
     ) -> Result<T, Error> {
         let source = &self.0;
         let permit = timeout_at(deadline, source.gate.enter())
@@ -166,7 +181,7 @@ impl Client {
         }
         let method = request.method().clone();
 
-        let result = timeout_at(deadline, source.execute(request))
+        let result = timeout_at(deadline, source.execute(request, decode))
             .await
             .unwrap_or(Err(Error::Deadline));
         permit.finish(result.as_ref().err());
@@ -179,11 +194,37 @@ impl Client {
 }
 
 impl Source {
-    async fn execute<T: DeserializeOwned>(&self, request: Request) -> Result<T, Error> {
+    async fn execute<T, F: Future<Output = Result<T, Error>>>(
+        &self,
+        request: Request,
+        decode: &impl Fn(reqwest::Response) -> F,
+    ) -> Result<T, Error> {
         let response = self.http.execute(request).await?;
         if !response.status().is_success() {
             return Err(Error::from_response(&response));
         }
-        Ok(response.json().await?)
+        decode(response).await
     }
+}
+
+async fn decode_json<T: DeserializeOwned>(response: reqwest::Response) -> Result<T, Error> {
+    Ok(response.json().await?)
+}
+
+async fn bounded(mut response: reqwest::Response, limit: usize) -> Result<Vec<u8>, Error> {
+    if response
+        .content_length()
+        .is_some_and(|size| size > limit as u64)
+    {
+        return Err(Error::TooLarge);
+    }
+
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await? {
+        if chunk.len() > limit - bytes.len() {
+            return Err(Error::TooLarge);
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(bytes)
 }

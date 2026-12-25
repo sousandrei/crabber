@@ -9,6 +9,7 @@ pedantic = "warn"
 crabber-http = { version = "0.1.0", path = "crates/http" }
 
 tokio = { version = "1.55.0", default-features = false }
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 axum = { version = "0.8.9", default-features = false }
 
 serde = "1"
@@ -41,7 +42,7 @@ whisparr = { version = "0.1.0", path = "crates/whisparr" }
 
 # Async runtime
 tokio = { workspace = true, features = ["fs", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
-futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+futures-util.workspace = true
 
 # CLI and configuration
 clap = { version = "4", features = ["derive"] }

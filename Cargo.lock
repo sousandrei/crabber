@@ -479,6 +479,7 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "fastrand",
+ "futures-util",
  "httpdate",
  "prometheus-client",
  "reqwest",

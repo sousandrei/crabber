@@ -21,3 +21,4 @@ workspace = true
 [dev-dependencies]
 axum = { workspace = true, features = ["http1", "tokio"] }
 tokio = { workspace = true, features = ["test-util", "macros", "rt", "net"] }
+futures-util.workspace = true
