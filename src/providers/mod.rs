@@ -1,3 +1,4 @@
+pub mod anilist;
 pub mod radarr;
 pub mod skyhook;
 

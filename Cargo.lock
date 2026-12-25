@@ -442,6 +442,7 @@ dependencies = [
 name = "crabber"
 version = "0.1.0"
 dependencies = [
+ "anilist",
  "anyhow",
  "axum",
  "buffa",

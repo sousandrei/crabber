@@ -28,6 +28,7 @@ workspace = true
 ignored = ["buffa"]
 
 [dependencies]
+anilist = { version = "0.1.0", path = "crates/anilist" }
 anyhow = "1"
 axum = { workspace = true, features = ["http1", "http2", "matched-path", "tokio"] }
 buffa = { version = "0.9", features = ["json"] }
