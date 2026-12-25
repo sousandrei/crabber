@@ -1,4 +1,5 @@
 /target
+/generated/
 /.agents/skills/
 /.codex/skills/
 *.db

@@ -1,6 +1,12 @@
 version: '3'
 
 tasks:
+  proto:
+    desc: Lint the API and regenerate Rust bindings through Cargo
+    cmds:
+      - buf lint
+      - cargo check --locked
+
   db:prepare:
     desc: Refresh SQLx offline query metadata using the development database
     env:
@@ -18,6 +24,7 @@ tasks:
     desc: Check formatting, lint, compile and test the workspace
     cmds:
       - cargo fmt --all -- --check
+      - buf lint
       - cargo clippy --locked --workspace --all-targets -- -D warnings
       - cargo build --locked --workspace
       - cargo test --locked --workspace

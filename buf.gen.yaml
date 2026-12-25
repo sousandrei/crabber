@@ -1,0 +1,16 @@
+version: v2
+clean: true
+plugins:
+  - local: protoc-gen-buffa
+    out: generated/messages
+    opt: [views=true, json=true]
+  - local: protoc-gen-buffa-packaging
+    out: generated/messages
+    strategy: all
+  - local: protoc-gen-connect-rust
+    out: generated/services
+    opt: [buffa_module=crate::rpc::messages]
+  - local: protoc-gen-buffa-packaging
+    out: generated/services
+    strategy: all
+    opt: [filter=services]

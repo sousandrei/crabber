@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package crabber.v1;
+
+service SystemService {
+  rpc GetSystemInfo(GetSystemInfoRequest) returns (GetSystemInfoResponse);
+  rpc WatchSystemInfo(WatchSystemInfoRequest) returns (stream WatchSystemInfoResponse);
+}
+
+message SystemInfo {
+  string version = 1;
+  uint64 uptime_seconds = 2;
+}
+
+message GetSystemInfoRequest {}
+
+message GetSystemInfoResponse {
+  SystemInfo info = 1;
+}
+
+message WatchSystemInfoRequest {
+  // Seconds between updates, from 1 to 60. Defaults to 5.
+  optional uint32 interval_seconds = 1;
+}
+
+message WatchSystemInfoResponse {
+  SystemInfo info = 1;
+}

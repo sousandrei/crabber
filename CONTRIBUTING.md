@@ -14,6 +14,17 @@ After changing dependencies, run `task deps` locally. Install the checker with `
 
 Test complex behavior and edge cases with `cargo test`. Use Tokio's test attribute for async code.
 
+## RPC development
+
+Install the [Buf CLI](https://buf.build/docs/cli/installation/) (CI uses 1.76.0) and the local Rust generators before the first build.
+
+```sh
+cargo install --locked protoc-gen-buffa protoc-gen-buffa-packaging --version 0.9.2
+cargo install --locked connectrpc-codegen --version 0.10.0
+```
+
+Edit contracts under `proto/`. Run `task proto` to lint and check the bindings. Cargo runs `buf generate` when the inputs change. Commit the contracts and Buf configuration. Generated messages, service traits and clients stay in Cargo's build directory.
+
 ## Database changes
 
 Edit `schema.sql` and run `task migrate -- describe_change` with Atlas installed. Review the generated SQL and commit the schema, new migrations and `migrations/atlas.sum` together. Leave applied migrations unchanged.

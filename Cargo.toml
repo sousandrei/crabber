@@ -12,11 +12,17 @@ edition = "2024"
 [lints]
 workspace = true
 
+# These are referenced by the Buf output in Cargo's OUT_DIR.
+[package.metadata.cargo-machete]
+ignored = ["buffa", "connectrpc"]
+
 [dependencies]
 anyhow = "1"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "http2", "matched-path", "tokio"] }
+buffa = { version = "0.9", features = ["json"] }
 clap = { version = "4", features = ["derive"] }
 config = { version = "0.15", default-features = false, features = ["yaml"] }
+connectrpc = { version = "0.10.0", default-features = false, features = ["axum", "json", "client"] }
 dirs = "7.0.0"
 http-body = "1.1.0"
 prometheus-client = "0.26.0"
