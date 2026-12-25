@@ -3,7 +3,10 @@ syntax = "proto3";
 package crabber.v1;
 
 service SystemService {
+  // Get the current Crabber version and server uptime.
   rpc GetSystemInfo(GetSystemInfoRequest) returns (GetSystemInfoResponse);
+  // Stream system information immediately and then at the requested interval.
+  // Use a Connect streaming client. The stream ends when the server shuts down.
   rpc WatchSystemInfo(WatchSystemInfoRequest) returns (stream WatchSystemInfoResponse);
 }
 

@@ -14,3 +14,13 @@ plugins:
     out: generated/services
     strategy: all
     opt: [filter=services]
+  - local: protoc-gen-connect-openapi
+    out: generated/openapi
+    strategy: all
+    opt:
+      - format=json
+      - path=openapi.json
+      - base=openapi.yaml
+      - content-types=json;proto
+      - with-streaming
+      - short-service-tags

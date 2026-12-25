@@ -16,7 +16,7 @@ Test complex behavior and edge cases with `cargo test`. Use Tokio's test attribu
 
 ## RPC development
 
-Install the [Buf CLI](https://buf.build/docs/cli/installation/) (CI uses 1.76.0) and the local Rust generators before the first build.
+Install the [Buf CLI](https://buf.build/docs/cli/installation/) (CI uses 1.76.0), [protoc-gen-connect-openapi 0.31.0](https://github.com/connectrpc/protoc-gen-connect-openapi/releases/tag/v0.31.0) and the local Rust generators on your PATH before the first build.
 
 ```sh
 cargo install --locked protoc-gen-buffa protoc-gen-buffa-packaging --version 0.9.2
@@ -24,6 +24,8 @@ cargo install --locked connectrpc-codegen --version 0.10.0
 ```
 
 Edit contracts under `proto/`. Run `task proto` to lint and check the bindings. Cargo runs `buf generate` on the first build and when the inputs change. Rust compiles the messages in `generated/messages/` and the service traits and clients in `generated/services/` directly. Both directories are Git-ignored. Commit the contracts and Buf configuration.
+
+The same command generates `generated/openapi/openapi.json` from the RPC contracts and the API metadata in `openapi.yaml`. Describe methods and fields in the Protobuf sources.
 
 ## Database changes
 

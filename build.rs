@@ -2,7 +2,13 @@ use std::process::Command;
 
 fn main() {
     println!("cargo:rerun-if-changed=migrations");
-    for input in ["proto", "buf.yaml", "buf.gen.yaml", "generated"] {
+    for input in [
+        "proto",
+        "buf.yaml",
+        "buf.gen.yaml",
+        "openapi.yaml",
+        "generated",
+    ] {
         println!("cargo:rerun-if-changed={input}");
     }
 

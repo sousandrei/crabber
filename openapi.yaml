@@ -1,0 +1,7 @@
+openapi: 3.1.0
+info:
+  title: Crabber API
+  version: v1
+  description: |
+    Use JSON to try unary calls here. Streaming calls require a Connect client
+    that can send and read framed messages.
