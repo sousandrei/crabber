@@ -1,5 +1,13 @@
 # Working on Crabber
 
+## Documentation authority
+
+Read and follow the relevant [plan](docs/PLAN.md), feature specifications and architecture documents before implementing changes. Only a human user can decide what belongs in `docs/`. Never add, edit, rename, move or delete anything there unless a user has explicitly decided on the change and instructed you to make it.
+
+If requirements conflict, a decision is missing or a different approach seems better, explain the trade-offs and wait for the user's decision before changing the affected behavior. Never rewrite a specification to match an implementation. Permission to implement a feature or commit code does not grant permission to change its documentation.
+
+## Development
+
 - Read [CONTRIBUTING.md](CONTRIBUTING.md). Keep changes scoped to the requested behavior.
 - Use Conventional Commits for every commit. Run `task deps` when changing dependencies.
 - Keep orchestration in `src/`. Prefer direct calls. Publish events only for existing consumers.

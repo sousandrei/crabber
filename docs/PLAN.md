@@ -1,0 +1,64 @@
+# Crabber plan
+
+Build a Rust service with a web UI for discovery, acquisition and cleanup. Keep setup simple for people running it locally or in Docker. Provide live feedback and let users change their selections without starting over.
+
+Jellyfin is the source of truth for the media library and handles playback. Crabber delivers completed media to the library and links **Watch** to the corresponding Jellyfin item. Keep Crabber's application data separate from shared media.
+
+Use the [configured media folder](features/file-storage.md#delivering-media-to-jellyfin) and aim to keep peak disk usage close to the size of the media.
+
+## What the user wants
+
+The selection is shared across the installation. [Viewers and admins](features/access.md) can both change it. Only admins can change system settings.
+
+Crabber alone controls the shared selection. Download adds to it and Delete removes from it. Changes in a download client, Jellyfin or the filesystem affect observed availability only. If wanted media disappears, confirm it is missing before acquiring it again.
+
+| Wanted | Present | Action |
+| --- | --- | --- |
+| Yes | Yes | Keep it unless the user opted into a [quality upgrade](features/release-selection.md#request-controls) that is now available or a [confirmed defect](features/media-health.md#replacement) warrants replacement. |
+| Yes | No | Acquire it when available. Wait if unreleased or already in progress. |
+| No | Yes | Clean up the managed download. |
+| No | No | Cancel any outstanding acquisition and otherwise do nothing. |
+
+Crabber manages only downloads it initiated. [Existing Jellyfin media](features/jellyfin.md#existing-media) counts as available and stays outside cleanup, even when selected. If availability is unknown, establish the actual state before acting.
+
+## Background execution
+
+Use [event-driven reconciliation](architecture/reconciliation.md) with Tokio and SQLite. Check affected items immediately, refresh visible status on demand and reserve full checks for routine reconciliation.
+
+For [internal communication](architecture/internal-communication.md), prefer direct calls. Publish events only for independent consumers that exist or ship with the event.
+
+## Metadata providers
+
+Start with Radarr Metadata for movies, Sonarr Skyhook for series and specialist sources for anime. Direct TMDB integration is a possible later feature. See [discovery metadata](features/metadata.md) for homepage feeds, title identity and caching.
+
+## Rust project structure
+
+The application in `src/` coordinates independent crates under `crates/`. See [Project structure](architecture/project-structure.md) for when to extract a crate and which responsibilities stay in the application.
+
+## Service notes
+
+- [First-run setup and validation](features/setup.md)
+- [Runtime failures and recovery](architecture/resilience.md)
+- [Database backups](features/database.md#backup-and-recovery) and [manual restoration](guides/restore.md)
+- [Shared library and roles](features/access.md)
+- [Jellyfin integration](features/jellyfin.md)
+- [Indexer setup and search](features/indexers.md)
+- [Release selection](features/release-selection.md)
+- [Retention and cleanup](features/retention.md)
+- [Media health checks](features/media-health.md) (future)
+- [qBittorrent integration](features/qbittorrent.md)
+- [Usenet integration with SABnzbd and direct NZBGeek search](features/usenet.md)
+- [HTTP server and generated API](features/http-server.md)
+- [Configuration](features/configuration.md)
+- [Logging](features/logging.md)
+- [Metrics](features/metrics.md)
+- [Database](features/database.md)
+- [File storage](features/file-storage.md)
+
+Use embedded SQLite with SQLx. Start with Atlas for development-time [migration generation](features/database.md#schema-changes).
+
+## Distribution
+
+Ship [one executable per platform](architecture/distribution.md) with the UI, API reference, SQLite and migrations embedded. [Application updates](features/updates.md) restart native installations on request. Docker deployments receive an image update notice.
+
+See [features](FEATURES.md) and [roadmap](ROADMAP.md).

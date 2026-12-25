@@ -1,0 +1,67 @@
+# Discovery metadata
+
+## First browsing experience
+
+The homepage has four rows, Trending movies, Trending series, Upcoming movies and Upcoming series. Use external lists without personalizing them from viewing or request history. Row order is a UI detail.
+
+Search as the user types. Wait for a brief pause before querying providers concurrently, then show combined results below the search field. Enter skips the delay and runs the current search immediately. Ignore stale responses after a query or mode change. Leave genre, age range and other filters out of the first version.
+
+Anime appears alongside other movies and series. Adult content is disabled by default. When an [administrator enables it](access.md#roles), offer a separate adult mode. Regular browsing and search exclude adult titles. Switching modes changes both the homepage and search to adult content only. Keep cached results separate by mode.
+
+## Title details and actions
+
+Prefer the original title in its original language. If missing, use the title the provider supplies. Skip automatic localization.
+
+Put the primary action, current status and a few facts such as year, runtime and rating near the title. Keep artwork compact and the synopsis short. Show seasons and episodes where relevant. Keep quality, language and retention choices within reach. Leave out cast lists, studio sections and long editorial content.
+
+| State | Primary action |
+| --- | --- |
+| Available to download | Download |
+| Waiting for release | Cancel |
+| Searching | Cancel |
+| Downloading | View progress |
+| Processing | View progress |
+| Available in Jellyfin | Watch |
+| Insufficient storage | Review cleanup |
+| Failed | Retry |
+
+Offer Delete for [managed downloads](file-storage.md#removal-by-download). After expiry and removal, return to Download. Watch opens Jellyfin.
+
+## Providers
+
+Start with hosted Radarr Metadata for movies and Sonarr Skyhook for series, with specialist sources for anime. Users should be able to search without installing Radarr or Sonarr.
+
+Direct TMDB integration is a possible later feature. Before considering a shared application key or user-supplied keys, check TMDB's distribution terms and how request limits would affect installations sharing credentials. The initial integration has no direct TMDB dependency or automatic fallback.
+
+Map results to movies or series. Keep audience classification independent of format. Selection, acquisition and cleanup use the same logic across catalogs. Jellyfin remains authoritative for library availability and playback.
+
+Give each title a stable Crabber ID. Associate external IDs with their source and media type so discovery, search and Jellyfin can refer to the same title. Never merge titles on name alone. Keep identity mappings independent of cache expiry.
+
+## Cache
+
+| Data | Storage | Freshness |
+| --- | --- | --- |
+| Trending lists | SQLite | 6 hours |
+| Search results | SQLite | 30 minutes |
+| Movie and series details | SQLite | 24 hours |
+| Posters and backgrounds | Bounded filesystem cache | 7 days |
+
+Show cached results immediately and refresh stale entries in the background.
+
+## Implementation checks
+
+Confirm third-party usage terms and access limits for the hosted services before depending on them for distribution. Verify search, stable identifiers, season and episode details, and upcoming releases. The local application API specifications cover different endpoints.
+
+Verify each homepage feed separately. The reference clients confirm trending movies. Trending series and both upcoming lists still need verification. An upcoming status on a known series does not supply a list of upcoming series.
+
+## Reference implementations
+
+[Seerr discovery](https://github.com/seerr-team/seerr/blob/324893f75b22a1d5821d4dc8e39b2de3d8bd5771/server/routes/discover.ts) uses TMDB trending lists for movies, series or both. Its [search](https://github.com/seerr-team/seerr/blob/324893f75b22a1d5821d4dc8e39b2de3d8bd5771/server/routes/search.ts) also uses TMDB. Radarr's movie client exposes a TMDB trending list. Sonarr's Skyhook client supports series lookup by TMDB ID but has no corresponding trending method.
+
+| Area | Source observed |
+| --- | --- |
+| Movies | [Radarr client](https://github.com/Radarr/Radarr/blob/720d80b20953406f8c71c3b62564606d6f52092c/src/NzbDrone.Core/MetadataSource/SkyHook/SkyHookProxy.cs) uses Radarr Metadata with TMDB IDs. |
+| Series | [Sonarr client](https://github.com/Sonarr/Sonarr/blob/f8e9c8e6c363f4d8a225332f772afcff858f1109/src/NzbDrone.Core/MetadataSource/SkyHook/SkyHookProxy.cs) uses Skyhook with TVDB IDs. |
+| Anime | [Shoko](https://docs.shokoanime.com/shoko-server/concepts/metadata-sources) bases series and episodes on AniDB. [Animarr](https://github.com/Zartagoth/Animarr/blob/v5-develop/src/NzbDrone.Core/MetadataSource/SkyHook/SkyHookProxy.cs) includes Skyhook lookups with AniList and MyAnimeList identifiers. |
+| Adult anime | [Xpoteka/Hentarr](https://github.com/Xpoteka/Hentarr/blob/v5-develop/src/NzbDrone.Core/MetadataSource/AniList/AniListMetadataProxy.cs) queries AniList with an adult filter. |
+| Adult movies and scenes | [Whisparr Eros](https://github.com/Whisparr/Whisparr-Eros/blob/eros-develop/src/NzbDrone.Core/MetadataSource/SkyHook/SkyHookProxy.cs) uses Whisparr's hosted metadata API with TMDB, ThePornDB and StashDB identifiers. |

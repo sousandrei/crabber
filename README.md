@@ -13,4 +13,4 @@ Crabber is a self-hosted companion for Jellyfin. It aims to bring the everyday t
 
 Crabber will run as a single executable or Docker container. You will need Jellyfin and either qBittorrent for torrents or SABnzbd for Usenet. Existing Jellyfin media stays outside Crabber's cleanup rules.
 
-For local development, see [Contributing](CONTRIBUTING.md).
+Explore the [project plan](docs/PLAN.md), [features](docs/FEATURES.md) and [roadmap](docs/ROADMAP.md). For local development, see [Contributing](CONTRIBUTING.md).
