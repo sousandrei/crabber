@@ -1,3 +1,5 @@
+mod rpc;
+
 use std::{sync::atomic::AtomicUsize, time::Duration};
 
 use time::OffsetDateTime;

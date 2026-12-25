@@ -1,0 +1,152 @@
+syntax = "proto3";
+
+package crabber.v1;
+
+// Browse the shared catalog. Adult mode requires the global administrator setting.
+// Use the same mode for every lookup that follows a search.
+service DiscoveryService {
+  // Search movie, series and anime providers concurrently. Blank queries return no results.
+  rpc Search(SearchRequest) returns (SearchResponse);
+  // List trending movies in provider order. Only general mode has a feed.
+  rpc GetTrendingMovies(GetTrendingMoviesRequest) returns (GetTrendingMoviesResponse);
+  // Open a stored title. Series details populate its seasons and episodes.
+  rpc GetTitle(GetTitleRequest) returns (GetTitleResponse);
+  // List the seasons and specials groups of a series in catalog order.
+  rpc ListSeasons(ListSeasonsRequest) returns (ListSeasonsResponse);
+  // List episodes or specials belonging directly to a season, specials group or series.
+  rpc ListEpisodes(ListEpisodesRequest) returns (ListEpisodesResponse);
+  // Fetch cached artwork by title ID. JSON encodes the image bytes as base64.
+  rpc GetArtwork(GetArtworkRequest) returns (GetArtworkResponse);
+}
+
+enum TitleKind {
+  TITLE_KIND_UNSPECIFIED = 0;
+  TITLE_KIND_MOVIE = 1;
+  TITLE_KIND_SERIES = 2;
+  TITLE_KIND_SEASON = 3;
+  TITLE_KIND_EPISODE = 4;
+  TITLE_KIND_SPECIALS = 5;
+  TITLE_KIND_SPECIAL = 6;
+  TITLE_KIND_SCENE = 7;
+  TITLE_KIND_MOVIE_FRANCHISE = 8;
+}
+
+enum ArtworkKind {
+  ARTWORK_KIND_UNSPECIFIED = 0;
+  ARTWORK_KIND_POSTER = 1;
+  ARTWORK_KIND_BACKGROUND = 2;
+}
+
+enum DiscoverySource {
+  DISCOVERY_SOURCE_UNSPECIFIED = 0;
+  DISCOVERY_SOURCE_RADARR = 1;
+  DISCOVERY_SOURCE_SKYHOOK = 2;
+  DISCOVERY_SOURCE_ANI_LIST = 3;
+  DISCOVERY_SOURCE_WHISPARR_MOVIES = 4;
+  DISCOVERY_SOURCE_WHISPARR_SCENES = 5;
+}
+
+message DiscoveryStatus {
+  // Cached results are available while these providers refresh.
+  repeated DiscoverySource refreshing = 1;
+  // Providers that could not supply results. An empty list of titles may be incomplete.
+  repeated DiscoverySource unavailable = 2;
+}
+
+// Dates use YYYY-MM-DD. Omitted values are unknown.
+message ReleaseDates {
+  optional string theatrical = 1;
+  optional string digital = 2;
+  optional string physical = 3;
+  optional string aired = 4;
+  // The provider did not specify the distribution channel.
+  optional string released = 5;
+}
+
+message Title {
+  // Stable Crabber UUIDv7. Omitted for ambiguous results until their identity is resolved.
+  optional string id = 1;
+  TitleKind kind = 2;
+  // Original title when known, otherwise the provider's title.
+  string display_title = 3;
+  optional string original_language = 4;
+  optional int32 year = 5;
+  optional uint32 runtime_seconds = 6;
+  // Provider score out of ten.
+  optional double rating = 7;
+  bool anime = 8;
+  bool adult = 9;
+  bool has_poster = 10;
+  bool has_background = 11;
+  optional string synopsis = 12;
+  ReleaseDates releases = 13;
+}
+
+// The same title can have a different position in another collection.
+message TitleMember {
+  // Season or episode number. Season zero groups specials.
+  optional uint32 position = 1;
+  Title title = 2;
+}
+
+message SearchRequest {
+  string query = 1;
+  bool adult = 2;
+}
+
+message SearchResponse {
+  repeated Title titles = 1;
+  DiscoveryStatus status = 2;
+}
+
+message GetTrendingMoviesRequest {
+  bool adult = 1;
+}
+
+message GetTrendingMoviesResponse {
+  repeated Title titles = 1;
+  DiscoveryStatus status = 2;
+}
+
+message GetTitleRequest {
+  // Crabber UUIDv7 from a stored result.
+  string id = 1;
+  bool adult = 2;
+}
+
+message GetTitleResponse {
+  Title title = 1;
+  DiscoveryStatus status = 2;
+}
+
+message ListSeasonsRequest {
+  string series_id = 1;
+  bool adult = 2;
+}
+
+message ListSeasonsResponse {
+  repeated TitleMember seasons = 1;
+  DiscoveryStatus status = 2;
+}
+
+message ListEpisodesRequest {
+  // Use a season or specials group ID, or a series ID for directly linked episodes.
+  string parent_id = 1;
+  bool adult = 2;
+}
+
+message ListEpisodesResponse {
+  repeated TitleMember episodes = 1;
+  DiscoveryStatus status = 2;
+}
+
+message GetArtworkRequest {
+  string id = 1;
+  ArtworkKind kind = 2;
+  bool adult = 3;
+}
+
+message GetArtworkResponse {
+  string content_type = 1;
+  bytes data = 2;
+}
