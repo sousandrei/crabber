@@ -1,3 +1,4 @@
+mod anime;
 mod memberships;
 mod metadata;
 mod resolution;

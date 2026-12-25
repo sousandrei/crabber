@@ -30,6 +30,23 @@ pub struct Metadata {
 }
 
 impl Metadata {
+    pub(crate) fn fill_missing(&mut self, other: Self) {
+        self.original_title = self.original_title.take().or(other.original_title);
+        self.original_language = self.original_language.take().or(other.original_language);
+        self.synopsis = self.synopsis.take().or(other.synopsis);
+        self.poster = self.poster.take().or(other.poster);
+        self.background = self.background.take().or(other.background);
+        self.year = self.year.or(other.year);
+        self.runtime_seconds = self.runtime_seconds.or(other.runtime_seconds);
+        self.rating = self.rating.or(other.rating);
+
+        let dates = &mut self.releases;
+        dates.theatrical = dates.theatrical.or(other.releases.theatrical);
+        dates.digital = dates.digital.or(other.releases.digital);
+        dates.physical = dates.physical.or(other.releases.physical);
+        dates.aired = dates.aired.or(other.releases.aired);
+    }
+
     #[must_use]
     pub fn display_title(&self) -> &str {
         self.original_title

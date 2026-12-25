@@ -1,3 +1,4 @@
+mod anime;
 mod resolution;
 mod series;
 use super::*;

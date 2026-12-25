@@ -44,6 +44,7 @@ CREATE TABLE external_ids (
     title_id TEXT NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
     system TEXT NOT NULL CHECK (length(trim(system)) > 0),
     value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    is_primary BOOLEAN NOT NULL DEFAULT FALSE,
     PRIMARY KEY (title_id, system, value)
 );
 

@@ -1,4 +1,5 @@
-h1:HdbBk+0RTX9wzMFNeN4D7xSPMQAgOJyUCclWbGUayuo=
+h1:FOZIqjMdaODIOL7lBmardzDbMT9Yiy8odyvxmNMIKw0=
 20261225205347_create_shared_settings.sql h1:gexUR1ArT0y1qFEXA4cTcMFQdHOh0yawq3/aRiJOrP4=
 20261225210510_create_scheduled_jobs.sql h1:H6HbrM9d5vB/j9o+F5g0PziRM/jxgeD2wOaKLK/8ucM=
 20261225224409_create_media_catalog.sql h1:oxt9Cv+K3qG05aUjyTbeB8hguGWqo3BoNKO3+uds9+I=
+20261225231043_mark_primary_external_id.sql h1:ieNYP/1HX05EZlokXBSDDQIkuvREnXbuRtXn2i7n1Y8=

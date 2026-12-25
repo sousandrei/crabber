@@ -71,6 +71,15 @@ async fn refresh(db: &mut SqliteConnection, title: &mut Title) -> Result<Option<
             };
 
             let key = id.to_string();
+            if matches!(title.item, Item::Collection(_, CollectionKind::Series))
+                && super::anime::primary(db, &key).await?.is_some()
+            {
+                title.anime = true;
+                if let Some(mut preferred) = metadata::read(db, &key).await? {
+                    preferred.fill_missing(std::mem::take(&mut title.metadata));
+                    title.metadata = preferred;
+                }
+            }
             metadata::write(db, &key, &title.metadata).await?;
             title.external_ids = read_ids(db, &key).await?;
         }

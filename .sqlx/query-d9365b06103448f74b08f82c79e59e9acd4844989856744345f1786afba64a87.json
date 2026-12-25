@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE external_ids SET is_primary = TRUE\n             WHERE title_id = ? AND system = 'anilist' AND value = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "d9365b06103448f74b08f82c79e59e9acd4844989856744345f1786afba64a87"
+}

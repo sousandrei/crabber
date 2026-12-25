@@ -27,10 +27,25 @@ impl Candidate {
     }
 
     fn conflicts(&self, incoming: &Title) -> bool {
-        incoming
-            .external_ids
-            .difference(&self.ids)
-            .any(|new| self.ids.iter().any(|known| known.system() == new.system()))
+        incoming.external_ids.difference(&self.ids).any(|new| {
+            let system = new.system();
+            // Skyhook may list several anime links for one series, including
+            // related films. Accept additional links only alongside an exact
+            // match in that same system. A disjoint set still conflicts.
+            if matches!(system, "anilist" | "mal" | "anidb")
+                && matches!(
+                    incoming.item,
+                    Item::Collection(_, super::CollectionKind::Series)
+                )
+                && self
+                    .ids
+                    .intersection(&incoming.external_ids)
+                    .any(|id| id.system() == system)
+            {
+                return false;
+            }
+            self.ids.iter().any(|known| known.system() == system)
+        })
     }
 }
 
