@@ -8,19 +8,15 @@ use std::{sync::Arc, time::Instant};
 use axum::{
     Router,
     extract::{Request, State},
-    http::{StatusCode, header},
+    http::StatusCode,
     middleware::{Next, from_fn_with_state},
-    response::{IntoResponse, Response},
-    routing::get,
+    response::Response,
 };
-use prometheus_client::{
-    encoding::{EncodeLabelSet, text::encode},
-    registry::Registry,
-};
+use prometheus_client::encoding::EncodeLabelSet;
 
 use super::matched_route;
 use body::{InFlight, measure};
-use measurements::HttpMetrics;
+pub(crate) use measurements::HttpMetrics;
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
 struct Endpoint {
@@ -57,23 +53,8 @@ struct Outcome {
     status_code: u16,
 }
 
-pub(super) fn instrument(app: Router) -> Router {
-    let mut registry = Registry::with_prefix("crabber");
-    let metrics = HttpMetrics::register(registry.sub_registry_with_prefix("http"));
-
-    app.route("/metrics", get(scrape).with_state(Arc::new(registry)))
-        .layer(from_fn_with_state(Arc::new(metrics), observe))
-}
-
-async fn scrape(State(registry): State<Arc<Registry>>) -> Result<Response, StatusCode> {
-    let mut body = String::new();
-    encode(&mut body, &registry).map_err(|error| {
-        tracing::error!(%error, "cannot encode metrics");
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
-
-    let content_type = "application/openmetrics-text; version=1.0.0; charset=utf-8";
-    Ok(([(header::CONTENT_TYPE, content_type)], body).into_response())
+pub(super) fn instrument(app: Router, metrics: HttpMetrics) -> Router {
+    app.layer(from_fn_with_state(Arc::new(metrics), observe))
 }
 
 async fn observe(

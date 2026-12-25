@@ -22,13 +22,13 @@ const BYTES: [f64; 10] = [
     67_108_864.,
 ];
 
-pub(super) struct HttpMetrics {
-    pub requests: Family<Outcome, Counter>,
-    pub timeouts: Family<Outcome, Counter>,
+pub(crate) struct HttpMetrics {
+    pub(super) requests: Family<Outcome, Counter>,
+    pub(super) timeouts: Family<Outcome, Counter>,
     in_flight: Family<Endpoint, Gauge>,
-    pub duration: Family<Outcome, Histogram>,
-    pub request_size: Family<Endpoint, Histogram>,
-    pub response_size: Family<Outcome, Histogram>,
+    pub(super) duration: Family<Outcome, Histogram>,
+    pub(super) request_size: Family<Endpoint, Histogram>,
+    pub(super) response_size: Family<Outcome, Histogram>,
 }
 
 impl HttpMetrics {
@@ -49,7 +49,7 @@ impl HttpMetrics {
         self.in_flight.get_or_create_owned(endpoint)
     }
 
-    pub(super) fn register(registry: &mut Registry) -> Self {
+    pub(crate) fn register(registry: &mut Registry) -> Self {
         let metrics = Self {
             requests: Family::default(),
             timeouts: Family::default(),

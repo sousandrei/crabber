@@ -1,10 +1,19 @@
 use axum::{
     body::{Body, to_bytes},
-    http::Method,
+    http::{Method, header},
+    routing::get,
 };
+use prometheus_client::metrics::counter::Counter;
 use tower::ServiceExt;
 
 use super::*;
+
+fn test_app(routes: Router) -> Router {
+    let mut registry = crate::metrics::registry();
+    let http = HttpMetrics::register(registry.sub_registry_with_prefix("http"));
+
+    crate::server::router(routes.merge(crate::metrics::routes(registry)), http)
+}
 
 async fn send(app: &Router, method: Method, path: &str, body: Body) -> Response {
     let request = Request::builder()
@@ -32,8 +41,31 @@ async fn snapshot(app: &Router) -> String {
 }
 
 #[tokio::test]
+async fn one_scrape_includes_live_handles_from_independent_modules() {
+    let mut registry = crate::metrics::registry();
+    let http = HttpMetrics::register(registry.sub_registry_with_prefix("http"));
+    let jobs: Counter = Counter::default();
+    registry
+        .sub_registry_with_prefix("worker")
+        .register("jobs", "Completed jobs", jobs.clone());
+
+    let app = crate::server::router(crate::metrics::routes(registry), http);
+    assert!(snapshot(&app).await.contains("crabber_worker_jobs_total 0"));
+
+    jobs.inc();
+    let body = snapshot(&app).await;
+    assert!(body.contains("crabber_worker_jobs_total 1"));
+    assert!(body.contains(
+        r#"crabber_http_requests_total{method="GET",route="/metrics",status_code="200"} 1"#
+    ));
+
+    let independent = test_app(Router::new());
+    assert!(!snapshot(&independent).await.contains("crabber_worker_jobs"));
+}
+
+#[tokio::test]
 async fn timeout_counts_start_at_zero_for_healthy_routes() {
-    let app = instrument(Router::new().route("/ok", get(|| async { StatusCode::OK })));
+    let app = test_app(Router::new().route("/ok", get(|| async { StatusCode::OK })));
     send(&app, Method::GET, "/ok", Body::empty()).await;
 
     let body = snapshot(&app).await;
@@ -46,9 +78,8 @@ async fn timeout_counts_start_at_zero_for_healthy_routes() {
 
 #[tokio::test]
 async fn counts_outcomes_without_exposing_request_values() {
-    let app = instrument(
-        Router::new().route("/items/{id}", get(|| async { StatusCode::GATEWAY_TIMEOUT })),
-    );
+    let app =
+        test_app(Router::new().route("/items/{id}", get(|| async { StatusCode::GATEWAY_TIMEOUT })));
     for path in ["/items/private-id", "/items/another-id?key=secret"] {
         let response = send(&app, Method::GET, path, Body::empty()).await;
         assert_eq!(response.status(), StatusCode::GATEWAY_TIMEOUT);
@@ -79,7 +110,7 @@ async fn counts_outcomes_without_exposing_request_values() {
 #[tokio::test]
 async fn measures_streamed_bytes_and_tracks_the_response_until_consumed() {
     let app =
-        instrument(Router::new().route("/echo", axum::routing::post(|body: Body| async { body })));
+        test_app(Router::new().route("/echo", axum::routing::post(|body: Body| async { body })));
     let input = Body::from_stream(Body::from("hello").into_data_stream());
     let response = send(&app, Method::POST, "/echo", input).await;
 
@@ -103,7 +134,7 @@ async fn measures_streamed_bytes_and_tracks_the_response_until_consumed() {
 
 #[tokio::test]
 async fn cancellation_releases_the_in_flight_gauge() {
-    let app = instrument(Router::new().route("/pending", get(std::future::pending::<()>)));
+    let app = test_app(Router::new().route("/pending", get(std::future::pending::<()>)));
 
     tokio::select! {
         biased;

@@ -1,5 +1,6 @@
 mod configuration;
 mod logging;
+mod metrics;
 mod server;
 
 use std::path::PathBuf;
@@ -22,7 +23,11 @@ fn main() -> Result<()> {
 
     logging::init(settings.logging)?;
 
+    let mut registry = metrics::registry();
+    let http_metrics = server::HttpMetrics::register(registry.sub_registry_with_prefix("http"));
+    let metrics_routes = metrics::routes(registry);
+
     tokio::runtime::Runtime::new()
         .context("cannot start Tokio runtime")?
-        .block_on(server::run(settings.server))
+        .block_on(server::run(settings.server, http_metrics, metrics_routes))
 }

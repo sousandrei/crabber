@@ -20,9 +20,10 @@ use tower_http::{
 use tracing::Span;
 
 use health::Readiness;
+pub(crate) use metrics::HttpMetrics;
 pub(crate) use settings::Server;
 
-pub(crate) async fn run(settings: Server) -> Result<()> {
+pub(crate) async fn run(settings: Server, http_metrics: HttpMetrics, routes: Router) -> Result<()> {
     let listener = TcpListener::bind((settings.host.as_str(), settings.port))
         .await
         .with_context(|| {
@@ -36,7 +37,10 @@ pub(crate) async fn run(settings: Server) -> Result<()> {
         .context("cannot read HTTP listener address")?;
 
     let readiness = Readiness::default();
-    let app = router(readiness.clone());
+    let app = router(
+        routes.merge(health::routes(readiness.clone())),
+        http_metrics,
+    );
     let signal = shutdown::signal().context("cannot register shutdown handlers")?;
 
     let (stop, stopping) = oneshot::channel();
@@ -58,7 +62,7 @@ pub(crate) async fn run(settings: Server) -> Result<()> {
     shutdown::drain(&readiness, stop, server).await
 }
 
-fn router(readiness: Readiness) -> Router {
+fn router(app: Router, http_metrics: HttpMetrics) -> Router {
     let trace = TraceLayer::new_for_http()
         .make_span_with(request_span)
         .on_request(())
@@ -80,9 +84,7 @@ fn router(readiness: Readiness) -> Router {
         .layer(trace)
         .layer(PropagateRequestIdLayer::x_request_id());
 
-    let app = health::routes(readiness);
-
-    metrics::instrument(app).layer(middleware)
+    metrics::instrument(app, http_metrics).layer(middleware)
 }
 
 fn request_span(request: &Request) -> Span {
