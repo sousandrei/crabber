@@ -15,17 +15,34 @@ use database::Database;
 #[command(version, about = "Crabber media service")]
 struct Args {
     /// Read settings from this YAML file.
-    #[arg(long, value_name = "PATH")]
+    #[arg(long, global = true, value_name = "PATH")]
     config: Option<PathBuf>,
+
+    #[command(subcommand)]
+    command: Option<Command>,
+}
+
+#[derive(clap::Subcommand)]
+enum Command {
+    /// Back up the existing database without starting the server or migrating it.
+    Backup,
 }
 
 fn main() -> Result<()> {
     let args = Args::parse();
     let deployment = Deployment::load(args.config.as_deref())?;
 
-    tokio::runtime::Runtime::new()
-        .context("cannot start Tokio runtime")?
-        .block_on(run(deployment))
+    let runtime = tokio::runtime::Runtime::new().context("cannot start Tokio runtime")?;
+    runtime.block_on(async {
+        match args.command {
+            Some(Command::Backup) => {
+                let path = database::backup::manual(&deployment.path).await?;
+                println!("{}", path.display());
+                Ok(())
+            }
+            None => run(deployment).await,
+        }
+    })
 }
 
 async fn run(deployment: Deployment) -> Result<()> {
@@ -36,6 +53,7 @@ async fn run(deployment: Deployment) -> Result<()> {
         )
     })?;
 
+    let path = deployment.path.clone();
     let settings = deployment.resolve(database.shared_settings().await?)?;
     logging::init(settings.logging)?;
 
@@ -43,11 +61,15 @@ async fn run(deployment: Deployment) -> Result<()> {
     let http_metrics = server::HttpMetrics::register(registry.sub_registry_with_prefix("http"));
     let metrics_routes = metrics::routes(registry);
 
-    server::run(
+    let server = server::run(
         settings.server,
         http_metrics,
         metrics_routes,
         database.close(),
-    )
-    .await
+    );
+
+    tokio::select! {
+        result = server => result,
+        () = database::backup::schedule(&path) => anyhow::bail!("backup scheduler stopped"),
+    }
 }

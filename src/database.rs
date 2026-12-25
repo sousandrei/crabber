@@ -1,9 +1,9 @@
-mod backup;
+pub(crate) mod backup;
 mod settings;
 #[cfg(test)]
 mod tests;
 
-use std::{path::Path, time::SystemTime};
+use std::path::Path;
 
 use anyhow::{Context, Result};
 use sqlx::{
@@ -34,13 +34,7 @@ impl Database {
         let pool = SqlitePoolOptions::new().connect_with(options).await?;
 
         if existing && pending(&pool).await? {
-            let stamp = SystemTime::now()
-                .duration_since(SystemTime::UNIX_EPOCH)?
-                .as_nanos();
-            let target = directory
-                .join("backups/migrations")
-                .join(format!("{stamp}.db"));
-            backup::snapshot(path, target)
+            backup::before_migration(path)
                 .await
                 .context("cannot back up database before migration")?;
         }

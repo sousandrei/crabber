@@ -14,6 +14,8 @@ Run `cargo run` with defaults or `cargo run -- --config settings.yaml` with an e
 
 Crabber creates `crabber/crabber.db` in your operating system's local application data directory. Override the file with `database.path` in YAML or `CRABBER_DATABASE_PATH` in the environment. For containers, use `/config/crabber.db` on a persistent volume. SQLite and migrations are embedded. Before upgrading an existing schema, Crabber saves a snapshot under `backups/migrations` beside the database.
 
+Daily backups run on startup and at midnight UTC, keeping one snapshot per day for seven days. Run `crabber backup` with the same configuration to create a separate manual snapshot and print its location. See [manual restoration](docs/guides/restore.md) for recovery.
+
 ## How it will work
 
 1. Connect your Jellyfin server, choose a media folder and add a download client and compatible indexer.
