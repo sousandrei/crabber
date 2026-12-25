@@ -5,3 +5,19 @@ info:
   description: |
     Use JSON to try unary calls here. Streaming calls require a Connect client
     that can send and read framed messages.
+paths:
+  /metrics:
+    get:
+      tags: [Observability]
+      operationId: getMetrics
+      summary: Get Prometheus metrics
+      description: Returns the current Crabber metrics in OpenMetrics text format.
+      responses:
+        '200':
+          description: A snapshot of the registered metrics.
+          content:
+            application/openmetrics-text:
+              schema:
+                type: string
+        '500':
+          description: Crabber could not encode the metrics.

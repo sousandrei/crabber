@@ -28,7 +28,11 @@ fn openapi_covers_the_registered_connect_methods() {
     let (_, shutdown) = tokio::sync::watch::channel(());
     let rpc = super::services(shutdown);
 
-    assert_eq!(paths.len(), rpc.methods().count());
+    let posts = paths
+        .values()
+        .filter(|path| path["post"].is_object())
+        .count();
+    assert_eq!(posts, rpc.methods().count());
     for method in rpc.methods() {
         assert!(paths[&format!("/{method}")]["post"].is_object(), "{method}");
     }
@@ -37,4 +41,16 @@ fn openapi_covers_the_registered_connect_methods() {
     let content = &watch["responses"]["200"]["content"];
     assert!(content["application/connect+json"].is_object());
     assert!(content["application/connect+proto"].is_object());
+}
+
+#[test]
+fn openapi_describes_the_metrics_scrape() {
+    let spec: serde_json::Value = serde_json::from_str(SPEC).unwrap();
+    let responses = &spec["paths"]["/metrics"]["get"]["responses"];
+    let content = &responses["200"]["content"];
+    assert_eq!(
+        content["application/openmetrics-text"]["schema"]["type"],
+        "string"
+    );
+    assert!(responses["500"].is_object());
 }
