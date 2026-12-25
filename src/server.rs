@@ -1,3 +1,5 @@
+mod settings;
+
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -14,7 +16,7 @@ use tower_http::{
 };
 use tracing::Span;
 
-use crate::configuration::Server;
+pub(crate) use settings::Server;
 
 pub(crate) async fn run(settings: Server) -> Result<()> {
     let listener = TcpListener::bind((settings.host.as_str(), settings.port))
