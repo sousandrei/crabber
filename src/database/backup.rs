@@ -1,10 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::{
-    path::{Path, PathBuf},
-    time::Duration,
-};
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use rusqlite::{Connection, MAIN_DB, OpenFlags, backup::NO_PROGRESS};
@@ -32,21 +29,19 @@ fn timestamped(source: &Path, kind: &str) -> PathBuf {
     ))
 }
 
-pub(crate) async fn schedule(source: &Path) {
-    loop {
-        let today = OffsetDateTime::now_utc().date();
-        if let Err(error) = daily(source, today).await {
-            tracing::error!(%error, "daily database backup failed");
-            tokio::time::sleep(Duration::from_secs(300)).await;
-            continue;
-        }
+pub(crate) async fn register(
+    scheduler: &mut crate::scheduler::Scheduler,
+    source: PathBuf,
+) -> Result<()> {
+    let backups = scheduler.register("daily_backup", move |_| {
+        let path = source.clone();
+        async move { daily(&path, OffsetDateTime::now_utc().date()).await }
+    });
 
-        let tomorrow = today.midnight().assume_utc() + time::Duration::DAY;
-        let delay = (tomorrow - OffsetDateTime::now_utc())
-            .try_into()
-            .unwrap_or_default();
-        tokio::time::sleep(delay).await;
-    }
+    let midnight = OffsetDateTime::now_utc().date().midnight().assume_utc();
+    let day = std::num::NonZeroU32::new(86_400).unwrap();
+    backups.ensure_recurring("database", midnight, day).await?;
+    Ok(())
 }
 
 async fn daily(source: &Path, today: Date) -> Result<()> {

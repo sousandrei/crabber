@@ -1,4 +1,5 @@
 pub(crate) mod backup;
+pub(crate) mod jobs;
 mod settings;
 #[cfg(test)]
 mod tests;

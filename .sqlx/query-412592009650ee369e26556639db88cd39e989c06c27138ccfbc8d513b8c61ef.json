@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM scheduled_jobs WHERE revision = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "412592009650ee369e26556639db88cd39e989c06c27138ccfbc8d513b8c61ef"
+}

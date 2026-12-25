@@ -28,7 +28,8 @@ pub(crate) async fn run(
     settings: Server,
     http_metrics: HttpMetrics,
     routes: Router,
-    database: Database,
+    database: std::sync::Arc<Database>,
+    scheduler: crate::scheduler::Scheduler,
 ) -> Result<()> {
     let listener = TcpListener::bind((settings.host.as_str(), settings.port))
         .await
@@ -43,7 +44,6 @@ pub(crate) async fn run(
         .context("cannot read HTTP listener address")?;
 
     let readiness = Readiness::default();
-    let database = std::sync::Arc::new(database);
     let app = router(
         routes.merge(health::routes(readiness.clone(), database.clone())),
         http_metrics,
@@ -57,17 +57,22 @@ pub(crate) async fn run(
         })
         .into_future();
     tokio::pin!(server);
+    let (stop_jobs, stopping_jobs) = oneshot::channel();
+    let jobs = scheduler.run(stopping_jobs);
+    tokio::pin!(jobs);
 
     readiness.set(true);
     tracing::info!(%address, "HTTP server listening");
 
     tokio::select! {
         result = &mut server => return result.context("HTTP server failed"),
+        () = &mut jobs => anyhow::bail!("job scheduler stopped unexpectedly"),
         () = signal => {}
     }
 
     shutdown::drain(&readiness, stop, async {
-        let result = server.await;
+        let _ = stop_jobs.send(());
+        let (result, ()) = tokio::join!(server, jobs);
         database.close().await;
         result
     })

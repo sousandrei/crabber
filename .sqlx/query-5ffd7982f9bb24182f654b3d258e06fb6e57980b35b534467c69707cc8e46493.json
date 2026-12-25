@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO scheduled_jobs\n                (kind, scope, scheduled_at, next_run, interval_seconds)\n             SELECT ?1, ?2, ?3, ?3, ?4\n             WHERE ?5 OR NOT EXISTS (\n                 SELECT 1 FROM scheduled_jobs WHERE kind = ?1 AND scope = ?2\n             )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "5ffd7982f9bb24182f654b3d258e06fb6e57980b35b534467c69707cc8e46493"
+}

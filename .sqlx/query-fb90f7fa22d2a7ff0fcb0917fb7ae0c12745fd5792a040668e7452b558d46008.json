@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE scheduled_jobs SET scheduled_at = ?1, next_run = ?1, failures = 0\n                 WHERE revision = ?2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "fb90f7fa22d2a7ff0fcb0917fb7ae0c12745fd5792a040668e7452b558d46008"
+}

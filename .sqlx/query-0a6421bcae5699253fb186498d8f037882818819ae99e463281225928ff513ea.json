@@ -1,0 +1,98 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT revision AS \"revision!\", kind, scope, scheduled_at, next_run,\n                      interval_seconds, failures\n               FROM scheduled_jobs ORDER BY next_run, revision LIMIT ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "revision!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "scheduled_jobs",
+            "name": "revision"
+          }
+        }
+      },
+      {
+        "name": "kind",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "scheduled_jobs",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "scope",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "scheduled_jobs",
+            "name": "scope"
+          }
+        }
+      },
+      {
+        "name": "scheduled_at",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "scheduled_jobs",
+            "name": "scheduled_at"
+          }
+        }
+      },
+      {
+        "name": "next_run",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "scheduled_jobs",
+            "name": "next_run"
+          }
+        }
+      },
+      {
+        "name": "interval_seconds",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "scheduled_jobs",
+            "name": "interval_seconds"
+          }
+        }
+      },
+      {
+        "name": "failures",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "scheduled_jobs",
+            "name": "failures"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "0a6421bcae5699253fb186498d8f037882818819ae99e463281225928ff513ea"
+}

@@ -2,9 +2,10 @@ mod configuration;
 mod database;
 mod logging;
 mod metrics;
+pub mod scheduler;
 mod server;
 
-use std::path::PathBuf;
+use std::{path::PathBuf, sync::Arc};
 
 use anyhow::{Context, Result};
 use clap::Parser;
@@ -33,7 +34,7 @@ fn main() -> Result<()> {
     let deployment = Deployment::load(args.config.as_deref())?;
 
     let runtime = tokio::runtime::Runtime::new().context("cannot start Tokio runtime")?;
-    runtime.block_on(async {
+    let result = runtime.block_on(async {
         match args.command {
             Some(Command::Backup) => {
                 let path = database::backup::manual(&deployment.path).await?;
@@ -42,7 +43,10 @@ fn main() -> Result<()> {
             }
             None => run(deployment).await,
         }
-    })
+    });
+    // A blocking snapshot may still be running after the shared shutdown deadline.
+    runtime.shutdown_background();
+    result
 }
 
 async fn run(deployment: Deployment) -> Result<()> {
@@ -59,12 +63,20 @@ async fn run(deployment: Deployment) -> Result<()> {
 
     let mut registry = metrics::registry();
     let http_metrics = server::HttpMetrics::register(registry.sub_registry_with_prefix("http"));
+    let job_metrics =
+        scheduler::SchedulerMetrics::register(registry.sub_registry_with_prefix("scheduler"));
     let metrics_routes = metrics::routes(registry);
 
-    let server = server::run(settings.server, http_metrics, metrics_routes, database);
+    let database = Arc::new(database);
+    let mut scheduler = scheduler::Scheduler::new(database.clone(), job_metrics);
+    database::backup::register(&mut scheduler, path).await?;
 
-    tokio::select! {
-        result = server => result,
-        () = database::backup::schedule(&path) => anyhow::bail!("backup scheduler stopped"),
-    }
+    server::run(
+        settings.server,
+        http_metrics,
+        metrics_routes,
+        database,
+        scheduler,
+    )
+    .await
 }
