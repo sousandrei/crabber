@@ -25,6 +25,8 @@ cargo install --locked connectrpc-codegen --version 0.10.0
 
 Edit contracts under `proto/`. Run `task proto` to lint and check the bindings. Cargo runs `buf generate` when the inputs change. Commit the contracts and Buf configuration. Generated messages, service traits and clients stay in Cargo's build directory.
 
+To browse the generated Rust, run `buf generate` from the repository root. This refreshes an ignored preview in `generated/messages/` and `generated/services/`. Cargo compiles its own copy under `OUT_DIR`, where `build.rs` writes `bindings.rs` to declare both modules.
+
 ## Database changes
 
 Edit `schema.sql` and run `task migrate -- describe_change` with Atlas installed. Review the generated SQL and commit the schema, new migrations and `migrations/atlas.sum` together. Leave applied migrations unchanged.
