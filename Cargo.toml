@@ -37,6 +37,7 @@ crabber-http.workspace = true
 anilist = { version = "0.1.0", path = "crates/anilist" }
 radarr = { version = "0.1.0", path = "crates/radarr" }
 skyhook = { version = "0.1.0", path = "crates/skyhook" }
+whisparr = { version = "0.1.0", path = "crates/whisparr" }
 
 # Async runtime
 tokio = { workspace = true, features = ["fs", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }

@@ -14,12 +14,7 @@ use crate::{
     media::{InvalidId, Resolution, Title},
 };
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-pub enum Mode {
-    #[default]
-    General,
-    Adult,
-}
+pub use super::Mode;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

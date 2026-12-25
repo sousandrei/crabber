@@ -470,6 +470,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+ "whisparr",
 ]
 
 [[package]]

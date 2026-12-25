@@ -1,6 +1,7 @@
 pub mod anilist;
 pub mod radarr;
 pub mod skyhook;
+pub mod whisparr;
 
 use time::{Date, format_description::well_known::Iso8601};
 
@@ -8,6 +9,13 @@ use crate::{
     CatalogError, Database,
     media::{Audience, Resolution, Title},
 };
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub enum Mode {
+    #[default]
+    General,
+    Adult,
+}
 
 #[derive(Debug)]
 pub enum ProviderResult<T> {
@@ -26,7 +34,20 @@ async fn store(
     title: Title,
     source: Source,
 ) -> Result<Option<ProviderResult<Title>>, CatalogError> {
-    if title.audience != Audience::General {
+    store_for(db, title, source, Mode::General).await
+}
+
+async fn store_for(
+    db: &Database,
+    title: Title,
+    source: Source,
+    mode: Mode,
+) -> Result<Option<ProviderResult<Title>>, CatalogError> {
+    let expected = match mode {
+        Mode::General => Audience::General,
+        Mode::Adult => Audience::Adult,
+    };
+    if title.audience != expected {
         return Ok(None);
     }
 
