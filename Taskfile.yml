@@ -1,6 +1,14 @@
 version: '3'
 
 tasks:
+  db:prepare:
+    desc: Refresh SQLx offline query metadata using the development database
+    env:
+      DATABASE_URL: sqlite://.sqlx-check.db
+    cmds:
+      - cargo sqlx database setup
+      - cargo sqlx prepare -- --all-targets
+
   migrate:
     desc: Generate a migration from schema.sql with task migrate -- name
     cmds:

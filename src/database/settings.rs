@@ -3,6 +3,22 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use serde::Deserialize;
 
+use super::Database;
+
+pub(crate) struct SharedSetting {
+    pub(crate) name: String,
+    pub(crate) value: String,
+}
+
+impl Database {
+    pub(crate) async fn shared_settings(&self) -> Result<Vec<SharedSetting>> {
+        sqlx::query_as!(SharedSetting, "SELECT name, value FROM shared_settings")
+            .fetch_all(&self.pool)
+            .await
+            .context("cannot read shared settings")
+    }
+}
+
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct DatabaseSettings {

@@ -1,0 +1,142 @@
+use super::*;
+
+#[tokio::test]
+async fn deployment_overrides_do_not_replace_saved_settings() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("settings.db");
+    let yaml = dir.path().join("config.yaml");
+    fs::write(&yaml, "server:\n  port: 4000")?;
+
+    crate::database::Database::open(&path).await?.close().await;
+    rusqlite::Connection::open(&path)?.execute_batch(
+        "INSERT INTO shared_settings VALUES ('server.host', 'localhost'), ('server.port', '3000')",
+    )?;
+
+    let db = crate::database::Database::open(&path).await?;
+    for (file, port, expected) in [
+        (Some(yaml.as_path()), Some("5000"), 5000),
+        (Some(yaml.as_path()), None, 4000),
+        (None, None, 3000),
+    ] {
+        let mut vars = config::Map::new();
+        vars.insert(
+            "CRABBER_DATABASE_PATH".to_owned(),
+            path.display().to_string(),
+        );
+        if let Some(value) = port {
+            vars.insert("CRABBER_SERVER_PORT".to_owned(), value.to_owned());
+        }
+
+        let deployment = Deployment::from_sources(file, Environment::default().source(Some(vars)))?;
+        assert_eq!(deployment.path, path);
+        let settings = deployment.resolve(db.shared_settings().await?)?;
+        assert_eq!(settings.server.host, "localhost");
+        assert_eq!(settings.server.port, expected);
+    }
+
+    db.close().await;
+    Ok(())
+}
+
+#[test]
+fn stored_settings_cannot_redirect_the_database() -> Result<()> {
+    let environment = Environment::default().source(Some(config::Map::new()));
+    let deployment = Deployment::from_sources(None, environment)?;
+    let redirect = SharedSetting {
+        name: "database.path".into(),
+        value: "other.db".into(),
+    };
+
+    assert!(deployment.resolve(vec![redirect]).is_err());
+    Ok(())
+}
+
+fn load(yaml: &str, vars: &[(&str, &str)]) -> Result<Settings> {
+    let file = tempfile::NamedTempFile::new()?;
+    fs::write(file.path(), yaml)?;
+
+    let env = Environment::default().source(Some(
+        vars.iter()
+            .map(|&(key, value)| (key.to_owned(), value.to_owned()))
+            .collect(),
+    ));
+
+    Deployment::from_sources(Some(file.path()), env)?.resolve(vec![])
+}
+
+#[test]
+fn no_file_uses_defaults_but_an_explicit_file_is_required() -> Result<()> {
+    let env = Environment::default().source(Some(config::Map::new()));
+    let settings = Deployment::from_sources(None, env.clone())?.resolve(vec![])?;
+
+    assert_eq!(settings.server.host, "0.0.0.0");
+    assert_eq!(settings.server.port, 2722);
+
+    let dir = tempfile::tempdir()?;
+    let missing = dir.path().join("missing.yml");
+    assert!(Deployment::from_sources(Some(&missing), env).is_err());
+
+    Ok(())
+}
+
+#[test]
+fn validation_reports_the_field_without_echoing_its_value() {
+    let Err(error) = load("{}", &[("CRABBER_LOGGING_FORMAT", "sensitive-value")]) else {
+        panic!("invalid format was accepted");
+    };
+
+    let diagnostic = format!("{error:#}");
+
+    assert!(diagnostic.contains("logging.format"));
+    assert!(!diagnostic.contains("sensitive-value"));
+}
+
+#[test]
+fn overrides_are_per_field() -> Result<()> {
+    let settings = load(
+        "server:\n  host: localhost\n  port: 4000\nlogging:\n  format: json",
+        &[
+            ("CRABBER_SERVER_PORT", "8080"),
+            ("OTHER_SERVER_HOST", "ignored"),
+        ],
+    )?;
+
+    assert_eq!(settings.server.host, "localhost");
+    assert_eq!(settings.server.port, 8080);
+
+    Ok(())
+}
+
+#[test]
+fn rejects_bad_configuration_even_with_an_override() {
+    for yaml in [
+        "server: [",
+        "other: {}",
+        "server: {prt: 1}",
+        "server: {host: 'http://example.org'}",
+        "server: {port: 0}",
+        "server: {port: 65536}",
+        "server: {port: true}",
+        "server: {port: 1.5}",
+        "server: {host: true}",
+        "logging: {level: 1}",
+        "logging: {level: verbose}",
+        "logging: {format: xml}",
+    ] {
+        assert!(
+            load(yaml, &[("CRABBER_SERVER_PORT", "8080")]).is_err(),
+            "{yaml}"
+        );
+    }
+}
+
+#[test]
+fn rejects_invalid_environment_settings() {
+    for var in [
+        ("CRABBER_SERVER_PORT", ""),
+        ("CRABBER_SERVER_POT", "1"),
+        ("CRABBER_LOGGING_LEVEL", "info,crabber=invalid"),
+    ] {
+        assert!(load("{}", &[var]).is_err(), "{var:?}");
+    }
+}

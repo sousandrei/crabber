@@ -13,7 +13,7 @@ use sqlx::{
 };
 use tokio::fs;
 
-pub(crate) use settings::DatabaseSettings;
+pub(crate) use settings::{DatabaseSettings, SharedSetting};
 
 static MIGRATIONS: Migrator = sqlx::migrate!();
 
