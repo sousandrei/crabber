@@ -2917,6 +2917,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "whisparr"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "crabber-http",
+ "prometheus-client",
+ "serde",
+ "thiserror",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "whoami"
 version = "2.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

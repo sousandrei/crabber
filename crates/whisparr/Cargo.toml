@@ -1,0 +1,20 @@
+[package]
+name = "whisparr"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+crabber-http.workspace = true
+
+serde = { workspace = true, features = ["derive"] }
+uuid.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt", "net"] }
+axum = { workspace = true, features = ["http1", "tokio"] }
+
+prometheus-client.workspace = true

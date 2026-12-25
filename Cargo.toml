@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/anilist", "crates/http", "crates/radarr", "crates/skyhook"]
+members = ["crates/anilist", "crates/http", "crates/radarr", "crates/skyhook", "crates/whisparr"]
 
 [workspace.lints.clippy]
 pedantic = "warn"
@@ -13,6 +13,7 @@ axum = { version = "0.8.9", default-features = false }
 
 serde = "1"
 serde_json = "1"
+uuid = "1.30.0"
 thiserror = "2.0.24"
 
 tracing = "0.1"
@@ -64,7 +65,7 @@ tempfile = "3"
 # Data types and serialization
 serde = { workspace = true, features = ["derive"] }
 time = { version = "0.3.55", features = ["parsing"] }
-uuid = { version = "1.30.0", features = ["v7"] }
+uuid = { workspace = true, features = ["v7"] }
 
 # Error handling
 anyhow = "1"
