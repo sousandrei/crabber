@@ -37,7 +37,8 @@ CREATE TABLE title_metadata (
     theatrical DATE,
     digital DATE,
     physical DATE,
-    aired DATE
+    aired DATE,
+    released DATE
 );
 
 CREATE TABLE external_ids (

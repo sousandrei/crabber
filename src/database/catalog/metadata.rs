@@ -10,15 +10,15 @@ pub(super) async fn write(db: &mut SqliteConnection, id: &str, data: &Metadata) 
     sqlx::query!(
         "INSERT INTO title_metadata
             (title_id, title, original_title, original_language, synopsis, year, runtime_seconds,
-             rating, poster, background, theatrical, digital, physical, aired)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             rating, poster, background, theatrical, digital, physical, aired, released)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(title_id) DO UPDATE SET
             title = excluded.title, original_title = excluded.original_title,
             original_language = excluded.original_language, synopsis = excluded.synopsis,
             year = excluded.year, runtime_seconds = excluded.runtime_seconds,
             rating = excluded.rating, poster = excluded.poster, background = excluded.background,
             theatrical = excluded.theatrical, digital = excluded.digital,
-            physical = excluded.physical, aired = excluded.aired",
+            physical = excluded.physical, aired = excluded.aired, released = excluded.released",
         id,
         data.title,
         data.original_title,
@@ -32,7 +32,8 @@ pub(super) async fn write(db: &mut SqliteConnection, id: &str, data: &Metadata) 
         dates.theatrical,
         dates.digital,
         dates.physical,
-        dates.aired
+        dates.aired,
+        dates.released
     )
     .execute(db)
     .await?;
@@ -42,7 +43,7 @@ pub(super) async fn write(db: &mut SqliteConnection, id: &str, data: &Metadata) 
 pub(super) async fn read(db: &mut SqliteConnection, id: &str) -> Result<Option<Metadata>> {
     let row = sqlx::query!(
         "SELECT title, original_title, original_language, synopsis, year, runtime_seconds,
-                rating, poster, background, theatrical, digital, physical, aired
+                rating, poster, background, theatrical, digital, physical, aired, released
          FROM title_metadata WHERE title_id = ?",
         id
     )
@@ -65,6 +66,7 @@ pub(super) async fn read(db: &mut SqliteConnection, id: &str) -> Result<Option<M
             digital: row.digital,
             physical: row.physical,
             aired: row.aired,
+            released: row.released,
         },
     }))
 }

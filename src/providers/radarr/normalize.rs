@@ -44,7 +44,7 @@ pub(super) fn normalize(movie: Movie) -> Result<Title, Error> {
             theatrical: date(movie.in_cinema.as_deref()),
             digital: date(movie.digital_release.as_deref()),
             physical: date(movie.physical_release.as_deref()),
-            aired: None,
+            ..ReleaseDates::default()
         },
         ..Metadata::default()
     };

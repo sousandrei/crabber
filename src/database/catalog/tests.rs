@@ -40,6 +40,7 @@ async fn metadata_and_ids_survive_reopening() -> anyhow::Result<()> {
         releases: ReleaseDates {
             theatrical: Some(time::Date::from_ordinal_date(2001, 201)?),
             digital: Some(time::Date::from_ordinal_date(2019, 350)?),
+            released: Some(time::Date::from_ordinal_date(2002, 100)?),
             ..ReleaseDates::default()
         },
         ..Metadata::default()

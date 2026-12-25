@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT title, original_title, original_language, synopsis, year, runtime_seconds,\n                rating, poster, background, theatrical, digital, physical, aired\n         FROM title_metadata WHERE title_id = ?",
+  "query": "SELECT title, original_title, original_language, synopsis, year, runtime_seconds,\n                rating, poster, background, theatrical, digital, physical, aired, released\n         FROM title_metadata WHERE title_id = ?",
   "describe": {
     "columns": [
       {
@@ -145,6 +145,17 @@
             "name": "aired"
           }
         }
+      },
+      {
+        "name": "released",
+        "ordinal": 13,
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "released"
+          }
+        }
       }
     ],
     "parameters": {
@@ -163,8 +174,9 @@
       true,
       true,
       true,
+      true,
       true
     ]
   },
-  "hash": "5fa984948735560bdde64b52715ff8a8883e626dd5873f8c9da42e7086613c47"
+  "hash": "b21be21b976247dcf18fb190753d392ea4fe1a11eb6a795acd2f270abdabb993"
 }

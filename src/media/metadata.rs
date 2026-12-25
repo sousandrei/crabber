@@ -13,6 +13,8 @@ pub struct ReleaseDates {
     pub digital: Option<Date>,
     pub physical: Option<Date>,
     pub aired: Option<Date>,
+    /// Release date when the source does not identify a distribution channel.
+    pub released: Option<Date>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -45,6 +47,7 @@ impl Metadata {
         dates.digital = dates.digital.or(other.releases.digital);
         dates.physical = dates.physical.or(other.releases.physical);
         dates.aired = dates.aired.or(other.releases.aired);
+        dates.released = dates.released.or(other.releases.released);
     }
 
     #[must_use]
