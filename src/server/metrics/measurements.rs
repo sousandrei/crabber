@@ -1,0 +1,78 @@
+use prometheus_client::{
+    metrics::{counter::Counter, family::Family, gauge::Gauge, histogram::Histogram},
+    registry::Registry,
+};
+
+use super::{Endpoint, Outcome};
+
+const SECONDS: [f64; 13] = [
+    0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0,
+];
+const BYTES: [f64; 10] = [
+    256.,
+    1024.,
+    4096.,
+    16_384.,
+    65_536.,
+    262_144.,
+    1_048_576.,
+    4_194_304.,
+    16_777_216.,
+    67_108_864.,
+];
+
+pub(super) struct HttpMetrics {
+    pub requests: Family<Outcome, Counter>,
+    pub timeouts: Family<Outcome, Counter>,
+    pub in_flight: Family<Endpoint, Gauge>,
+    pub duration: Family<Outcome, Histogram>,
+    pub request_size: Family<Endpoint, Histogram>,
+    pub response_size: Family<Outcome, Histogram>,
+}
+
+impl HttpMetrics {
+    pub(super) fn register(registry: &mut Registry) -> Self {
+        let metrics = Self {
+            requests: Family::default(),
+            timeouts: Family::default(),
+            in_flight: Family::default(),
+            duration: Family::new_with_constructor(|| Histogram::new(SECONDS)),
+            request_size: Family::new_with_constructor(|| Histogram::new(BYTES)),
+            response_size: Family::new_with_constructor(|| Histogram::new(BYTES)),
+        };
+
+        registry.register(
+            "requests",
+            "HTTP requests by response status",
+            metrics.requests.clone(),
+        );
+        registry.register(
+            "timeouts",
+            "HTTP request and gateway timeouts",
+            metrics.timeouts.clone(),
+        );
+        registry.register(
+            "requests_in_flight",
+            "Active HTTP requests",
+            metrics.in_flight.clone(),
+        );
+
+        registry.register(
+            "request_duration_seconds",
+            "Time to HTTP response headers in seconds",
+            metrics.duration.clone(),
+        );
+        registry.register(
+            "request_size_bytes",
+            "HTTP request body bytes read",
+            metrics.request_size.clone(),
+        );
+        registry.register(
+            "response_size_bytes",
+            "HTTP response body bytes emitted",
+            metrics.response_size.clone(),
+        );
+
+        metrics
+    }
+}

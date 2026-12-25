@@ -62,3 +62,42 @@ async fn counts_outcomes_without_exposing_request_values() {
         assert!(!body.contains(private));
     }
 }
+
+#[tokio::test]
+async fn measures_streamed_bytes_and_tracks_the_response_until_consumed() {
+    let app =
+        instrument(Router::new().route("/echo", axum::routing::post(|body: Body| async { body })));
+    let input = Body::from_stream(Body::from("hello").into_data_stream());
+    let response = send(&app, Method::POST, "/echo", input).await;
+
+    let gauge = r#"crabber_http_requests_in_flight{method="POST",route="/echo"}"#;
+    let pending = snapshot(&app).await;
+    assert!(pending.contains(&format!("{gauge} 1")));
+
+    let bytes = to_bytes(response.into_body(), 5).await.unwrap();
+    assert_eq!(bytes, "hello");
+
+    let completed = snapshot(&app).await;
+    assert!(completed.contains(&format!("{gauge} 0")));
+    assert!(
+        completed.contains(r#"crabber_http_request_size_bytes_sum{method="POST",route="/echo"} 5"#)
+    );
+    assert!(completed.contains(
+        r#"crabber_http_response_size_bytes_sum{method="POST",route="/echo",status_code="200"} 5"#
+    ));
+    assert!(completed.contains(r#"crabber_http_request_duration_seconds_count{method="POST",route="/echo",status_code="200"} 1"#));
+}
+
+#[tokio::test]
+async fn cancellation_releases_the_in_flight_gauge() {
+    let app = instrument(Router::new().route("/pending", get(std::future::pending::<()>)));
+
+    tokio::select! {
+        biased;
+        _ = send(&app, Method::GET, "/pending", Body::empty()) => panic!("unexpected response"),
+        () = tokio::task::yield_now() => {}
+    }
+
+    let body = snapshot(&app).await;
+    assert!(body.contains(r#"crabber_http_requests_in_flight{method="GET",route="/pending"} 0"#));
+}

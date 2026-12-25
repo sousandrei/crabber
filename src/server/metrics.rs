@@ -1,7 +1,9 @@
+mod body;
+mod measurements;
 #[cfg(test)]
 mod tests;
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Instant};
 
 use axum::{
     Router,
@@ -13,11 +15,12 @@ use axum::{
 };
 use prometheus_client::{
     encoding::{EncodeLabelSet, text::encode},
-    metrics::{counter::Counter, family::Family},
     registry::Registry,
 };
 
 use super::matched_route;
+use body::{InFlight, measure};
+use measurements::HttpMetrics;
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
 struct Endpoint {
@@ -54,27 +57,9 @@ struct Outcome {
     status_code: u16,
 }
 
-#[derive(Default)]
-struct HttpMetrics {
-    requests: Family<Outcome, Counter>,
-    timeouts: Family<Outcome, Counter>,
-}
-
 pub(super) fn instrument(app: Router) -> Router {
     let mut registry = Registry::with_prefix("crabber");
-    let http = registry.sub_registry_with_prefix("http");
-    let metrics = HttpMetrics::default();
-
-    http.register(
-        "requests",
-        "HTTP requests by response status",
-        metrics.requests.clone(),
-    );
-    http.register(
-        "timeouts",
-        "HTTP request and gateway timeouts",
-        metrics.timeouts.clone(),
-    );
+    let metrics = HttpMetrics::register(registry.sub_registry_with_prefix("http"));
 
     app.route("/metrics", get(scrape).with_state(Arc::new(registry)))
         .layer(from_fn_with_state(Arc::new(metrics), observe))
@@ -97,7 +82,14 @@ async fn observe(
     next: Next,
 ) -> Response {
     let endpoint = Endpoint::from_request(&request);
+    let active = InFlight::start(metrics.in_flight.get_or_create_owned(&endpoint));
+    let incoming = metrics.request_size.get_or_create_owned(&endpoint);
+    let request = request.map(|body| measure(body, incoming, None));
+
+    // Measure time to response headers, independent of a streaming body's lifetime.
+    let started = Instant::now();
     let response = next.run(request).await;
+    let elapsed = started.elapsed();
 
     let status = response.status();
     let outcome = Outcome {
@@ -105,6 +97,10 @@ async fn observe(
         status_code: status.as_u16(),
     };
     metrics.requests.get_or_create(&outcome).inc();
+    metrics
+        .duration
+        .get_or_create(&outcome)
+        .observe(elapsed.as_secs_f64());
 
     if matches!(
         status,
@@ -113,5 +109,6 @@ async fn observe(
         metrics.timeouts.get_or_create(&outcome).inc();
     }
 
-    response
+    let outgoing = metrics.response_size.get_or_create_owned(&outcome);
+    response.map(|body| measure(body, outgoing, Some(active)))
 }

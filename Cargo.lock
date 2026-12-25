@@ -212,6 +212,7 @@ dependencies = [
  "axum",
  "clap",
  "config",
+ "http-body",
  "prometheus-client",
  "serde",
  "serde_json",

@@ -17,6 +17,7 @@ anyhow = "1"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "http2", "matched-path", "tokio"] }
 clap = { version = "4", features = ["derive"] }
 config = { version = "0.15", default-features = false, features = ["yaml"] }
+http-body = "1.1.0"
 prometheus-client = "0.26.0"
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1.55.0", default-features = false, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
