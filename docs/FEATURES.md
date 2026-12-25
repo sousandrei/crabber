@@ -1,6 +1,6 @@
 # Crabber features
 
-See the [service notes and open choices](PLAN.md#service-notes). The examples below describe the intended experience. Specific UI details and implementation options are provisional.
+These features describe the intended experience. See the [plan](PLAN.md) for architectural decisions and the [roadmap](ROADMAP.md) for implementation order.
 
 ## What the user can do
 

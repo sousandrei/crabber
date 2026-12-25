@@ -6,6 +6,14 @@ Jellyfin is the source of truth for the media library and handles playback. Crab
 
 Use the [configured media folder](features/file-storage.md#delivering-media-to-jellyfin) and aim to keep peak disk usage close to the size of the media.
 
+## Service foundations
+
+Start with [configuration](features/configuration.md) and [logging](features/logging.md). Resolve settings per field from built-in defaults, shared SQLite settings, explicit YAML and finally environment variables. Keep user preferences in SQLite. Reject invalid configuration at startup.
+
+Run one Tokio application with an [Axum and Tower HTTP server](features/http-server.md), [health probes and graceful shutdown](architecture/resilience.md), and [Prometheus metrics](features/metrics.md). Use embedded SQLite with SQLx and Atlas-generated [migrations](features/database.md#schema-changes). Generate the Connect RPC API from Protobuf with Buf and serve the OpenAPI reference through Scalar.
+
+Complete [setup](features/setup.md) before normal use. Connect Jellyfin, confirm storage, configure at least one download client and a compatible indexer, and confirm retention. Preconfigured deployments skip questions already answered and validated.
+
 ## What the user wants
 
 The selection is shared across the installation. [Viewers and admins](features/access.md) can both change it. Only admins can change system settings.
@@ -54,8 +62,6 @@ The application in `src/` coordinates independent crates under `crates/`. See [P
 - [Metrics](features/metrics.md)
 - [Database](features/database.md)
 - [File storage](features/file-storage.md)
-
-Use embedded SQLite with SQLx. Start with Atlas for development-time [migration generation](features/database.md#schema-changes).
 
 ## Distribution
 
