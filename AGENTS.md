@@ -9,7 +9,8 @@ If requirements conflict, a decision is missing or a different approach seems be
 ## Development
 
 - Read [CONTRIBUTING.md](CONTRIBUTING.md). Keep changes scoped to the requested behavior.
-- Use Conventional Commits for every commit. Run `task deps` when changing dependencies.
+- Use Conventional Commits. Split work into small, incremental commits, each covering one independently reviewable change. Keep related tests and dependency updates with the code they support. Verify each commit builds and passes its checks.
+- Run `task deps` when changing dependencies.
 - Keep orchestration in `src/`. Prefer direct calls. Publish events only for existing consumers.
 - Use typed errors when callers need to recover. Reserve anyhow for top-level context.
 - Edit Protobuf sources and regenerate with Buf. Keep generated bindings out of Git. Generate SQL migrations with Atlas from the desired schema and review the resulting SQL.
