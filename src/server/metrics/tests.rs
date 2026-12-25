@@ -32,6 +32,19 @@ async fn snapshot(app: &Router) -> String {
 }
 
 #[tokio::test]
+async fn timeout_counts_start_at_zero_for_healthy_routes() {
+    let app = instrument(Router::new().route("/ok", get(|| async { StatusCode::OK })));
+    send(&app, Method::GET, "/ok", Body::empty()).await;
+
+    let body = snapshot(&app).await;
+    for code in [408, 504] {
+        assert!(body.contains(&format!(
+            "crabber_http_timeouts_total{{method=\"GET\",route=\"/ok\",status_code=\"{code}\"}} 0"
+        )));
+    }
+}
+
+#[tokio::test]
 async fn counts_outcomes_without_exposing_request_values() {
     let app = instrument(
         Router::new().route("/items/{id}", get(|| async { StatusCode::GATEWAY_TIMEOUT })),

@@ -1,3 +1,4 @@
+use axum::http::StatusCode;
 use prometheus_client::{
     metrics::{counter::Counter, family::Family, gauge::Gauge, histogram::Histogram},
     registry::Registry,
@@ -24,13 +25,30 @@ const BYTES: [f64; 10] = [
 pub(super) struct HttpMetrics {
     pub requests: Family<Outcome, Counter>,
     pub timeouts: Family<Outcome, Counter>,
-    pub in_flight: Family<Endpoint, Gauge>,
+    in_flight: Family<Endpoint, Gauge>,
     pub duration: Family<Outcome, Histogram>,
     pub request_size: Family<Endpoint, Histogram>,
     pub response_size: Family<Outcome, Histogram>,
 }
 
 impl HttpMetrics {
+    pub(super) fn active_requests(&self, endpoint: &Endpoint) -> Gauge {
+        if let Some(gauge) = self.in_flight.get(endpoint) {
+            return gauge.clone();
+        }
+
+        // Establish a zero baseline for each new endpoint before its first timeout.
+        for status in [StatusCode::REQUEST_TIMEOUT, StatusCode::GATEWAY_TIMEOUT] {
+            let outcome = Outcome {
+                endpoint: endpoint.clone(),
+                status_code: status.as_u16(),
+            };
+            drop(self.timeouts.get_or_create(&outcome));
+        }
+
+        self.in_flight.get_or_create_owned(endpoint)
+    }
+
     pub(super) fn register(registry: &mut Registry) -> Self {
         let metrics = Self {
             requests: Family::default(),

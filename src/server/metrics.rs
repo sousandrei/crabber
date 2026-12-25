@@ -82,7 +82,7 @@ async fn observe(
     next: Next,
 ) -> Response {
     let endpoint = Endpoint::from_request(&request);
-    let active = InFlight::start(metrics.in_flight.get_or_create_owned(&endpoint));
+    let active = InFlight::start(metrics.active_requests(&endpoint));
     let incoming = metrics.request_size.get_or_create_owned(&endpoint);
     let request = request.map(|body| measure(body, incoming, None));
 
