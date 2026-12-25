@@ -15,6 +15,7 @@ If requirements conflict, a decision is missing or a different approach seems be
 - Keep each file focused on one responsibility or a few closely related ones. As a module grows, split it into smaller files along clear responsibility boundaries when that makes the code easier to navigate or change.
 - Group closely related statements together. Use a blank line between distinct steps so readers can follow the flow. Extract a focused helper when a function grows hard to scan.
 - Use typed errors when callers need to recover. Reserve anyhow for top-level context.
-- Fix formatting and lint issues at the source. Avoid formatting skips, lint suppressions and blanket exceptions. If an exception is necessary, document the concrete reason next to it, limit it to the smallest scope and prefer `#[expect(...)]` for specific lints so stale exceptions are caught.
+- In handwritten code, fix formatting and lint issues at the source. Avoid formatting skips, lint suppressions and blanket exceptions. If an exception is necessary, document the concrete reason next to it, limit it to the smallest scope and prefer `#[expect(...)]` for specific lints so stale exceptions are caught.
+- Generated code may use `#[rustfmt::skip]` and group-level Clippy allowances on the generated module declarations. Keep handwritten handlers and surrounding modules fully checked.
 - Edit Protobuf sources and regenerate with Buf. Keep generated bindings out of Git. Generate SQL migrations with Atlas from the desired schema and review the resulting SQL.
 - Before pushing, run `cargo fmt --all` and `task check`. Fix warnings and report any checks you could not run.
