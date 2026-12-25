@@ -1,0 +1,14 @@
+fragment AnimeFields on Media {
+  id
+  idMal
+  isAdult
+  format
+  title { native romaji english }
+  episodes
+  duration
+  startDate { year month day }
+  description(asHtml: false)
+  averageScore
+  coverImage { extraLarge large }
+  bannerImage
+}

@@ -1,0 +1,5 @@
+query Details($id: Int!, $adult: Boolean!) {
+  media: Media(id: $id, type: ANIME, isAdult: $adult) {
+    ...AnimeFields
+  }
+}
