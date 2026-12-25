@@ -50,7 +50,7 @@ For [internal communication](architecture/internal-communication.md), prefer dir
 
 ## Metadata providers
 
-Start with Radarr Metadata for movies, Sonarr Skyhook for series and specialist sources for anime. Direct TMDB integration is a possible later feature. See [discovery metadata](features/metadata.md) for homepage feeds, title identity and caching.
+Use Radarr Metadata for movies, Sonarr Skyhook for series, AniList for anime and Whisparr Metadata for adult movies and scenes. An optional user-supplied TMDB key adds homepage discovery feeds. See [discovery metadata](features/metadata.md) for provider priority, title identity and caching.
 
 ## Rust project structure
 

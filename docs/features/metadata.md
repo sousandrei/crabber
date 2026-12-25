@@ -29,9 +29,18 @@ Offer Delete for [managed downloads](file-storage.md#removal-by-download). After
 
 ## Providers
 
-Start with hosted Radarr Metadata for movies and Sonarr Skyhook for series, with specialist sources for anime. Users should be able to search without installing Radarr or Sonarr.
+Users can search without installing Radarr or Sonarr. Each catalog has a primary metadata provider.
 
-Direct TMDB integration is a possible later feature. Before considering a shared application key or user-supplied keys, check TMDB's distribution terms and how request limits would affect installations sharing credentials. The initial integration has no direct TMDB dependency or automatic fallback.
+| Catalog | Primary provider |
+| --- | --- |
+| Movies | Radarr Metadata |
+| Series | Sonarr Skyhook |
+| Anime, including adult anime | AniList |
+| Adult movies and scenes | Whisparr Metadata |
+
+Use the primary provider's values when sources disagree. Query another provider only to fill important gaps, such as missing artwork or episode information. Keep theatrical, digital and physical release dates separate.
+
+Direct TMDB access is optional and limited to homepage discovery. Users can supply their own key for trending and upcoming feeds. Crabber ships without a key and works without one.
 
 ## Media and collections
 
@@ -56,7 +65,7 @@ When identifiers conflict or a match is ambiguous, keep the records separate and
 | Movie and series details | SQLite | 24 hours |
 | Posters and backgrounds | Bounded filesystem cache | 7 days |
 
-Show cached results immediately and refresh stale entries in the background.
+Store normalized metadata only. Show cached results immediately and refresh stale entries in the background. Preserve the previous data when a refresh fails.
 
 ## Implementation checks
 
