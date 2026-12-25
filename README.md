@@ -12,6 +12,8 @@ Press Ctrl+C to stop Crabber. On Linux and macOS, you can also send SIGTERM. Cra
 
 Run `cargo run` with defaults or `cargo run -- --config settings.yaml` with an explicit file. See [configuration](docs/features/configuration.md) and [logging](docs/features/logging.md) for examples. Set `CRABBER_LOGGING_FORMAT=json` for structured output.
 
+Crabber creates `crabber/crabber.db` in your operating system's local application data directory. Override the file with `database.path` in YAML or `CRABBER_DATABASE_PATH` in the environment. For containers, use `/config/crabber.db` on a persistent volume. SQLite and migrations are embedded. Before upgrading an existing schema, Crabber saves a snapshot under `backups/migrations` beside the database.
+
 ## How it will work
 
 1. Connect your Jellyfin server, choose a media folder and add a download client and compatible indexer.

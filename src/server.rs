@@ -23,7 +23,12 @@ use health::Readiness;
 pub(crate) use metrics::HttpMetrics;
 pub(crate) use settings::Server;
 
-pub(crate) async fn run(settings: Server, http_metrics: HttpMetrics, routes: Router) -> Result<()> {
+pub(crate) async fn run(
+    settings: Server,
+    http_metrics: HttpMetrics,
+    routes: Router,
+    close: impl Future<Output = ()>,
+) -> Result<()> {
     let listener = TcpListener::bind((settings.host.as_str(), settings.port))
         .await
         .with_context(|| {
@@ -59,7 +64,12 @@ pub(crate) async fn run(settings: Server, http_metrics: HttpMetrics, routes: Rou
         () = signal => {}
     }
 
-    shutdown::drain(&readiness, stop, server).await
+    shutdown::drain(&readiness, stop, async {
+        let result = server.await;
+        close.await;
+        result
+    })
+    .await
 }
 
 fn router(app: Router, http_metrics: HttpMetrics) -> Router {

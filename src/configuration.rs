@@ -4,11 +4,13 @@ use anyhow::{Context, Result};
 use config::{Config, Environment, File, FileFormat};
 use serde::{Deserialize, Deserializer, de};
 
-use crate::{logging::Logging, server::Server};
+use crate::{database::DatabaseSettings, logging::Logging, server::Server};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Settings {
+    #[serde(default)]
+    pub(crate) database: DatabaseSettings,
     #[serde(default)]
     pub(crate) server: Server,
     #[serde(default)]

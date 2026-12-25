@@ -1,4 +1,5 @@
 mod configuration;
+mod database;
 mod logging;
 mod metrics;
 mod server;
@@ -8,6 +9,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use clap::Parser;
 use configuration::Settings;
+use database::Database;
 
 #[derive(Parser)]
 #[command(version, about = "Crabber media service")]
@@ -21,13 +23,28 @@ fn main() -> Result<()> {
     let args = Args::parse();
     let settings = Settings::load(args.config.as_deref())?;
 
+    tokio::runtime::Runtime::new()
+        .context("cannot start Tokio runtime")?
+        .block_on(run(settings))
+}
+
+async fn run(settings: Settings) -> Result<()> {
     logging::init(settings.logging)?;
+
+    let path = settings.database.resolve()?;
+    let database = Database::open(&path)
+        .await
+        .with_context(|| format!("cannot initialize database at {}", path.display()))?;
 
     let mut registry = metrics::registry();
     let http_metrics = server::HttpMetrics::register(registry.sub_registry_with_prefix("http"));
     let metrics_routes = metrics::routes(registry);
 
-    tokio::runtime::Runtime::new()
-        .context("cannot start Tokio runtime")?
-        .block_on(server::run(settings.server, http_metrics, metrics_routes))
+    server::run(
+        settings.server,
+        http_metrics,
+        metrics_routes,
+        database.close(),
+    )
+    .await
 }
