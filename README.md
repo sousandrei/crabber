@@ -6,6 +6,10 @@ Crabber is a self-hosted companion for Jellyfin. It aims to bring the everyday t
 
 Use `GET /health/live` to check that the server responds and `GET /health/ready` to check that it can accept work. The probes return an empty response with HTTP 200 on success or 503 when unavailable.
 
+The [Connect RPC system service](proto/crabber/v1/system.proto) reports the running version and uptime. It is accessible without signing in. To try it locally, run `curl -H "Content-Type: application/json" -d "{}" http://localhost:2722/crabber.v1.SystemService/GetSystemInfo`. Connect clients can also subscribe to `WatchSystemInfo`.
+
+When building from source, install [Buf and the Rust generators](CONTRIBUTING.md#rpc-development) first.
+
 Point Prometheus at `GET /metrics` on the same port for [HTTP metrics](docs/features/http-server.md#http-metrics). Scraping is optional.
 
 Press Ctrl+C to stop Crabber. On Linux and macOS, you can also send SIGTERM. Crabber marks itself unready, stops accepting connections and gives in-flight requests up to ten seconds to finish.

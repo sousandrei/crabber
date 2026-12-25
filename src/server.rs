@@ -44,8 +44,11 @@ pub(crate) async fn run(
         .context("cannot read HTTP listener address")?;
 
     let readiness = Readiness::default();
+    let (stop_streams, shutdown_streams) = tokio::sync::watch::channel(());
     let app = router(
-        routes.merge(health::routes(readiness.clone(), database.clone())),
+        routes
+            .merge(health::routes(readiness.clone(), database.clone()))
+            .merge(crate::rpc::routes(shutdown_streams)),
         http_metrics,
     );
     let signal = shutdown::signal().context("cannot register shutdown handlers")?;
@@ -71,6 +74,7 @@ pub(crate) async fn run(
     }
 
     shutdown::drain(&readiness, stop, async {
+        let _ = stop_streams.send(());
         let _ = stop_jobs.send(());
         let (result, ()) = tokio::join!(server, jobs);
         database.close().await;

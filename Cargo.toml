@@ -12,9 +12,9 @@ edition = "2024"
 [lints]
 workspace = true
 
-# These are referenced by the Buf output in Cargo's OUT_DIR.
+# Message types reference Buffa in Cargo's OUT_DIR.
 [package.metadata.cargo-machete]
-ignored = ["buffa", "connectrpc"]
+ignored = ["buffa"]
 
 [dependencies]
 anyhow = "1"
@@ -24,6 +24,7 @@ clap = { version = "4", features = ["derive"] }
 config = { version = "0.15", default-features = false, features = ["yaml"] }
 connectrpc = { version = "0.10.0", default-features = false, features = ["axum", "json", "client"] }
 dirs = "7.0.0"
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 http-body = "1.1.0"
 prometheus-client = "0.26.0"
 rusqlite = { version = "0.43", default-features = false, features = ["backup"] }

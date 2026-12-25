@@ -1,1 +1,26 @@
+mod system;
+
+use std::sync::Arc;
+
+use axum::Router;
+use tokio::{sync::watch, time::Instant};
+
 include!(concat!(env!("OUT_DIR"), "/bindings.rs"));
+
+pub(crate) fn routes(shutdown: watch::Receiver<()>) -> Router {
+    let system = system::System {
+        started: Instant::now(),
+        shutdown,
+    };
+    let rpc = connectrpc::Router::new().add_service(Arc::new(system));
+
+    // Keep Axum's matched routes available to tracing and HTTP metrics.
+    let paths: Vec<_> = rpc.methods().map(|name| format!("/{name}")).collect();
+    let service = rpc.into_axum_service();
+    paths.into_iter().fold(Router::new(), |app, path| {
+        app.route_service(&path, service.clone())
+    })
+}
+
+#[cfg(test)]
+mod tests;
