@@ -5,7 +5,15 @@ use std::sync::Arc;
 use axum::Router;
 use tokio::{sync::watch, time::Instant};
 
-include!(concat!(env!("OUT_DIR"), "/bindings.rs"));
+#[rustfmt::skip]
+#[allow(clippy::all, clippy::pedantic)]
+#[path = "../generated/messages/mod.rs"]
+pub mod messages;
+
+#[rustfmt::skip]
+#[allow(clippy::all, clippy::pedantic)]
+#[path = "../generated/services/mod.rs"]
+pub mod services;
 
 pub(crate) fn routes(shutdown: watch::Receiver<()>) -> Router {
     let system = system::System {

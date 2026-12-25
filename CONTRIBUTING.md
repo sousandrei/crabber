@@ -23,9 +23,7 @@ cargo install --locked protoc-gen-buffa protoc-gen-buffa-packaging --version 0.9
 cargo install --locked connectrpc-codegen --version 0.10.0
 ```
 
-Edit contracts under `proto/`. Run `task proto` to lint and check the bindings. Cargo runs `buf generate` when the inputs change. Commit the contracts and Buf configuration. Generated messages, service traits and clients stay in Cargo's build directory.
-
-To browse the generated Rust, run `buf generate` from the repository root. This refreshes an ignored preview in `generated/messages/` and `generated/services/`. Cargo compiles its own copy under `OUT_DIR`, where `build.rs` writes `bindings.rs` to declare both modules.
+Edit contracts under `proto/`. Run `task proto` to lint and check the bindings. Cargo runs `buf generate` on the first build and when the inputs change. Rust compiles the messages in `generated/messages/` and the service traits and clients in `generated/services/` directly. Both directories are Git-ignored. Commit the contracts and Buf configuration.
 
 ## Database changes
 

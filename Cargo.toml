@@ -12,7 +12,7 @@ edition = "2024"
 [lints]
 workspace = true
 
-# Message types reference Buffa in Cargo's OUT_DIR.
+# Message types reference Buffa in the ignored generated directory.
 [package.metadata.cargo-machete]
 ignored = ["buffa"]
 
