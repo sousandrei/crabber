@@ -3,6 +3,7 @@ mod database;
 mod logging;
 pub mod media;
 mod metrics;
+pub mod providers;
 mod rpc;
 pub mod scheduler;
 mod server;
