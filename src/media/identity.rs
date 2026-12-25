@@ -10,6 +10,14 @@ pub enum InvalidId {
     Empty,
 }
 
+pub(crate) fn parse_uuid(value: &str) -> Result<Uuid, InvalidId> {
+    let id = Uuid::parse_str(value).map_err(|_| InvalidId::Uuid)?;
+    if id.get_version() != Some(Version::SortRand) || id.get_variant() != Variant::RFC4122 {
+        return Err(InvalidId::Uuid);
+    }
+    Ok(id)
+}
+
 macro_rules! title_id {
     ($name:ident) => {
         #[derive(
@@ -52,13 +60,7 @@ macro_rules! title_id {
             type Err = InvalidId;
 
             fn from_str(value: &str) -> Result<Self, Self::Err> {
-                let id = Uuid::parse_str(value).map_err(|_| InvalidId::Uuid)?;
-                if id.get_version() != Some(Version::SortRand)
-                    || id.get_variant() != Variant::RFC4122
-                {
-                    return Err(InvalidId::Uuid);
-                }
-                Ok(Self(id))
+                parse_uuid(value).map(Self)
             }
         }
 

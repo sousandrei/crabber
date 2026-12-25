@@ -10,6 +10,7 @@ pub(crate) use resolution::{Candidate, resolve};
 
 use std::collections::BTreeSet;
 
+pub(crate) use identity::parse_uuid;
 pub use identity::{CollectionId, ExternalId, InvalidId, MediaId, TitleId};
 pub use membership::{InvalidMembership, Membership};
 pub use metadata::{Audience, Metadata, ReleaseDates};

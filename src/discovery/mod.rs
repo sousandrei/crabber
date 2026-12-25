@@ -1,6 +1,7 @@
 //! Cached discovery over the configured metadata providers.
 pub mod artwork;
 mod cache;
+mod collections;
 mod details;
 mod error;
 mod page;
@@ -22,6 +23,7 @@ use crate::{
     scheduler::{Jobs, Scheduler},
 };
 use cache::{Cache, Fetch};
+pub use collections::Member;
 pub use error::Error;
 pub use page::Page;
 pub use request::Source;

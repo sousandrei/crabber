@@ -48,9 +48,13 @@ impl Discovery {
                 (Mode::Adult, Item::Media(_, MediaKind::Scene)) => {
                     (Source::WhisparrScenes, "stash")
                 }
-                _ => return Err(Error::Unavailable),
+                // Episodes and season groups are supplied by the series import.
+                _ => return Ok(local(title)),
             };
-            add(source, external(&title, system).ok_or(Error::Unavailable)?);
+            let Some(value) = external(&title, system) else {
+                return Ok(local(title));
+            };
+            add(source, value);
         }
 
         let mut page = self.load(mode, requests).await?;
@@ -59,6 +63,13 @@ impl Discovery {
                 .push(crate::providers::ProviderResult::Stored(title));
         }
         Ok(page)
+    }
+}
+
+fn local(title: Title) -> Page {
+    Page {
+        items: vec![crate::providers::ProviderResult::Stored(title)],
+        ..Page::default()
     }
 }
 

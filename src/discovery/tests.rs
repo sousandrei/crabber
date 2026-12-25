@@ -193,3 +193,53 @@ fn freshness_boundaries() {
         assert!(!req.fresh(now - ttl, now));
     }
 }
+
+#[tokio::test]
+async fn catalog_navigation_filters_each_member_and_keeps_episode_numbers() -> anyhow::Result<()> {
+    use crate::media::{CollectionId, CollectionKind, Membership};
+    let dir = tempfile::tempdir()?;
+    let db = Arc::new(Database::open(&dir.path().join("db")).await?);
+    let (service, _) = setup(&db, Arc::new(|_| panic!("local navigation must not fetch")));
+    let parent = CollectionId::generate();
+    let mut group = movie(&db).await?;
+    group.external_ids.clear();
+    group.item = Item::Collection(parent, CollectionKind::Season);
+    db.resolve_or_insert(&group).await?;
+
+    for (number, audience) in [
+        (3, Audience::General),
+        (2, Audience::Adult),
+        (1, Audience::General),
+    ] {
+        let mut entry = group.clone();
+        entry.item = Item::Media(MediaId::generate(), MediaKind::Episode);
+        entry.audience = audience;
+        db.resolve_or_insert(&entry).await?;
+        db.set_membership(Membership::new(group.item, entry.item, Some(number))?)
+            .await?;
+    }
+
+    let id = parent.to_string();
+    assert_eq!(service.lookup(&id, Mode::General).await?, group.item);
+    let members = service.members(parent, Mode::General).await?;
+    assert_eq!(
+        members.iter().map(|m| m.position).collect::<Vec<_>>(),
+        [Some(1), Some(3)]
+    );
+    let page = service
+        .details(members[0].title.item.id(), Mode::General)
+        .await?;
+    assert_eq!(page.items.len(), 1);
+
+    service.set_adult_enabled(true);
+    assert!(matches!(
+        service.lookup(&id, Mode::Adult).await,
+        Err(Error::Unavailable)
+    ));
+    assert!(matches!(
+        service.members(parent, Mode::Adult).await,
+        Err(Error::Unavailable)
+    ));
+    db.close().await;
+    Ok(())
+}

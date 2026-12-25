@@ -36,6 +36,21 @@ pub enum CatalogError {
 type Result<T> = std::result::Result<T, CatalogError>;
 
 impl Database {
+    pub(crate) async fn catalog_item(
+        &self,
+        id: uuid::Uuid,
+        audience: crate::media::Audience,
+    ) -> Result<Option<Item>> {
+        let key = id.to_string();
+        let row = sqlx::query!("SELECT kind, audience, anime FROM titles WHERE id = ?", key)
+            .fetch_optional(&self.pool)
+            .await?;
+        let Some(row) = row.filter(|r| r.audience == types::audience(audience)) else {
+            return Ok(None);
+        };
+        Ok(Some(types::item(&key, &row.kind)?))
+    }
+
     /// Read a consistent snapshot of a title, including its external mappings.
     ///
     /// # Errors

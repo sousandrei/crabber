@@ -5,6 +5,8 @@ use crate::{
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error("expected a Crabber UUIDv7")]
+    InvalidId,
     #[error("artwork cache IO failed")]
     Artwork(#[from] std::io::Error),
     #[error("artwork cache worker failed")]
