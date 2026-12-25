@@ -1,0 +1,3 @@
+# Atlas and SQLx checksum the migration contents.
+migrations/*.sql text eol=lf
+migrations/atlas.sum text eol=lf

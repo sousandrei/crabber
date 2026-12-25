@@ -1,6 +1,11 @@
 version: '3'
 
 tasks:
+  migrate:
+    desc: Generate a migration from schema.sql with task migrate -- name
+    cmds:
+      - atlas migrate diff {{.CLI_ARGS}} --to file://schema.sql --dev-url "sqlite://file?mode=memory"
+
   check:
     desc: Check formatting, lint, compile and test the workspace
     cmds:

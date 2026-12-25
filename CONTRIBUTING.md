@@ -12,4 +12,8 @@ Keep application logic in `src/`. Extract independent clients into `crates/` as 
 
 After changing dependencies, run `task deps` locally. Install the checker with `cargo install cargo-machete --locked`. Review reported dependencies before removing them.
 
-Test complex behavior and edge cases with `cargo test`. Use Tokio's test attribute for async code. When database work begins, apply migrations to temporary SQLite databases and compile SQLx query macros against the migrated schema.
+Test complex behavior and edge cases with `cargo test`. Use Tokio's test attribute for async code.
+
+## Database changes
+
+Edit `schema.sql` and run `task migrate -- describe_change` with Atlas installed. Review the generated SQL and commit the schema, new migrations and `migrations/atlas.sum` together. Leave applied migrations unchanged.
