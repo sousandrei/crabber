@@ -4,7 +4,9 @@ Crabber tracks one [shared selection](access.md), who requested each item, downl
 
 ## Selection and downloads
 
-The [current selection](../PLAN.md#what-the-user-wants) records what the user wants independently of job status. Completing a download leaves the selection unchanged. Deleting a separately acquired episode updates the selection so a previous season choice cannot add it back. No monitoring flag, exclusion list or separate request lifecycle is needed.
+Store the [current selection](../PLAN.md#what-the-user-wants) once per media unit, independently of job status and collection membership. Completing a download leaves the selection unchanged.
+
+Persist the intent to select future additions separately from the individual selections. Retain enough membership history to distinguish newly discovered units from known ones after restarts and cache expiry. Apply that intent only to new units. This keeps deleted episodes unselected without an exclusion list, a monitoring flag or a separate request lifecycle.
 
 One season selection can result in a pack or several jobs. Track each job's client identifier, covered titles and managed output files so Crabber can show exactly what removing it affects.
 

@@ -20,6 +20,19 @@ The selection is shared across the installation. [Viewers and admins](features/a
 
 Crabber alone controls the shared selection. Download adds to it and Delete removes from it. Changes in a download client, Jellyfin or the filesystem affect observed availability only. If wanted media disappears, confirm it is missing before acquiring it again.
 
+Selecting a [collection](features/metadata.md#media-and-collections) selects its known media units, including unreleased ones. Each unit has one shared selection even when several collections contain it. Deleting a unit clears that selection everywhere and leaves its catalog memberships intact. [Whole-download removal rules](features/file-storage.md#removal-by-download) still apply.
+
+| Selected collection | Automatically select future additions |
+| --- | --- |
+| Series | Yes |
+| Season | Yes |
+| Movie franchise | No |
+| Specials | No |
+
+Track [future additions](features/database.md#selection-and-downloads) separately. If someone deletes a separately downloaded episode from an ongoing season, the next new episode is still selected. Refreshing the season leaves the deleted episode unselected.
+
+Apply the following rules to each media unit.
+
 | Wanted | Present | Action |
 | --- | --- | --- |
 | Yes | Yes | Keep it unless the user opted into a [quality upgrade](features/release-selection.md#request-controls) that is now available or a [confirmed defect](features/media-health.md#replacement) warrants replacement. |

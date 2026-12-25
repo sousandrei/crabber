@@ -33,7 +33,13 @@ Start with hosted Radarr Metadata for movies and Sonarr Skyhook for series, with
 
 Direct TMDB integration is a possible later feature. Before considering a shared application key or user-supplied keys, check TMDB's distribution terms and how request limits would affect installations sharing credentials. The initial integration has no direct TMDB dependency or automatic fallback.
 
-Map results to movies or series. Keep audience classification independent of format. Selection, acquisition and cleanup use the same logic across catalogs. Jellyfin remains authoritative for library availability and playback.
+## Media and collections
+
+A media unit is one watchable item, such as a movie, episode, special or scene. A collection groups media units or other collections. A franchise can contain movies directly. A series can contain episodes directly or group them into seasons. Collection type determines which relationships are supported. Membership must never form a cycle.
+
+An item can belong to multiple collections. Record its position on each membership so different orderings can refer to the same item. Each unit has [one shared selection](../PLAN.md#what-the-user-wants) across all its collections.
+
+Keep audience classification independent of format. Selection, acquisition and cleanup use the same logic across catalogs. Jellyfin remains authoritative for library availability and playback.
 
 Give each title a stable Crabber ID. Associate external IDs with their source and media type so discovery, search and Jellyfin can refer to the same title. Never merge titles on name alone. Keep identity mappings independent of cache expiry.
 
