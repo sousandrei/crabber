@@ -12,7 +12,7 @@ use std::{path::PathBuf, sync::Arc};
 use anyhow::{Context, Result};
 use clap::Parser;
 use configuration::Deployment;
-use database::Database;
+pub use database::{CatalogError, Database};
 
 #[derive(Parser)]
 #[command(version, about = "Crabber media service")]

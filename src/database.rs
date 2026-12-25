@@ -1,4 +1,5 @@
 pub(crate) mod backup;
+mod catalog;
 pub(crate) mod jobs;
 mod settings;
 #[cfg(test)]
@@ -17,11 +18,12 @@ use sqlx::{
 };
 use tokio::fs;
 
+pub use catalog::CatalogError;
 pub(crate) use settings::{DatabaseSettings, SharedSetting};
 
 static MIGRATIONS: Migrator = sqlx::migrate!();
 
-pub(crate) struct Database {
+pub struct Database {
     path: PathBuf,
     pool: SqlitePool,
 }

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO external_ids (title_id, system, value) VALUES (?, ?, ?)\n                      ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "af2451449e0191c09eed919dbad3677cbbd78aa8a56a6b4c885ed29cd5facb81"
+}

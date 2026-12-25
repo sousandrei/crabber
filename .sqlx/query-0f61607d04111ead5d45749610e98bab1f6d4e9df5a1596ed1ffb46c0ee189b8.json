@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO title_metadata\n            (title_id, title, original_title, original_language, synopsis, year, runtime_seconds,\n             rating, poster, background, theatrical, digital, physical, aired)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)\n         ON CONFLICT(title_id) DO UPDATE SET\n            title = excluded.title, original_title = excluded.original_title,\n            original_language = excluded.original_language, synopsis = excluded.synopsis,\n            year = excluded.year, runtime_seconds = excluded.runtime_seconds,\n            rating = excluded.rating, poster = excluded.poster, background = excluded.background,\n            theatrical = excluded.theatrical, digital = excluded.digital,\n            physical = excluded.physical, aired = excluded.aired",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 14
+    },
+    "nullable": []
+  },
+  "hash": "0f61607d04111ead5d45749610e98bab1f6d4e9df5a1596ed1ffb46c0ee189b8"
+}

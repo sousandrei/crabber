@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO titles (id, kind, audience, anime) VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "ace31a004dd8a232494fce62d4b70c1a9290ea132e6ff5b1652d453c1b790edf"
+}

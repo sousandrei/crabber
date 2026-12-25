@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO memberships (parent_id, member_id, position) VALUES (?, ?, ?)\n             ON CONFLICT(parent_id, member_id) DO UPDATE SET position = excluded.position",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "22b8cd4a7445227a00566d482f42e00871cc5fe0107d807350f8146c41fc94d9"
+}

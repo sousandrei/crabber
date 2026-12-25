@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT system, value FROM external_ids WHERE title_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "system",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "external_ids",
+            "name": "system"
+          }
+        }
+      },
+      {
+        "name": "value",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "external_ids",
+            "name": "value"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "d50cc6a96e660a76d35ee91b178dd2d5e4ea70469b3279862d9e9f8b1632e217"
+}
