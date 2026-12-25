@@ -25,6 +25,8 @@ fn embed_scalar() {
     let html = scalar_api_reference::scalar_html_from_json(
         r#"{
             "url": "/openapi.json",
+            "theme": "bluePlanet",
+            "defaultHttpClient": "shell/curl",
             "withDefaultFonts": false,
             "agent": { "disabled": true },
             "telemetry": false
