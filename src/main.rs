@@ -19,7 +19,9 @@ struct Args {
 fn main() -> Result<()> {
     let args = Args::parse();
     let settings = Settings::load(args.config.as_deref())?;
+
     logging::init(settings.logging)?;
+
     tokio::runtime::Runtime::new()
         .context("cannot start Tokio runtime")?
         .block_on(server::run(settings.server))

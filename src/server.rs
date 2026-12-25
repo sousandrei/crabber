@@ -1,6 +1,18 @@
+use std::time::Duration;
+
 use anyhow::{Context, Result};
-use axum::Router;
+use axum::{
+    Router,
+    extract::{MatchedPath, Request},
+    response::Response,
+};
 use tokio::net::TcpListener;
+use tower::ServiceBuilder;
+use tower_http::{
+    request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer},
+    trace::TraceLayer,
+};
+use tracing::Span;
 
 use crate::configuration::Server;
 
@@ -16,8 +28,50 @@ pub(crate) async fn run(settings: Server) -> Result<()> {
     let address = listener
         .local_addr()
         .context("cannot read HTTP listener address")?;
+
     tracing::info!(%address, "HTTP server listening");
-    axum::serve(listener, Router::new())
+
+    axum::serve(listener, router())
         .await
         .context("HTTP server failed")
+}
+
+fn router() -> Router {
+    let trace = TraceLayer::new_for_http()
+        .make_span_with(request_span)
+        .on_request(())
+        .on_response(|response: &Response, elapsed: Duration, _: &Span| {
+            tracing::info!(
+                status_code = response.status().as_u16(),
+                latency_ms = elapsed.as_secs_f64() * 1000.0,
+                "HTTP response"
+            );
+        });
+
+    let middleware = ServiceBuilder::new()
+        // Generate our own correlation ID so client input never becomes a log field.
+        .map_request(|mut request: Request| {
+            request.headers_mut().remove("x-request-id");
+            request
+        })
+        .layer(SetRequestIdLayer::x_request_id(MakeRequestUuid))
+        .layer(trace)
+        .layer(PropagateRequestIdLayer::x_request_id());
+
+    Router::new().layer(middleware)
+}
+
+fn request_span(request: &Request) -> Span {
+    let request_id = request
+        .headers()
+        .get("x-request-id")
+        .and_then(|id| id.to_str().ok());
+
+    // Raw paths and query strings can contain credentials.
+    let route = request
+        .extensions()
+        .get::<MatchedPath>()
+        .map_or("unmatched", MatchedPath::as_str);
+
+    tracing::info_span!("http_request", request_id, method = %request.method(), route)
 }
