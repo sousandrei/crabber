@@ -10,7 +10,7 @@ If requirements conflict, a decision is missing or a different approach seems be
 
 - Read [CONTRIBUTING.md](CONTRIBUTING.md). Keep changes scoped to the requested behavior.
 - Use Conventional Commits. Split work into small, incremental commits, each covering one independently reviewable change. Keep related tests and dependency updates with the code they support. Verify each commit builds and passes its checks.
-- Run `task deps` when changing dependencies.
+- Always add dependencies with `cargo add` and the required feature flags. Let Cargo resolve the latest compatible versions. Never type dependency versions from memory. Run `task deps` when changing dependencies.
 - Keep orchestration in `src/`. Prefer direct calls. Publish events only for existing consumers.
 - Group closely related statements together. Use a blank line between distinct steps so readers can follow the flow. Extract a focused helper when a function grows hard to scan.
 - Use typed errors when callers need to recover. Reserve anyhow for top-level context.
