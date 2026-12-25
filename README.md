@@ -6,6 +6,8 @@ Crabber is a self-hosted companion for Jellyfin. It aims to bring the everyday t
 
 Use `GET /health/live` to check that the server responds and `GET /health/ready` to check that it can accept work. The probes return an empty response with HTTP 200 on success or 503 when unavailable.
 
+Point Prometheus at `GET /metrics` on the same port for [HTTP metrics](docs/features/http-server.md#http-metrics). Scraping is optional.
+
 Press Ctrl+C to stop Crabber. On Linux and macOS, you can also send SIGTERM. Crabber marks itself unready, stops accepting connections and gives in-flight requests up to ten seconds to finish.
 
 Run `cargo run` with defaults or `cargo run -- --config settings.yaml` with an explicit file. See [configuration](docs/features/configuration.md) and [logging](docs/features/logging.md) for examples. Set `CRABBER_LOGGING_FORMAT=json` for structured output.

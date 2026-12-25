@@ -1,4 +1,5 @@
 mod health;
+mod metrics;
 mod settings;
 mod shutdown;
 
@@ -79,9 +80,9 @@ fn router(readiness: Readiness) -> Router {
         .layer(trace)
         .layer(PropagateRequestIdLayer::x_request_id());
 
-    Router::new()
-        .merge(health::routes(readiness))
-        .layer(middleware)
+    let app = health::routes(readiness);
+
+    metrics::instrument(app).layer(middleware)
 }
 
 fn request_span(request: &Request) -> Span {
@@ -91,10 +92,14 @@ fn request_span(request: &Request) -> Span {
         .and_then(|id| id.to_str().ok());
 
     // Raw paths and query strings can contain credentials.
-    let route = request
-        .extensions()
-        .get::<MatchedPath>()
-        .map_or("unmatched", MatchedPath::as_str);
+    let route = matched_route(request);
 
     tracing::info_span!("http_request", request_id, method = %request.method(), route)
+}
+
+fn matched_route(request: &Request) -> &str {
+    request
+        .extensions()
+        .get::<MatchedPath>()
+        .map_or("unmatched", MatchedPath::as_str)
 }
