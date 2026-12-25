@@ -11,6 +11,7 @@ If requirements conflict, a decision is missing or a different approach seems be
 - Read [CONTRIBUTING.md](CONTRIBUTING.md). Keep changes scoped to the requested behavior.
 - Use Conventional Commits. Split work into small, incremental commits, each covering one independently reviewable change. Keep related tests and dependency updates with the code they support. Verify each commit builds and passes its checks.
 - Always add dependencies with `cargo add` and the required feature flags. Let Cargo resolve the latest compatible versions. Never type dependency versions from memory. Run `task deps` when changing dependencies.
+- After running `cargo add`, place each dependency in the appropriate group in `Cargo.toml`. Keep Crabber crates together first, group external dependencies by purpose, and separate groups with blank lines. Use short comments to label groups in longer lists.
 - Keep orchestration in `src/`. Prefer direct calls. Publish events only for existing consumers.
 - Keep each file focused on one responsibility or a few closely related ones. As a module grows, split it into smaller files along clear responsibility boundaries when that makes the code easier to navigate or change.
 - Group closely related statements together. Use a blank line between distinct steps so readers can follow the flow. Extract a focused helper when a function grows hard to scan.
