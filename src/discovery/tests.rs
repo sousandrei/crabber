@@ -18,7 +18,9 @@ fn setup(db: &Arc<Database>, fetch: Arc<Fetch>) -> (Discovery, Scheduler) {
         db.clone(),
         SchedulerMetrics::register(&mut crate::metrics::registry()),
     );
-    let service = Discovery::with_fetch(db.clone(), &mut runner, fetch, Arc::default());
+    let metrics = crabber_http::Metrics::register(&mut crate::metrics::registry());
+    let service =
+        Discovery::with_fetch(db.clone(), &mut runner, fetch, Arc::default(), &metrics).unwrap();
     (service, runner)
 }
 

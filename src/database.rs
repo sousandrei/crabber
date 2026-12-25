@@ -29,6 +29,10 @@ pub struct Database {
 }
 
 impl Database {
+    pub(crate) fn artwork_directory(&self) -> PathBuf {
+        self.path.with_file_name("cache").join("artwork")
+    }
+
     pub(crate) async fn open(path: &Path) -> Result<Self> {
         let directory = path.parent().context("missing database directory")?;
         fs::create_dir_all(directory).await?;

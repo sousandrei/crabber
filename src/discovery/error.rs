@@ -5,6 +5,12 @@ use crate::{
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error("artwork cache IO failed")]
+    Artwork(#[from] std::io::Error),
+    #[error("artwork cache worker failed")]
+    Worker(#[from] tokio::task::JoinError),
+    #[error("artwork download failed")]
+    Download(#[from] crabber_http::Error),
     #[error("adult browsing is disabled")]
     AdultDisabled,
     #[error("metadata unavailable for this source or identity")]

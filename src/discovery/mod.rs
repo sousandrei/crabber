@@ -1,4 +1,5 @@
 //! Cached discovery over the configured metadata providers.
+pub mod artwork;
 mod cache;
 mod details;
 mod error;
@@ -30,6 +31,7 @@ use request::{Action, Request};
 pub struct Discovery {
     cache: Arc<Cache>,
     jobs: Jobs,
+    pub artwork: artwork::Artwork,
 }
 
 impl Discovery {
@@ -46,7 +48,7 @@ impl Discovery {
             Box::pin(async move { sources.fetch(request).await })
         });
 
-        Ok(Self::with_fetch(db, scheduler, fetch, adult))
+        Self::with_fetch(db, scheduler, fetch, adult, &metrics)
     }
 
     fn with_fetch(
@@ -54,8 +56,10 @@ impl Discovery {
         scheduler: &mut Scheduler,
         fetch: Arc<Fetch>,
         adult: Arc<AtomicBool>,
-    ) -> Self {
+        metrics: &crabber_http::Metrics,
+    ) -> anyhow::Result<Self> {
         let cache = Arc::new(Cache::new(db, fetch, adult));
+        let artwork = artwork::Artwork::register(cache.clone(), scheduler, metrics)?;
         let worker = cache.clone();
         let jobs = scheduler.register("discovery_refresh", move |scope| {
             let worker = worker.clone();
@@ -67,7 +71,11 @@ impl Discovery {
                 }
             }
         });
-        Self { cache, jobs }
+        Ok(Self {
+            cache,
+            jobs,
+            artwork,
+        })
     }
 
     /// Apply the administrator's global setting to foreground and queued work.

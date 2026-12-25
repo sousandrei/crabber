@@ -69,7 +69,7 @@ impl Cache {
     }
 
     // Only identical requests wait for one another. Drop idle keys on the next miss.
-    fn lock(&self, scope: &str) -> Arc<AsyncMutex<()>> {
+    pub(super) fn lock(&self, scope: &str) -> Arc<AsyncMutex<()>> {
         let mut locks = self.locks.lock().unwrap();
         locks.retain(|_, lock| lock.strong_count() > 0);
         if let Some(lock) = locks.get(scope).and_then(Weak::upgrade) {
