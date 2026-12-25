@@ -1,3 +1,4 @@
+mod health;
 mod settings;
 
 use std::time::Duration;
@@ -16,6 +17,7 @@ use tower_http::{
 };
 use tracing::Span;
 
+use health::Readiness;
 pub(crate) use settings::Server;
 
 pub(crate) async fn run(settings: Server) -> Result<()> {
@@ -31,14 +33,18 @@ pub(crate) async fn run(settings: Server) -> Result<()> {
         .local_addr()
         .context("cannot read HTTP listener address")?;
 
+    let readiness = Readiness::default();
+    let app = router(readiness.clone());
+
+    readiness.set(true);
     tracing::info!(%address, "HTTP server listening");
 
-    axum::serve(listener, router())
+    axum::serve(listener, app)
         .await
         .context("HTTP server failed")
 }
 
-fn router() -> Router {
+fn router(readiness: Readiness) -> Router {
     let trace = TraceLayer::new_for_http()
         .make_span_with(request_span)
         .on_request(())
@@ -60,7 +66,9 @@ fn router() -> Router {
         .layer(trace)
         .layer(PropagateRequestIdLayer::x_request_id());
 
-    Router::new().layer(middleware)
+    Router::new()
+        .merge(health::routes(readiness))
+        .layer(middleware)
 }
 
 fn request_span(request: &Request) -> Span {

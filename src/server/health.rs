@@ -1,0 +1,68 @@
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
+
+use axum::{Router, extract::State, http::StatusCode, routing::get};
+
+#[derive(Clone, Default)]
+pub(super) struct Readiness(Arc<AtomicBool>);
+
+impl Readiness {
+    pub(super) fn set(&self, ready: bool) {
+        self.0.store(ready, Ordering::Relaxed);
+    }
+
+    fn status(&self) -> StatusCode {
+        if self.0.load(Ordering::Relaxed) {
+            StatusCode::OK
+        } else {
+            StatusCode::SERVICE_UNAVAILABLE
+        }
+    }
+}
+
+pub(super) fn routes(readiness: Readiness) -> Router {
+    Router::new()
+        .route("/health/live", get(|| async { StatusCode::OK }))
+        .route(
+            "/health/ready",
+            get(|State(state): State<Readiness>| async move { state.status() }),
+        )
+        .with_state(readiness)
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::{body::Body, http::Request};
+    use tower::ServiceExt;
+
+    use super::*;
+
+    async fn assert_probes(app: &Router, expected: StatusCode) {
+        for (path, status) in [
+            ("/health/live", StatusCode::OK),
+            ("/health/ready", expected),
+        ] {
+            let request = Request::get(path).body(Body::empty()).unwrap();
+            let response = app.clone().oneshot(request).await.unwrap();
+
+            assert_eq!(response.status(), status, "{path}");
+            let body = axum::body::to_bytes(response.into_body(), 0).await.unwrap();
+            assert!(body.is_empty());
+        }
+    }
+
+    #[tokio::test]
+    async fn liveness_is_independent_of_readiness() {
+        let readiness = Readiness::default();
+        let app = routes(readiness.clone());
+        assert_probes(&app, StatusCode::SERVICE_UNAVAILABLE).await;
+
+        readiness.set(true);
+        assert_probes(&app, StatusCode::OK).await;
+
+        readiness.set(false);
+        assert_probes(&app, StatusCode::SERVICE_UNAVAILABLE).await;
+    }
+}
