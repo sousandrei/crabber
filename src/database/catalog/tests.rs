@@ -1,3 +1,4 @@
+mod resolution;
 use super::*;
 use crate::media::{
     Audience, CollectionId, CollectionKind, MediaId, MediaKind, Membership, Metadata, ReleaseDates,
@@ -42,7 +43,7 @@ async fn metadata_and_ids_survive_reopening() -> anyhow::Result<()> {
         ..Metadata::default()
     };
 
-    db.insert_title(&movie).await?;
+    db.resolve_or_insert(&movie).await?;
     db.close().await;
     let db = Database::open(&path).await?;
     let stored = db.title(movie.item.id()).await?.unwrap();
@@ -62,7 +63,7 @@ async fn stored_kinds_control_membership_and_order_is_per_collection() -> anyhow
     let show = Item::Collection(series, CollectionKind::Series);
     let group = Item::Collection(season, CollectionKind::Season);
     for item in [show, group, episode] {
-        db.insert_title(&title(item)).await?;
+        db.resolve_or_insert(&title(item)).await?;
     }
 
     let link = Membership::new(show, group, Some(1))?;

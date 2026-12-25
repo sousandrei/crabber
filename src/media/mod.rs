@@ -2,6 +2,10 @@
 mod identity;
 mod membership;
 mod metadata;
+mod resolution;
+
+pub use resolution::Resolution;
+pub(crate) use resolution::{Candidate, resolve};
 
 use std::collections::BTreeSet;
 

@@ -1,5 +1,6 @@
 mod memberships;
 mod metadata;
+mod resolution;
 #[cfg(test)]
 mod tests;
 mod types;
@@ -30,31 +31,6 @@ pub enum CatalogError {
 type Result<T> = std::result::Result<T, CatalogError>;
 
 impl Database {
-    /// Insert a new title and its mappings atomically.
-    ///
-    /// # Errors
-    /// Fails for a duplicate internal ID or a database error.
-    pub async fn insert_title(&self, title: &Title) -> Result<()> {
-        let mut tx = self.pool.begin().await?;
-        let id = title.item.id().to_string();
-        let kind = types::kind(title.item);
-        let audience = types::audience(title.audience);
-
-        sqlx::query!(
-            "INSERT INTO titles (id, kind, audience, anime) VALUES (?, ?, ?, ?)",
-            id,
-            kind,
-            audience,
-            title.anime
-        )
-        .execute(&mut *tx)
-        .await?;
-        metadata::write(&mut tx, &id, &title.metadata).await?;
-        write_ids(&mut tx, &id, &title.external_ids).await?;
-        tx.commit().await?;
-        Ok(())
-    }
-
     /// Read a consistent snapshot of a title, including its external mappings.
     ///
     /// # Errors
