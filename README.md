@@ -2,7 +2,7 @@
 
 Crabber is a self-hosted companion for Jellyfin. It aims to bring the everyday tasks of Seerr, Radarr, Sonarr, Prowlarr and Cleanuparr into a single application.
 
-**Early development.** The binary validates configuration, initializes logging and exits. The HTTP server and web interface are still to come.
+**Early development.** Crabber starts an HTTP server on `0.0.0.0:2722` by default. Set `CRABBER_SERVER_HOST=127.0.0.1` for local-only access. The API and web interface are still to come, so requests currently return HTTP 404.
 
 Run `cargo run` with defaults or `cargo run -- --config settings.yaml` with an explicit file. See [configuration](docs/features/configuration.md) and [logging](docs/features/logging.md) for examples. Set `CRABBER_LOGGING_FORMAT=json` for structured output.
 

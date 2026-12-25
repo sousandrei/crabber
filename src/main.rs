@@ -1,9 +1,10 @@
 mod configuration;
 mod logging;
+mod server;
 
 use std::path::PathBuf;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::Parser;
 use configuration::Settings;
 
@@ -19,10 +20,7 @@ fn main() -> Result<()> {
     let args = Args::parse();
     let settings = Settings::load(args.config.as_deref())?;
     logging::init(settings.logging)?;
-    tracing::info!(
-        host = %settings.server.host,
-        port = settings.server.port,
-        "configuration loaded"
-    );
-    Ok(())
+    tokio::runtime::Runtime::new()
+        .context("cannot start Tokio runtime")?
+        .block_on(server::run(settings.server))
 }
