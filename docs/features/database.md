@@ -10,6 +10,10 @@ Persist the intent to select future additions separately from the individual sel
 
 One season selection can result in a pack or several jobs. Track each job's client identifier, covered titles and managed output files so Crabber can show exactly what removing it affects.
 
+## External identifiers
+
+Store external identifiers in a separate table linked to the [Crabber UUIDv7](metadata.md#identity-and-matching). Each mapping records the identifier system, media type and external value. One Crabber record can have multiple mappings. Keep them when cached metadata expires.
+
 ## Module boundary
 
 The database module owns connections, queries and migrations. Other modules call its functions and keep business logic separate from database access.

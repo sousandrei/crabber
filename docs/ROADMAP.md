@@ -25,3 +25,5 @@ The Rust workspace, local checks and push-to-main workflow are in place. Follow 
 9. Verify installation and [updates](features/updates.md) on all [release targets](architecture/distribution.md#release-targets). Check native restart, Docker image replacement, persistent data, shared media paths and access to Jellyfin from other devices.
 
 Later, add non-blocking [media health checks](features/media-health.md).
+
+Future UX exploration — When a user chooses Download, consider whether to flag an existing title that may be the same work and help the user resolve the [ambiguous match](features/metadata.md#identity-and-matching).

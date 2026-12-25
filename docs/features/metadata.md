@@ -41,7 +41,11 @@ An item can belong to multiple collections. Record its position on each membersh
 
 Keep audience classification independent of format. Selection, acquisition and cleanup use the same logic across catalogs. Jellyfin remains authoritative for library availability and playback.
 
-Give each title a stable Crabber ID. Associate external IDs with their source and media type so discovery, search and Jellyfin can refer to the same title. Never merge titles on name alone. Keep identity mappings independent of cache expiry.
+## Identity and matching
+
+Give each media unit and collection a stable UUIDv7. Match records only when they share an exact [external identifier](database.md#external-identifiers) from the same identifier system and their media types are compatible. Similar titles, years and runtimes are insufficient. A provider linking a movie to a series does not make them the same work.
+
+When identifiers conflict or a match is ambiguous, keep the records separate and log the discrepancy. Search can show both results without asking the user to resolve them. A metadata refresh preserves existing identities and selections.
 
 ## Cache
 
