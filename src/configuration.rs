@@ -4,11 +4,15 @@ use anyhow::{Context, Result, ensure};
 use config::{Config, Environment, File, FileFormat};
 use serde::{Deserialize, Deserializer, de};
 
+use crate::logging::Logging;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Settings {
     #[serde(default)]
     pub server: Server,
+    #[serde(default)]
+    pub logging: Logging,
 }
 
 #[derive(Deserialize)]
@@ -136,9 +140,19 @@ mod tests {
     }
 
     #[test]
+    fn validation_reports_the_field_without_echoing_its_value() {
+        let Err(error) = load("{}", &[("CRABBER_LOGGING_FORMAT", "sensitive-value")]) else {
+            panic!("invalid format was accepted");
+        };
+        let diagnostic = format!("{error:#}");
+        assert!(diagnostic.contains("logging.format"));
+        assert!(!diagnostic.contains("sensitive-value"));
+    }
+
+    #[test]
     fn overrides_are_per_field() -> Result<()> {
         let settings = load(
-            "server:\n  host: localhost\n  port: 4000",
+            "server:\n  host: localhost\n  port: 4000\nlogging:\n  format: json",
             &[
                 ("CRABBER_SERVER_PORT", "8080"),
                 ("OTHER_SERVER_HOST", "ignored"),
@@ -161,6 +175,9 @@ mod tests {
             "server: {port: true}",
             "server: {port: 1.5}",
             "server: {host: true}",
+            "logging: {level: 1}",
+            "logging: {level: verbose}",
+            "logging: {format: xml}",
         ] {
             assert!(
                 load(yaml, &[("CRABBER_SERVER_PORT", "8080")]).is_err(),
@@ -171,7 +188,11 @@ mod tests {
 
     #[test]
     fn rejects_invalid_environment_settings() {
-        for var in [("CRABBER_SERVER_PORT", ""), ("CRABBER_SERVER_POT", "1")] {
+        for var in [
+            ("CRABBER_SERVER_PORT", ""),
+            ("CRABBER_SERVER_POT", "1"),
+            ("CRABBER_LOGGING_LEVEL", "info,crabber=invalid"),
+        ] {
             assert!(load("{}", &[var]).is_err(), "{var:?}");
         }
     }

@@ -1,4 +1,5 @@
 mod configuration;
+mod logging;
 
 use std::path::PathBuf;
 
@@ -17,9 +18,11 @@ struct Args {
 fn main() -> Result<()> {
     let args = Args::parse();
     let settings = Settings::load(args.config.as_deref())?;
-    println!(
-        "Configuration loaded for {} on port {}",
-        settings.server.host, settings.server.port
+    logging::init(settings.logging)?;
+    tracing::info!(
+        host = %settings.server.host,
+        port = settings.server.port,
+        "configuration loaded"
     );
     Ok(())
 }

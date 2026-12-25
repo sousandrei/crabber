@@ -2,9 +2,9 @@
 
 Crabber is a self-hosted companion for Jellyfin. It aims to bring the everyday tasks of Seerr, Radarr, Sonarr, Prowlarr and Cleanuparr into a single application.
 
-**Early development.** The binary validates configuration and exits. The HTTP server and web interface are still to come.
+**Early development.** The binary validates configuration, initializes logging and exits. The HTTP server and web interface are still to come.
 
-Run `cargo run` with defaults or `cargo run -- --config settings.yaml` with an explicit file. See [configuration](docs/features/configuration.md) for examples.
+Run `cargo run` with defaults or `cargo run -- --config settings.yaml` with an explicit file. See [configuration](docs/features/configuration.md) and [logging](docs/features/logging.md) for examples. Set `CRABBER_LOGGING_FORMAT=json` for structured output.
 
 ## How it will work
 
