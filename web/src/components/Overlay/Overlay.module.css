@@ -1,0 +1,124 @@
+.backdrop,
+.viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+}
+.backdrop {
+  background: light-dark(#24120c59, #090609a8);
+  backdrop-filter: blur(5px);
+}
+.dialog,
+.sheet {
+  --pad: clamp(20px, 5vw, 32px);
+  box-sizing: border-box;
+  width: min(30rem, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--pad);
+  color: var(--ink);
+  background: var(--popup);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 20px 70px #10070338;
+  border-radius: 24px;
+  outline: none;
+}
+.dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+}
+.viewport {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  z-index: 6;
+}
+.sheet {
+  width: min(100%, 32rem);
+  max-height: calc(100dvh - 16px);
+  padding-top: 10px;
+  padding-bottom: calc(var(--pad) + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  transform: translateY(var(--drawer-swipe-movement-y, 0px));
+}
+.handle {
+  margin: 0 auto 18px;
+  width: 42px;
+  height: 4px;
+  background: var(--line);
+  border-radius: 8px;
+}
+.header,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.header {
+  justify-content: space-between;
+}
+.header button {
+  flex: none;
+}
+.title {
+  font: clamp(2rem, 6vw, 2.5rem) / 1.07 var(--display);
+  letter-spacing: -0.03em;
+  margin: 0;
+  text-wrap: balance;
+}
+.description {
+  margin: 10px 0 0;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.body {
+  margin-top: 24px;
+}
+.actions {
+  margin-top: 26px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+@media (max-width: 380px) {
+  .actions {
+    gap: 8px;
+    justify-content: space-between;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .backdrop {
+    transition: opacity 170ms;
+  }
+  .dialog {
+    transition:
+      transform 190ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 150ms;
+  }
+  .sheet {
+    transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .sheet[data-swiping] {
+    transition: none;
+  }
+  .backdrop:is([data-starting-style], [data-ending-style]),
+  .dialog:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+  }
+  .dialog:is([data-starting-style], [data-ending-style]) {
+    transform: translate(-50%, calc(-50% + 8px)) scale(0.98);
+  }
+  .sheet:is([data-starting-style], [data-ending-style]) {
+    transform: translateY(100%);
+  }
+}
+@media (forced-colors: active) {
+  .dialog,
+  .sheet {
+    border: 1px solid CanvasText;
+  }
+}
