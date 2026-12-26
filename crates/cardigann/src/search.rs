@@ -5,29 +5,110 @@ use super::{Blocker, Error, Hit, Url, Value};
 #[derive(Clone)]
 pub(super) struct Search {
     vars: Vars,
+    paths: Vec<SearchPath>,
+    fields: Fields,
+}
+
+#[derive(Clone)]
+struct SearchPath {
+    categories: Vec<String>,
     path: String,
     params: Vec<(String, String)>,
-    fields: Fields,
 }
 
 impl Search {
     pub fn compile(v: &Value, settings: &Value) -> Result<Self, Blocker> {
         let vars = template::defaults(settings);
-        let first = &v["paths"][0];
-        let path = first["path"].as_str().ok_or(Blocker::Request)?.to_owned();
-        if first["method"]
+        let specs = v["paths"].as_sequence().ok_or(Blocker::Request)?;
+        if specs.is_empty() || specs.len() > 16 {
+            return Err(Blocker::Request);
+        }
+
+        let mut paths = Vec::new();
+        for spec in specs {
+            if spec["response"]["type"] != specs[0]["response"]["type"] {
+                return Err(Blocker::Response);
+            }
+            paths.push(SearchPath::compile(v, spec, &vars)?);
+        }
+        let fields = Fields::compile(v, &vars)?;
+        Ok(Self {
+            vars,
+            paths,
+            fields,
+        })
+    }
+
+    pub fn url(&self, base: &Url, keywords: &str) -> Result<String, Error> {
+        self.urls(
+            base,
+            &super::Query {
+                keywords,
+                ..Default::default()
+            },
+            &[],
+        )?
+        .into_iter()
+        .next()
+        .ok_or(Error::Invalid)
+    }
+
+    pub fn urls(
+        &self,
+        base: &Url,
+        query: &super::Query<'_>,
+        categories: &[(String, String)],
+    ) -> Result<Vec<String>, Error> {
+        let mut vars = self.vars.clone();
+        query.bind(&mut vars, categories);
+        let mut urls = Vec::new();
+        for path in &self.paths {
+            let mut selected = vars.clone();
+            if !path.categories.is_empty() && query.category != 0 {
+                let ids = vars[".Categories"]
+                    .split(',')
+                    .filter(|id| path.categories.iter().any(|allowed| allowed == id))
+                    .collect::<Vec<_>>();
+                if ids.is_empty() {
+                    continue;
+                }
+                selected.insert(".Categories".into(), ids.join(","));
+            }
+            let url = path.render(base, &selected)?;
+            if !urls.contains(&url) {
+                urls.push(url);
+            }
+        }
+        Ok(urls)
+    }
+
+    pub fn extract(&self, page: &str, base: &Url) -> Result<Vec<Hit>, Error> {
+        self.fields.extract(page, base)
+    }
+}
+
+impl SearchPath {
+    fn compile(v: &Value, spec: &Value, vars: &Vars) -> Result<Self, Blocker> {
+        let categories = spec["categories"]
+            .as_sequence()
+            .into_iter()
+            .flatten()
+            .map(|id| template::scalar(id).ok_or(Blocker::Request))
+            .collect::<Result<Vec<_>, _>>()?;
+        let path = spec["path"].as_str().ok_or(Blocker::Request)?.to_owned();
+        if spec["method"]
             .as_str()
             .is_some_and(|m| !m.eq_ignore_ascii_case("get"))
         {
             return Err(Blocker::Request);
         }
         let mut params = std::collections::BTreeMap::new();
-        let global = if first["inheritinputs"] == false {
+        let global = if spec["inheritinputs"] == false {
             &Value::Null
         } else {
             &v["inputs"]
         };
-        for inputs in [global, &first["inputs"]] {
+        for inputs in [global, &spec["inputs"]] {
             for (key, value) in inputs.as_mapping().into_iter().flatten() {
                 params.insert(
                     key.as_str().ok_or(Blocker::Request)?.to_owned(),
@@ -57,35 +138,16 @@ impl Search {
         if !scoped {
             return Err(Blocker::Request);
         }
-        let fields = Fields::compile(v, &vars)?;
+
         Ok(Self {
-            vars,
+            categories,
             path,
             params,
-            fields,
         })
     }
 
-    pub fn url(&self, base: &Url, keywords: &str) -> Result<String, Error> {
-        self.scoped_url(
-            base,
-            &super::Query {
-                keywords,
-                ..Default::default()
-            },
-            &[],
-        )
-    }
-
-    pub fn scoped_url(
-        &self,
-        base: &Url,
-        query: &super::Query<'_>,
-        categories: &[(String, String)],
-    ) -> Result<String, Error> {
-        let mut vars = self.vars.clone();
-        query.bind(&mut vars, categories);
-        let path = template::render(&self.path, &vars, true).ok_or(Error::Invalid)?;
+    fn render(&self, base: &Url, vars: &Vars) -> Result<String, Error> {
+        let path = template::render(&self.path, vars, true).ok_or(Error::Invalid)?;
         let mut url = base.join(&path).map_err(|_| Error::Invalid)?;
         if url.origin() != base.origin()
             || !url.path().starts_with(base.path())
@@ -97,19 +159,15 @@ impl Search {
         for (k, v) in &self.params {
             if k == "$raw" {
                 url.query_pairs_mut()
-                    .extend_pairs(super::query::category_params(v, &vars).ok_or(Error::Invalid)?);
+                    .extend_pairs(super::query::category_params(v, vars).ok_or(Error::Invalid)?);
             } else {
-                let value = template::render(v, &vars, false).ok_or(Error::Invalid)?;
+                let value = template::render(v, vars, false).ok_or(Error::Invalid)?;
                 if !value.is_empty() {
                     url.query_pairs_mut().append_pair(k, &value);
                 }
             }
         }
         Ok(url.into())
-    }
-
-    pub fn extract(&self, page: &str, base: &Url) -> Result<Vec<Hit>, Error> {
-        self.fields.extract(page, base)
     }
 }
 
@@ -182,7 +240,7 @@ fields:
         url.query_pairs().next().unwrap().1,
         "//evil.test/?x=1 &key=y"
     );
-    search.path = "//other.test/{{ .Keywords }}".to_owned();
+    search.paths[0].path = "//other.test/{{ .Keywords }}".to_owned();
     assert!(search.url(&base, "example").is_err());
     assert!(template::render("{{ .Config.key }}", &search.vars, false).is_none());
 }

@@ -241,7 +241,17 @@ async fn api_key_and_repeated_categories_are_scoped_to_the_search() -> anyhow::R
         json!({"data":[{"attributes":{"display":"Fixture","file":"episode","id":13,"size":123}}]})
             .to_string()
     };
-    let url = serve(Router::new().route("/api", get(search))).await?;
+    let url = serve(Router::new().route("/api", get(search)).route(
+        "/more",
+        get(|| async {
+            json!({"data":[
+                {"attributes":{"file":"duplicate","id":13,"size":123}},
+                {"attributes":{"file":"another","id":14,"size":234}}
+            ]})
+            .to_string()
+        }),
+    ))
+    .await?;
     let def = cardigann::Definition::from_yaml(
         r#"
 id: example
@@ -257,8 +267,9 @@ caps:
     - {id: 32, cat: TV/SD}
 search:
   paths:
-    - path: api
-      response: {type: json}
+    - {path: movies, categories: [7], response: {type: json}}
+    - {path: api, categories: [31, 32], response: {type: json}}
+    - {path: more, response: {type: json}}
   headers:
     Authorization: ["Bearer {{ .Config.apikey }}"]
   inputs:
@@ -292,6 +303,8 @@ search:
             ..query("Test & categories[]=7")
         })
         .await?;
+    assert_eq!(result.len(), 2);
+    assert_eq!(result[1].title, "another");
     assert_eq!(result[0].title, "episode");
     assert_eq!(result[0].link, format!("{url}file/13"));
     Ok(())

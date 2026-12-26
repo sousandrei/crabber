@@ -1,8 +1,8 @@
 //! Read community definitions as data. Never execute scripts or follow arbitrary hosts.
 mod filters;
-mod html;
 mod query;
 mod response;
+mod search;
 pub use query::Query;
 mod session;
 pub use session::Credentials;
@@ -58,7 +58,7 @@ pub struct Definition {
     pub modes: Vec<String>,
     login: Result<Login, Blocker>,
     download: response::Download,
-    search: Result<html::Search, Blocker>,
+    search: Result<search::Search, Blocker>,
 }
 
 impl Definition {
@@ -117,7 +117,7 @@ impl Definition {
         {
             Err(Blocker::Encoding)
         } else {
-            html::Search::compile(&value["search"], &value["settings"])
+            search::Search::compile(&value["search"], &value["settings"])
         };
         let delay = std::time::Duration::try_from_secs_f64(
             value["requestDelay"].as_f64().unwrap_or_default(),
@@ -198,7 +198,7 @@ pub struct Hit {
 pub struct Client {
     base: Url,
     http: crabber_http::Client,
-    search: html::Search,
+    search: search::Search,
     download: response::Download,
     session: Session,
     mappings: Vec<(String, String)>,
@@ -253,15 +253,24 @@ impl Client {
     /// # Errors
     /// Unreachable source or invalid HTML.
     pub async fn search(&self, keywords: &str) -> Result<Vec<Hit>, Error> {
-        let bytes = self.page(&self.url(keywords)?).await?;
-        self.parse(&bytes)
+        self.search_query(&Query {
+            keywords,
+            ..Default::default()
+        })
+        .await
     }
 
     /// # Errors
     /// Invalid search parameters, transport failure or malformed response.
     pub async fn search_query(&self, query: &Query<'_>) -> Result<Vec<Hit>, Error> {
-        let url = self.search.scoped_url(&self.base, query, &self.mappings)?;
-        self.parse(&self.page(&url).await?)
+        let urls = self.search.urls(&self.base, query, &self.mappings)?;
+        let mut seen = std::collections::HashSet::new();
+        let mut results = Vec::new();
+        for url in urls {
+            let hits = self.parse(&self.page(&url).await?)?;
+            results.extend(hits.into_iter().filter(|hit| seen.insert(hit.link.clone())));
+        }
+        Ok(results)
     }
 
     async fn page(&self, url: &str) -> Result<Vec<u8>, Error> {
