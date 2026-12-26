@@ -295,7 +295,7 @@ async fn reconcile(
             let files = db.torrent_files(&job.id).await?;
             if storage::absent(&local, &files, false).await? && client.lookup(hash).await?.is_none()
             {
-                db.finish_torrent(&job.id, false).await?;
+                db.finish_torrent(&local, &files, false).await?;
             }
         }
         return Ok(false);

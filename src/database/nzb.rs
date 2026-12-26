@@ -102,6 +102,12 @@ impl Database {
             return Err(sqlx::Error::RowNotFound);
         }
         for title in outputs {
+            if let Some(root) = self.library.get().and_then(|l| l.nzb.as_ref())
+                && let Some(file) = &title.output
+            {
+                self.queue_library(&mut tx, root, file, title.id, jellyfin::Update::Created)
+                    .await?;
+            }
             let key = title.id.to_string();
             let result=sqlx::query!("UPDATE nzb_titles SET output=?,stamp=? WHERE job_id=? AND title_id=? AND output IS NULL",title.output,title.stamp,id,key).execute(&mut *tx).await?;
             if result.rows_affected() != 1 {
@@ -140,9 +146,25 @@ impl Database {
     }
 
     pub(crate) async fn finish_nzb(&self, id: &str) -> sqlx::Result<()> {
-        sqlx::query!("DELETE FROM nzb_jobs WHERE id=?", id)
-            .execute(&self.pool)
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        if let Some(root) = self.library.get().and_then(|l| l.nzb.as_ref()) {
+            let files = sqlx::query!(
+                "SELECT title_id, output FROM nzb_titles WHERE job_id=? AND output IS NOT NULL",
+                id
+            )
+            .fetch_all(&mut *tx)
             .await?;
-        Ok(())
+            for row in files {
+                let title = row.title_id.parse().map_err(|_| sqlx::Error::RowNotFound)?;
+                if let Some(file) = row.output {
+                    self.queue_library(&mut tx, root, &file, title, jellyfin::Update::Deleted)
+                        .await?;
+                }
+            }
+        }
+        sqlx::query!("DELETE FROM nzb_jobs WHERE id=?", id)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await
     }
 }

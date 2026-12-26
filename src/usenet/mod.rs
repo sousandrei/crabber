@@ -26,7 +26,7 @@ pub(crate) struct Settings {
     url: String,
     #[serde(deserialize_with = "crate::configuration::text")]
     key: String,
-    complete: PathBuf,
+    pub(crate) complete: PathBuf,
     remote: Option<String>,
 }
 

@@ -5,6 +5,7 @@ pub mod discovery;
 pub mod indexers;
 #[cfg(test)]
 mod jellyfin_test;
+mod library;
 mod logging;
 pub mod media;
 mod metrics;
@@ -79,6 +80,14 @@ async fn run(deployment: Deployment) -> Result<()> {
     let database = Arc::new(database);
     let mut scheduler = scheduler::Scheduler::new(database.clone(), job_metrics);
     let outbound = crabber_http::Metrics::register(&mut registry);
+    library::Library::register(
+        &database,
+        settings.jellyfin,
+        settings.sabnzbd.as_ref().map(|s| s.complete.clone()),
+        &outbound,
+        &mut scheduler,
+    )
+    .await?;
     let mapping = settings.qbittorrent.as_mut().and_then(|q| q.paths.take());
     let client = settings
         .qbittorrent

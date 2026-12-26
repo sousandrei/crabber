@@ -1,0 +1,92 @@
+use super::Database;
+use crate::media::TitleId;
+use sqlx::SqliteConnection;
+
+pub(crate) struct Connection {
+    pub server_id: String,
+    pub encrypted_key: Option<Vec<u8>>,
+}
+
+impl Database {
+    pub(crate) async fn jellyfin_connection(&self) -> sqlx::Result<Option<Connection>> {
+        sqlx::query_as!(
+            Connection,
+            "SELECT server_id, encrypted_key FROM jellyfin_server WHERE id=1"
+        )
+        .fetch_optional(&self.pool)
+        .await
+    }
+
+    pub(crate) async fn pin_jellyfin(&self, id: &str, key: Option<&[u8]>) -> sqlx::Result<()> {
+        let result=sqlx::query!("INSERT INTO jellyfin_server(id,server_id,encrypted_key) VALUES (1,?,?)
+            ON CONFLICT(id) DO UPDATE SET encrypted_key=coalesce(excluded.encrypted_key,jellyfin_server.encrypted_key)
+            WHERE jellyfin_server.server_id=excluded.server_id",id,key).execute(&self.pool).await?;
+        if result.rows_affected() != 1 {
+            return Err(sqlx::Error::RowNotFound);
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn jellyfin_item(&self, title: TitleId) -> sqlx::Result<Option<String>> {
+        let key = title.to_string();
+        sqlx::query_scalar!("SELECT item_id FROM jellyfin_items WHERE title_id=?", key)
+            .fetch_optional(&self.pool)
+            .await
+    }
+
+    pub(crate) async fn match_jellyfin(&self, title: TitleId, item: &str) -> sqlx::Result<()> {
+        let key = title.to_string();
+        sqlx::query!(
+            "INSERT OR REPLACE INTO jellyfin_items(title_id,item_id) VALUES(?,?)",
+            key,
+            item
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub(crate) async fn affected_titles(&self, item: &str) -> sqlx::Result<Vec<String>> {
+        sqlx::query_scalar!("SELECT title_id FROM jellyfin_items WHERE item_id=?", item)
+            .fetch_all(&self.pool)
+            .await
+    }
+
+    pub(crate) async fn tracked_items(&self) -> sqlx::Result<Vec<String>> {
+        sqlx::query_scalar!("SELECT DISTINCT item_id FROM jellyfin_items")
+            .fetch_all(&self.pool)
+            .await
+    }
+
+    pub(crate) async fn unmatch_jellyfin(&self, item: &str) -> sqlx::Result<()> {
+        sqlx::query!("DELETE FROM jellyfin_items WHERE item_id=?", item)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    pub(crate) fn credential_file(&self) -> std::path::PathBuf {
+        self.path.with_file_name("jellyfin.key")
+    }
+
+    // Queue refreshes in the transaction that changes the verified file manifest.
+    pub(super) async fn queue_library(
+        &self,
+        tx: &mut SqliteConnection,
+        root: &std::path::Path,
+        file: &str,
+        title: crate::media::MediaId,
+        update: jellyfin::Update,
+    ) -> sqlx::Result<()> {
+        let Some(library) = self.library.get() else {
+            return Ok(());
+        };
+        let Some(path) = library.map(&root.join(file)) else {
+            return Ok(());
+        };
+        let scope = serde_json::to_string(&(title, path, update))
+            .map_err(|e| sqlx::Error::Protocol(e.to_string()))?;
+        sqlx::query!("INSERT OR REPLACE INTO scheduled_jobs(kind,scope,scheduled_at,next_run) VALUES ('jellyfin',?,unixepoch(),unixepoch())",scope).execute(tx).await?;
+        Ok(())
+    }
+}

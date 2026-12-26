@@ -31,6 +31,7 @@ pub(crate) struct Settings {
     pub(crate) tmdb: TmdbSettings,
     #[serde(default)]
     pub(crate) indexers: crate::indexers::Settings,
+    pub(crate) jellyfin: Option<crate::library::Settings>,
     pub(crate) sabnzbd: Option<crate::usenet::Settings>,
     pub(crate) qbittorrent: Option<crate::torrents::Settings>,
 }

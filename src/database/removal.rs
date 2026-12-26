@@ -66,17 +66,40 @@ impl Database {
         Ok(Some(hash))
     }
 
-    pub(crate) async fn finish_torrent(&self, id: &str, removing: bool) -> sqlx::Result<()> {
+    pub(crate) async fn finish_torrent(
+        &self,
+        job: &Job,
+        files: &[File],
+        removing: bool,
+    ) -> sqlx::Result<()> {
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let id = &job.id;
         // An external disappearance keeps the selection and cannot acknowledge a concurrent Delete.
-        sqlx::query!(
+        let result = sqlx::query!(
             "DELETE FROM torrent_jobs WHERE id=? AND
              EXISTS (SELECT 1 FROM torrent_removals WHERE job_id=torrent_jobs.id) = ?",
             id,
             removing
         )
-        .execute(&self.pool)
+        .execute(&mut *tx)
         .await?;
-        Ok(())
+        if result.rows_affected() == 1 {
+            for file in files {
+                if let Some(title) = file.title
+                    && file.stamp.is_some()
+                {
+                    self.queue_library(
+                        &mut tx,
+                        std::path::Path::new(&job.completed),
+                        &file.path,
+                        title,
+                        jellyfin::Update::Deleted,
+                    )
+                    .await?;
+                }
+            }
+        }
+        tx.commit().await
     }
 
     pub(crate) async fn wanted_without_transfer(&self, title: MediaId) -> sqlx::Result<bool> {
@@ -107,6 +130,18 @@ impl Database {
             )
             .execute(&mut *tx)
             .await?;
+            if let Some(title) = file.title
+                && file.stamp.is_some()
+            {
+                self.queue_library(
+                    &mut tx,
+                    std::path::Path::new(&job.completed),
+                    &file.path,
+                    title,
+                    jellyfin::Update::Created,
+                )
+                .await?;
+            }
         }
         tx.commit().await
     }

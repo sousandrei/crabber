@@ -3,6 +3,7 @@ pub(crate) mod backup;
 mod catalog;
 mod indexers;
 pub(crate) mod jobs;
+mod library;
 pub(crate) mod nzb;
 pub(crate) mod recovery;
 mod removal;
@@ -32,6 +33,7 @@ static MIGRATIONS: Migrator = sqlx::migrate!();
 pub struct Database {
     path: PathBuf,
     pool: SqlitePool,
+    pub(crate) library: std::sync::OnceLock<crate::library::Library>,
 }
 
 impl Database {
@@ -73,6 +75,7 @@ impl Database {
                 .execute(&pool).await?;
         }
         Ok(Self {
+            library: std::sync::OnceLock::new(),
             path: path.to_owned(),
             pool,
         })

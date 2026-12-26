@@ -82,7 +82,7 @@ pub(super) async fn refresh_manifest(
         }
     }
     if changed {
-        db.update_manifest(job, &files).await?;
+        db.update_manifest(local, &files).await?;
     }
     Ok(())
 }
@@ -110,7 +110,7 @@ pub(super) async fn cleanup(
     client.remove(&expected, destination(job)).await?;
 
     if storage::absent(&local, &files, true).await? {
-        db.finish_torrent(&job.id, true).await?;
+        db.finish_torrent(&local, &files, true).await?;
     }
     Ok(())
 }

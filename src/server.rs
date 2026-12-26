@@ -58,6 +58,12 @@ pub(crate) async fn run(
         rpc = rpc.layer(axum::Extension(manager));
     }
 
+    let rpc = rpc
+        .layer(axum::middleware::from_fn_with_state(
+            database.clone(),
+            crate::library::authorize,
+        ))
+        .layer(axum::Extension(database.clone()));
     let app = router(
         routes
             .merge(health::routes(readiness.clone(), database.clone()))

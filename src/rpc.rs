@@ -1,3 +1,4 @@
+mod access;
 mod discovery;
 mod download;
 mod reference;
@@ -26,6 +27,7 @@ fn services(shutdown: watch::Receiver<()>) -> connectrpc::Router {
     };
     connectrpc::Router::new()
         .add_service(Arc::new(system))
+        .add_service(Arc::new(access::Service))
         .add_service(Arc::new(discovery::Service))
         .add_service(Arc::new(download::Service { shutdown }))
 }

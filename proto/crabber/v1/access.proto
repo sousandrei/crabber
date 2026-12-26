@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package crabber.v1;
+
+service AccessService {
+  // Authenticate against the configured Jellyfin server.
+  rpc SignIn(SignInRequest) returns (SignInResponse);
+  // Revoke the current Crabber session.
+  rpc SignOut(SignOutRequest) returns (SignOutResponse);
+  // Discover the configured server's media folders. Requires an administrator.
+  rpc ListLibraries(ListLibrariesRequest) returns (ListLibrariesResponse);
+}
+
+message SignInRequest {
+  string username = 1;
+  string password = 2;
+}
+
+message SignInResponse {
+  // Send as an Authorization bearer token to Crabber only.
+  string session = 1;
+  string user_id = 2;
+  bool administrator = 3;
+}
+
+message SignOutRequest {}
+message SignOutResponse {}
+message ListLibrariesRequest {}
+message ListLibrariesResponse {
+  repeated Library libraries = 1;
+}
+
+message Library {
+  string name = 1;
+  repeated string locations = 2;
+}
