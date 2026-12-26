@@ -30,6 +30,11 @@ tasks:
       - cmd: python3 tests/sabnzbd.py "{{.SABNZBD_BIN}}"
         platforms: [linux, darwin]
 
+  test:solver:
+    desc: Check FlareSolverr against a synthetic indexer page in Docker
+    cmds:
+      - cargo test --locked docker_solver_search -- --ignored --nocapture
+
   test:torrent:
     desc: Exercise the torrent lifecycle in Docker (set QBIT_TEST_VERSION to override the image tag)
     cmds:

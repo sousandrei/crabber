@@ -1,3 +1,4 @@
+mod docker;
 use super::*;
 
 #[test]
