@@ -2,7 +2,10 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { ArrowDownToLine, Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Board, Row } from "../../../.storybook/Board";
+import { Badge } from "../Badge/Badge";
 import { Button } from "../Button/Button";
+import { Progress } from "../Progress/Progress";
+import { Skeleton } from "../Skeleton/Skeleton";
 import { Popover } from "./Popover";
 import styles from "./Popover.stories.module.css";
 
@@ -12,6 +15,34 @@ const downloads = [
   { name: "Dune", detail: "Movie · 4K", start: 72 },
   { name: "The Bear", detail: "Season 1 · 1080p", start: 34 },
 ];
+
+function Loading() {
+  return (
+    <ul className={styles.list} aria-label="Loading downloads" aria-busy="true">
+      {downloads.map(({ name }, i) => (
+        <li key={name}>
+          <div className={styles.line}>
+            <Skeleton width={i === 0 ? 60 : 92} />
+            <Skeleton width={38} height={14} />
+          </div>
+          <div className={styles.detail}>
+            <Skeleton height={12} width={i === 0 ? 85 : 125} />
+          </div>
+          <Skeleton height={6} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Preview() {
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setLoading(false), 850);
+    return () => clearTimeout(timer);
+  }, []);
+  return loading ? <Loading /> : <Activity />;
+}
 
 function Activity() {
   const [elapsed, setElapsed] = useState(0);
@@ -31,16 +62,15 @@ function Activity() {
             <div className={styles.line}>
               <strong>{name}</strong>
               {percent === 100 ? (
-                <span className={styles.done}>
-                  <Check aria-hidden size={16} />
+                <Badge tone="success" icon={Check}>
                   Complete
-                </span>
+                </Badge>
               ) : (
-                <span>{percent}%</span>
+                <span className={styles.percent}>{percent}%</span>
               )}
             </div>
             <div className={styles.detail}>{detail}</div>
-            <progress className={styles.progress} aria-label={name} value={percent} max={100} />
+            <Progress label={name} value={percent} />
           </li>
         );
       })}
@@ -61,7 +91,7 @@ function Example({ empty = false }: { empty?: boolean }) {
             </Button>
           }
         >
-          {empty ? <div className={styles.detail}>No active downloads.</div> : <Activity />}
+          {empty ? <div className={styles.detail}>No active downloads.</div> : <Preview />}
         </Popover>
       </Row>
       <p>
