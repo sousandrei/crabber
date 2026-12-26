@@ -44,6 +44,28 @@ impl Client {
         self.submit(builder, headers, limit).await
     }
 
+    /// Upload one file alongside text fields without putting credentials in the URL.
+    ///
+    /// # Errors
+    /// Reports invalid paths, transport errors or an oversized response.
+    pub async fn upload_form(
+        &self,
+        path: &str,
+        fields: &[(&str, &str)],
+        field: &'static str,
+        filename: String,
+        data: Vec<u8>,
+        limit: usize,
+    ) -> Result<Reply, Error> {
+        let part = multipart::Part::bytes(data).file_name(filename);
+        let mut form = multipart::Form::new().part(field, part);
+        for &(name, value) in fields {
+            form = form.text(name.to_owned(), value.to_owned());
+        }
+        let builder = self.0.http.post(self.url(path)?).multipart(form);
+        self.submit(builder, header::HeaderMap::new(), limit).await
+    }
+
     async fn submit(
         &self,
         builder: RequestBuilder,
