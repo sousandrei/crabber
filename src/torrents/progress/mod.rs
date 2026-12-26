@@ -1,56 +1,30 @@
 mod state;
+mod viewer;
+pub use viewer::{Snapshot, View, Viewer};
 #[cfg(test)]
 mod tests;
 
 use std::sync::Arc;
 
-use qbittorrent::{Client, Progress};
+use qbittorrent::Client;
 use time::{Duration, OffsetDateTime};
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, watch};
 
 use super::Error;
 use crate::{
     Database,
     database::torrents::{Job, Stage},
-    media::MediaId,
     scheduler::{Jobs, Scheduler},
 };
 use state::{State, Transfer};
 
 const KIND: &str = "torrent_progress";
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum View {
-    Downloads,
-    Title(MediaId),
-}
-
-/// Dropping the last handle for a view releases its faster polling interval.
-pub struct Viewer {
-    view: Arc<View>,
-    state: Arc<Mutex<State>>,
-}
-
-impl Viewer {
-    /// Returns unknown while the client is unavailable or before the first sync.
-    pub async fn snapshot(&self) -> Option<Vec<Progress>> {
-        let state = self.state.lock().await;
-        if state.unavailable {
-            return None;
-        }
-        state
-            .transfers
-            .values()
-            .filter(|t| t.matches(*self.view))
-            .map(|t| t.progress.clone())
-            .collect()
-    }
-}
-
 #[derive(Clone)]
 pub(super) struct Tracker {
     state: Arc<Mutex<State>>,
     jobs: Jobs,
+    changes: watch::Sender<()>,
 }
 
 impl Tracker {
@@ -58,6 +32,7 @@ impl Tracker {
         let tracker = Self {
             state: Arc::default(),
             jobs: scheduler.jobs(KIND),
+            changes: watch::channel(()).0,
         };
         let worker = tracker.clone();
         scheduler.register(KIND, move |_| {
@@ -112,6 +87,7 @@ impl Tracker {
         // The new hash could already exist in qBittorrent's last response.
         state.rid = 0;
         state.generation += 1;
+        self.changes.send_replace(());
         state.last = None;
         Ok(())
     }
@@ -125,10 +101,11 @@ impl Tracker {
                 .await?;
             state.last = None;
         }
-        Ok(Viewer {
+        Ok(Viewer::new(
             view,
-            state: self.state.clone(),
-        })
+            self.state.clone(),
+            self.changes.subscribe(),
+        ))
     }
 
     async fn refresh(&self, client: &Client, ownership: &Jobs) -> Result<(), Error> {
@@ -164,12 +141,14 @@ impl Tracker {
             Ok(repairs) => repairs,
             Err(error) => {
                 state.unavailable = true;
+                self.changes.send_replace(());
                 state.rid = 0;
                 state.last = None;
                 return Err(error.into());
             }
         };
         state.unavailable = false;
+        self.changes.send_replace(());
         let now = OffsetDateTime::now_utc();
         state.last = Some(now);
 

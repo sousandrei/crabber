@@ -5,6 +5,7 @@ use qbittorrent::{Changes, Credentials};
 use serde_json::json;
 
 use super::*;
+use crate::media::MediaId;
 use crate::scheduler::SchedulerMetrics;
 
 fn state_with_transfer(title: MediaId) -> State {
@@ -135,16 +136,16 @@ async fn outage_marks_progress_unknown_and_views_preserve_the_retry() -> anyhow:
     let id = MediaId::generate();
     *tracker.state.lock().await = state_with_transfer(id);
     tracker.refresh(&client, &ownership).await?;
-    let viewer = tracker.open(View::Downloads).await?;
-    assert_eq!(viewer.snapshot().await.unwrap().len(), 1);
+    let mut viewer = tracker.open(View::Downloads).await?;
+    assert_eq!(viewer.next_snapshot().await.unwrap().downloads.len(), 1);
     assert!(tracker.refresh(&client, &ownership).await.is_err());
-    assert!(viewer.snapshot().await.is_none());
+    assert!(viewer.next_snapshot().await.unwrap().unavailable);
 
     let revision = db.upcoming_jobs(1).await?[0].revision;
-    let title = tracker.open(View::Title(id)).await?;
+    let mut title = tracker.open(View::Title(id)).await?;
     assert_eq!(db.upcoming_jobs(1).await?[0].revision, revision);
     tracker.refresh(&client, &ownership).await?;
-    assert_eq!(title.snapshot().await.unwrap().len(), 1);
+    assert_eq!(title.next_snapshot().await.unwrap().downloads.len(), 1);
 
     drop(viewer);
     drop(title);
@@ -152,4 +153,40 @@ async fn outage_marks_progress_unknown_and_views_preserve_the_retry() -> anyhow:
     assert_eq!(count.load(Ordering::SeqCst), 3);
     db.close().await;
     Ok(())
+}
+
+#[tokio::test]
+async fn subscriptions_coalesce_changes_and_ignore_other_titles() {
+    use futures_util::FutureExt;
+
+    let id = MediaId::generate();
+    let state = Arc::new(Mutex::new(state_with_transfer(id)));
+    let (changes, rx) = tokio::sync::watch::channel(());
+    let mut viewer = Viewer::new(Arc::new(View::Title(id)), state.clone(), rx.clone());
+    let mut other = Viewer::new(
+        Arc::new(View::Title(MediaId::generate())),
+        state.clone(),
+        rx,
+    );
+    assert!(
+        viewer.next_snapshot().await.unwrap().downloads[0]
+            .progress
+            .is_none()
+    );
+    assert_eq!(other.next_snapshot().await.unwrap().downloads.len(), 0);
+
+    let mut current = state.lock().await;
+    current
+        .apply(&serde_json::from_value(baseline()).unwrap())
+        .unwrap();
+    changes.send_replace(());
+    current.apply(&delta(&json!({"amount_left":3}))).unwrap();
+    changes.send_replace(());
+    drop(current);
+
+    let item = &viewer.next_snapshot().await.unwrap().downloads[0];
+    assert_eq!(item.progress.as_ref().unwrap().remaining, 3);
+    assert!(other.next_snapshot().now_or_never().is_none());
+    changes.send_replace(());
+    assert!(viewer.next_snapshot().now_or_never().is_none());
 }

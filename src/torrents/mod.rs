@@ -1,7 +1,7 @@
 //! Choose media within an already matched release. The client owns wire operations.
 mod ownership;
 mod progress;
-pub use progress::{View, Viewer};
+pub use progress::{Snapshot, View, Viewer};
 mod selection;
 mod settings;
 pub use ownership::Manager;
