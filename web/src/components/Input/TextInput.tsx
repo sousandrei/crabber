@@ -3,7 +3,7 @@ import { Input } from "@base-ui/react/input";
 import { CircleAlert, type LucideIcon } from "lucide-react";
 import styles from "./Input.module.css";
 
-type TextInputProps = Omit<Input.Props, "render" | "className" | "children"> & {
+type TextInputProps = Omit<Input.Props, "render" | "className" | "children" | "placeholder"> & {
   label: string;
   icon?: LucideIcon;
   hint?: string;
@@ -13,10 +13,10 @@ type TextInputProps = Omit<Input.Props, "render" | "className" | "children"> & {
 export function TextInput({ label, icon: Icon, hint, error, disabled, ...props }: TextInputProps) {
   return (
     <Field.Root className={styles.field} disabled={disabled} invalid={Boolean(error)}>
-      <Field.Label className={styles.label}>{label}</Field.Label>
       <div className={styles.frame}>
         {Icon && <Icon aria-hidden size={19} />}
-        <Input {...props} className={styles.input} />
+        <Input {...props} placeholder=" " className={styles.input} />
+        <Field.Label className={styles.label}>{label}</Field.Label>
       </div>
       {error ? (
         <Field.Error match={true} className={styles.error}>

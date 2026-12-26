@@ -5,7 +5,18 @@
   --error: light-dark(#a21630, #ffadb7);
 }
 .label {
-  font-size: 0.9375rem;
+  position: absolute;
+  inset-inline: var(--inset, 16px) 16px;
+  pointer-events: none;
+  font-size: 1rem;
+  font-weight: 450;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.input:is(:focus, :not(:placeholder-shown), :autofill) + .label {
+  transform: translateY(-0.75rem);
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 .frame {
@@ -14,11 +25,11 @@
   position: relative;
   min-height: 48px;
   box-sizing: border-box;
-  border: 1px solid var(--field-line, var(--line));
-  border-radius: var(--field-radius, 14px);
-  background: var(--field-surface, light-dark(#fffcf599, #fff1));
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: light-dark(#fffcf599, #fff1);
   color: var(--muted);
-  box-shadow: var(--field-shadow, none);
+
   cursor: text;
 }
 .frame > svg {
@@ -35,14 +46,18 @@
   width: 100%;
   box-sizing: border-box;
   padding: 11px 16px;
+  padding-inline-start: var(--inset, 16px);
   background: none;
   border: 0;
   outline: none;
   font: inherit;
   color: var(--ink);
 }
-.frame > svg + .input {
-  padding-inline-start: 46px;
+.frame:has(> svg) {
+  --inset: 46px;
+}
+.field .input {
+  padding-block: 1.4375rem 0.3125rem;
 }
 .input::placeholder {
   color: var(--muted);
@@ -89,6 +104,7 @@
   flex-shrink: 0;
 }
 .search {
+  border-radius: 100px;
   padding-inline-end: 3px;
 }
 .search button {
@@ -113,6 +129,11 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .label {
+    transition:
+      transform 160ms ease-out,
+      font-size 160ms;
+  }
   .frame {
     transition:
       color 150ms,
