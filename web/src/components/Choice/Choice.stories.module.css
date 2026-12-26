@@ -1,0 +1,11 @@
+.group {
+  width: min(100%, 30rem);
+}
+.nested {
+  padding-inline-start: 35px;
+}
+@media (max-width: 710px) {
+  .group {
+    width: 100%;
+  }
+}
