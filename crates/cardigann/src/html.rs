@@ -1,9 +1,11 @@
 use super::filters::Filter;
+use super::template::{self, Vars};
 use super::{Blocker, Error, Hit, Url, Value};
 use scraper::{ElementRef, Html, Selector};
 
 #[derive(Clone)]
 pub(super) struct Search {
+    vars: Vars,
     path: String,
     params: Vec<(String, String)>,
     rows: Selector,
@@ -75,74 +77,43 @@ fn bytes(s: &str) -> Option<u64> {
     u64::try_from(amount).ok().filter(|v| *v != 0)
 }
 
-fn input(value: &Value, settings: &Value) -> Option<String> {
-    let Some(text) = value.as_str() else {
-        return value.as_u64().map(|n| n.to_string());
-    };
-    let Some(name) = text
-        .strip_prefix("{{ .Config.")
-        .and_then(|v| v.strip_suffix(" }}"))
-    else {
-        return Some(text.to_owned());
-    };
-
-    let option = settings
-        .as_sequence()?
-        .iter()
-        .find(|setting| setting["name"] == name && setting["type"] == "select")?;
-    let default = &option["default"];
-    default
-        .as_str()
-        .map(str::to_owned)
-        .or_else(|| default.as_u64().map(|n| n.to_string()))
-}
-
-const KEYWORDS: &str = "{{ .Keywords }}";
-
-fn search_path(path: &str) -> Option<String> {
-    let mut path = path.to_owned();
-    if let Some((before, rest)) = path.split_once("{{ if .Keywords }}") {
-        let (branches, after) = rest.split_once("{{ end }}")?;
-        let search = branches
-            .split_once("{{ else }}")
-            .map_or(branches, |(yes, _)| yes);
-        path = format!("{before}{search}{after}");
-    }
-    (!path.replace(KEYWORDS, "").contains("{{")).then_some(path)
-}
-
-type RequestParts = (String, Vec<(String, String)>);
-
 impl Search {
-    fn request(v: &Value, settings: &Value) -> Option<RequestParts> {
+    pub fn compile(v: &Value, settings: &Value) -> Result<Self, Blocker> {
+        let vars = template::defaults(settings);
         let first = &v["paths"][0];
-        let path = search_path(first["path"].as_str()?)?;
-        if !first["method"]
+        let path = first["path"].as_str().ok_or(Blocker::Request)?.to_owned();
+        if first["method"]
             .as_str()
-            .is_none_or(|m| m.eq_ignore_ascii_case("get"))
+            .is_some_and(|m| !m.eq_ignore_ascii_case("get"))
         {
-            return None;
+            return Err(Blocker::Request);
         }
-        let mut params = Vec::new();
-        for inputs in [&v["inputs"], &first["inputs"]] {
-            if let Some(map) = inputs.as_mapping() {
-                for (k, v) in map {
-                    let s = search_path(&input(v, settings)?)?;
-                    if s.replace("{{ .Keywords }}", "").contains("{{") {
-                        return None;
-                    }
-                    params.push((k.as_str()?.to_owned(), s));
-                }
+        let mut params = std::collections::BTreeMap::new();
+        let global = if first["inheritinputs"] == false {
+            &Value::Null
+        } else {
+            &v["inputs"]
+        };
+        for inputs in [global, &first["inputs"]] {
+            for (key, value) in inputs.as_mapping().into_iter().flatten() {
+                params.insert(
+                    key.as_str().ok_or(Blocker::Request)?.to_owned(),
+                    template::scalar(value).ok_or(Blocker::Request)?,
+                );
             }
         }
-        if !path.contains(KEYWORDS) && !params.iter().any(|(_, v)| v.contains("{{ .Keywords }}")) {
-            return None;
+        let params = params.into_iter().collect::<Vec<_>>();
+        let mut probe = vars.clone();
+        probe.insert(".Keywords".into(), "probe".into());
+        probe.insert(".Query.Keywords".into(), "probe".into());
+        let mut scoped = false;
+        for value in std::iter::once(&path).chain(params.iter().map(|(_, v)| v)) {
+            let resolved = template::render(value, &probe, false).ok_or(Blocker::Request)?;
+            scoped |= resolved.contains("probe");
         }
-        Some((path, params))
-    }
-
-    pub fn compile(v: &Value, settings: &Value) -> Result<Self, Blocker> {
-        let (path, params) = Self::request(v, settings).ok_or(Blocker::Request)?;
+        if !scoped {
+            return Err(Blocker::Request);
+        }
         if v["paths"][0]["response"]["type"]
             .as_str()
             .is_some_and(|s| !s.eq_ignore_ascii_case("html"))
@@ -151,6 +122,7 @@ impl Search {
         }
         let fields = &v["fields"];
         Ok(Self {
+            vars,
             path,
             params,
             rows: Selector::parse(v["rows"]["selector"].as_str().ok_or(Blocker::Rows)?)
@@ -165,15 +137,11 @@ impl Search {
     }
 
     pub fn url(&self, base: &Url, keywords: &str) -> Result<String, Error> {
-        let encoded = url::form_urlencoded::byte_serialize(keywords.as_bytes())
-            .collect::<String>()
-            .replace('+', "%20");
-        if self.path.contains(KEYWORDS) && matches!(keywords, "." | "..") {
-            return Err(Error::Invalid);
-        }
-        let mut url = base
-            .join(&self.path.replace(KEYWORDS, &encoded))
-            .map_err(|_| Error::Invalid)?;
+        let mut vars = self.vars.clone();
+        vars.insert(".Keywords".into(), keywords.into());
+        vars.insert(".Query.Keywords".into(), keywords.into());
+        let path = template::render(&self.path, &vars, true).ok_or(Error::Invalid)?;
+        let mut url = base.join(&path).map_err(|_| Error::Invalid)?;
         if url.origin() != base.origin()
             || !url.path().starts_with(base.path())
             || !url.username().is_empty()
@@ -183,7 +151,7 @@ impl Search {
         }
         for (k, v) in &self.params {
             url.query_pairs_mut()
-                .append_pair(k, &v.replace("{{ .Keywords }}", keywords));
+                .append_pair(k, &template::render(v, &vars, false).ok_or(Error::Invalid)?);
         }
         Ok(url.into())
     }
@@ -255,7 +223,12 @@ fields:
     let settings =
         serde_yaml_ng::from_str("[{name: filter-id, type: select, default: 0}]").unwrap();
     let configured = Search::compile(&definition, &settings).unwrap();
-    assert!(configured.url(&base, "example").unwrap().contains("&f=0"));
+    let configured_url = Url::parse(&configured.url(&base, "example").unwrap()).unwrap();
+    assert!(
+        configured_url
+            .query_pairs()
+            .any(|(key, value)| key == "f" && value == "0")
+    );
     assert!(Search::compile(&definition, &Value::Null).is_err());
     definition["inputs"].as_mapping_mut().unwrap().remove("f");
     definition["inputs"]["q"] = Value::String("{{ .Config.key }} {{ .Keywords }}".into());
@@ -285,5 +258,5 @@ fields:
     );
     search.path = "//other.test/{{ .Keywords }}".to_owned();
     assert!(search.url(&base, "example").is_err());
-    assert!(search_path("{{ if .Keywords }}{{ .Config.key }}{{ end }}").is_none());
+    assert!(template::render("{{ .Config.key }}", &search.vars, false).is_none());
 }
