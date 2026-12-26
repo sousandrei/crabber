@@ -2,8 +2,10 @@
 mod account;
 mod events;
 mod library;
+mod playback;
 pub use events::{Changes, Events};
 pub use library::{Item, Library, Update};
+pub use playback::{HistoryItem, UserData};
 
 use crabber_http::{
     Client as Http, Limits, Metrics,

@@ -48,6 +48,19 @@ async fn jellyfin_lifecycle() -> anyhow::Result<()> {
         .expect("fixture movie");
     let matched = client.by_ids(std::slice::from_ref(&item.id)).await?;
     assert_eq!(matched[0].id, item.id);
+    assert!(client.users().await?.contains(&login.user_id));
+    let history = client
+        .history(&login.user_id, std::slice::from_ref(&item.id))
+        .await?;
+    assert_eq!(history[0].path, path);
+    if std::env::var_os("JELLYFIN_TEST_WATCHED").is_some() {
+        assert!(history[0].user_data.played);
+        assert!(history[0].user_data.last_played_date.is_some());
+    }
+    assert_eq!(
+        client.playing().await?.contains(&item.id),
+        std::env::var_os("JELLYFIN_TEST_PLAYING").is_some()
+    );
     let link = client.watch(&item.id);
     assert!(link.starts_with("https://media.example.test/sub/web/index.html#/details?id="));
     assert!(!link.contains(&password));
