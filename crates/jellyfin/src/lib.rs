@@ -1,4 +1,5 @@
 //! Jellyfin transport. The application owns credentials, matching and file ownership.
+mod account;
 mod events;
 mod library;
 pub use events::{Changes, Events};
@@ -151,6 +152,17 @@ impl Server {
     /// # Errors
     /// Rejects changed server identities and failed authentication.
     pub async fn login(&self, expected: &str, user: &str, password: &str) -> Result<Login, Error> {
+        self.authenticate(expected, user, password, &Uuid::now_v7().to_string())
+            .await
+    }
+
+    async fn authenticate(
+        &self,
+        expected: &str,
+        user: &str,
+        password: &str,
+        device: &str,
+    ) -> Result<Login, Error> {
         #[derive(Deserialize)]
         #[serde(rename_all = "PascalCase")]
         struct SignIn {
@@ -173,13 +185,12 @@ impl Server {
         if self.identity().await? != expected {
             return Err(Error::Identity);
         }
-        let device = Uuid::now_v7().to_string();
         let reply = self
             .http
             .post_document(
                 "Users/AuthenticateByName",
                 &json!({"Username":user,"Pw":password}),
-                auth(&device, None)?,
+                auth(device, None)?,
                 LIMIT,
             )
             .await?;
@@ -191,7 +202,7 @@ impl Server {
         let client = Client {
             server: self.clone(),
             id: expected.into(),
-            headers: auth(&device, Some(&data.access_token))?,
+            headers: auth(device, Some(&data.access_token))?,
         };
         Ok(Login {
             client,

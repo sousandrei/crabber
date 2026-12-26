@@ -6,6 +6,8 @@ use std::collections::BTreeMap;
 #[serde(rename_all = "PascalCase")]
 pub struct Library {
     pub name: String,
+    pub item_id: String,
+    pub collection_type: Option<String>,
     pub locations: Vec<String>,
 }
 

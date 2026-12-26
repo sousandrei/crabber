@@ -1,14 +1,14 @@
 use crate::metrics;
 
 #[tokio::test]
-#[ignore = "requires a disposable Jellyfin instance and creates a test API key"]
+#[ignore = "requires a disposable Jellyfin instance and creates a restricted test user"]
 async fn jellyfin_lifecycle() -> anyhow::Result<()> {
     let url = std::env::var("JELLYFIN_TEST_URL")?;
     let metrics = crabber_http::Metrics::register(&mut metrics::registry());
     let server = jellyfin::Server::new(&url, Some("https://media.example.test/sub"), &metrics)?;
     let id = server.identity().await?;
     assert!(matches!(
-        server.connect("different-server", "unused").await,
+        server.login("different-server", "unused", "unused").await,
         Err(jellyfin::Error::Identity)
     ));
 
@@ -20,28 +20,30 @@ async fn jellyfin_lifecycle() -> anyhow::Result<()> {
         )
         .await?;
     assert!(login.administrator);
-    let key = login.provision().await?;
-    let (client, libraries) = server.connect(&id, &key).await?;
-    assert!(libraries.iter().any(|lib| lib.name == "Movies"));
-    let mut events = login.client.events().await?;
-    let mut background = client.events().await?;
+    let name = format!("crabber-test-{}", uuid::Uuid::now_v7());
+    let password = format!("fixture-{}", uuid::Uuid::now_v7());
+    let user = login.create_account(&name, &password).await?;
+    login.client.logout().await?;
+
+    let client = server.service_login(&id, &user, &name, &password).await?;
+    assert!(matches!(
+        client.libraries().await,
+        Err(jellyfin::Error::Credentials)
+    ));
+    let mut events = client.events().await?;
     let path = "/media/test/Fixture.mp4";
     client.updated(path, jellyfin::Update::Created).await?;
 
     if std::env::var_os("JELLYFIN_TEST_EVENTS").is_some() {
-        let wait = std::time::Duration::from_secs(60);
-        let (a, b) = tokio::join!(
-            tokio::time::timeout(wait, events.next_change()),
-            tokio::time::timeout(wait, background.next_change())
+        eprintln!("Waiting for a library change");
+        let change = tokio::time::timeout(std::time::Duration::from_secs(90), events.next_change())
+            .await??;
+        assert!(
+            !change.items_added.is_empty()
+                || !change.items_updated.is_empty()
+                || !change.items_removed.is_empty()
         );
-        eprintln!(
-            "LibraryChanged user={} api={}",
-            matches!(a, Ok(Ok(_))),
-            matches!(b, Ok(Ok(_)))
-        );
-        a??;
     }
-
     let hits = client.candidates("Movie", "Fixture").await?;
     let item = hits
         .iter()
@@ -51,7 +53,7 @@ async fn jellyfin_lifecycle() -> anyhow::Result<()> {
     assert_eq!(matched[0].id, item.id);
     let link = client.watch(&item.id);
     assert!(link.starts_with("https://media.example.test/sub/web/index.html#/details?id="));
-    assert!(!link.contains(&key));
-    login.client.logout().await?;
+    assert!(!link.contains(&password));
+    client.logout().await?;
     Ok(())
 }
