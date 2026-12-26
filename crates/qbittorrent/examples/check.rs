@@ -18,6 +18,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let metrics = crabber_http::Metrics::register(&mut Registry::default());
     let client = Client::new(&url, credentials, &metrics)?;
-    println!("Connected to qBittorrent {}", client.check().await?);
+    let info = client.capabilities().await?;
+    println!(
+        "Connected to qBittorrent {} (Web API {})",
+        info.application, info.web_api
+    );
+    if info.removes_files_at_limit {
+        eprintln!("Warning: qBittorrent deletes downloaded files when a share limit is reached.");
+    }
     Ok(())
 }

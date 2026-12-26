@@ -1,5 +1,6 @@
 //! qBittorrent Web API client. All clones share one transport and login session.
 mod auth;
+mod capabilities;
 #[cfg(test)]
 mod tests;
 
@@ -10,6 +11,7 @@ use semver::Version;
 
 use auth::Auth;
 pub use auth::Credentials;
+pub use capabilities::Capabilities;
 
 const DEADLINE: Duration = Duration::from_secs(5);
 
@@ -72,25 +74,21 @@ impl Client {
     /// # Errors
     /// Reports authentication, transport, unexpected response or version errors.
     pub async fn check(&self) -> Result<Version, Error> {
-        let body = tokio::time::timeout(DEADLINE, self.get("api/v2/app/version"))
+        let body = tokio::time::timeout(DEADLINE, self.get("api/v2/app/version", 128))
             .await
             .map_err(|_| crabber_http::Error::Deadline)??;
-        let text = std::str::from_utf8(&body)
-            .map_err(|_| Error::InvalidResponse)?
-            .trim();
-        let version = Version::parse(text.strip_prefix('v').unwrap_or(text))
-            .map_err(|_| Error::InvalidResponse)?;
+        let version = capabilities::version(&body)?;
         if version < Version::new(5, 2, 0) {
             return Err(Error::Unsupported(version));
         }
         Ok(version)
     }
 
-    async fn get(&self, path: &str) -> Result<Vec<u8>, Error> {
+    async fn get(&self, path: &str, limit: usize) -> Result<Vec<u8>, Error> {
         let headers = self.auth.headers(&self.http, None).await?;
         let result = self
             .http
-            .get_with_headers(path, headers.clone(), 128)
+            .get_with_headers(path, headers.clone(), limit)
             .await
             .map_err(Error::from);
         // qBittorrent 5.3 returns 403 for an expired session. Renew once on reads only.
@@ -101,7 +99,7 @@ impl Client {
                 .auth
                 .headers(&self.http, headers.get(crabber_http::header::COOKIE))
                 .await?;
-            return Ok(self.http.get_with_headers(path, renewed, 128).await?);
+            return Ok(self.http.get_with_headers(path, renewed, limit).await?);
         }
         result
     }

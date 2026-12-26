@@ -20,6 +20,30 @@ async fn serve(routes: Router, credentials: Credentials) -> Client {
 }
 
 #[tokio::test]
+async fn capabilities_report_versions_and_inherited_file_removal() {
+    let app = Router::new()
+        .route("/proxy/api/v2/app/version", get(async || "v5.3.1"))
+        .route("/proxy/api/v2/app/webapiVersion", get(async || "2.16.2"))
+        .route(
+            "/proxy/api/v2/app/preferences",
+            get(async || {
+                r#"{
+            "max_ratio_act":3,
+            "max_ratio_enabled":true,
+            "max_seeding_time_enabled":false,
+            "max_inactive_seeding_time_enabled":false,
+            "other_setting":"ignored"
+        }"#
+            }),
+        );
+    let client = serve(app, Credentials::ApiKey("fixture".into())).await;
+    let info = client.capabilities().await.unwrap();
+    assert_eq!(info.application, Version::new(5, 3, 1));
+    assert_eq!(info.web_api, Version::new(2, 16, 2));
+    assert!(info.removes_files_at_limit);
+}
+
+#[tokio::test]
 async fn bearer_authentication_checks_versions_and_never_uses_login() {
     let app = Router::new().route(
         "/proxy/api/v2/app/version",

@@ -1589,6 +1589,8 @@ dependencies = [
  "crabber-http",
  "prometheus-client",
  "semver",
+ "serde",
+ "serde_json",
  "thiserror",
  "tokio",
 ]
