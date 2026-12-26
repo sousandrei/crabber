@@ -4,7 +4,7 @@ Complete setup before opening Crabber for normal use. One wizard covers the enti
 
 ## Required configuration
 
-1. Connect an existing [Jellyfin server](jellyfin.md#connection-and-sign-in). For interactive setup, verify the Jellyfin administrator and sign them in. No separate Crabber setup token is required.
+1. Connect an existing [Jellyfin server](jellyfin.md#connection-and-sign-in). Even with a preconfigured URL, the first administrator signs in once to discover libraries and provision the hidden service account. Subsequent starts reuse that account. No separate Crabber setup token is required.
 2. Confirm the [media folder](file-storage.md) and its mapping to the Jellyfin libraries.
 3. Choose torrents, Usenet or both. Configure one [qBittorrent](qbittorrent.md) client for torrents and one [SABnzbd](usenet.md) client for Usenet, only for the selected protocols.
 4. Configure at least one compatible [indexer](indexers.md) per selected protocol.
@@ -18,7 +18,7 @@ Test proposed settings automatically. Enable Save only after the current values 
 
 | Area | Checks |
 | --- | --- |
-| Jellyfin | Connectivity, credentials, required permissions and library discovery |
+| Jellyfin | Server identity, administrator access for setup, library discovery and restricted service account access |
 | Storage | Folder access, write permissions, available space and path mappings where verifiable |
 | Download client | Connection, authentication, supported version, destination and applicable categories |
 | Indexer | Connection, credentials and compatible search capabilities where available |

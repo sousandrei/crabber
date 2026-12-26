@@ -4,9 +4,13 @@ Jellyfin owns library availability and playback. Crabber coordinates downloads a
 
 ## Connection and sign-in
 
-An administrator enters the Jellyfin server URL and signs in with their existing Jellyfin account. Verify administrator status, provision a dedicated API key for background work, discover libraries and sign the administrator into Crabber in the same flow. Discard the password. Keep the key on the server. An administrator can supply a key manually for deployments that configure the integration in advance.
+Set `jellyfin.url` and sign in once through [SignIn](../../proto/crabber/v1/access.proto) with an existing Jellyfin administrator. Crabber discovers video libraries, creates a hidden `crabber-<id>` service account and signs the administrator into Crabber. Subsequent [user sign-ins](access.md#sign-in) use individual Jellyfin accounts. Only a signed-in administrator can list the server's library folders.
 
-Use the [normal Jellyfin sign-in and roles](access.md#sign-in) for subsequent logins. A missing or revoked key requires reconnection. Never send saved credentials to a replacement server without verifying its identity.
+The service account can read the video libraries selected during provisioning and report file changes. It has no administrator, playback, download or deletion privileges. Crabber generates a random password and [encrypts the service credentials](configuration.md#credentials) in SQLite. It discards the human user's password. Verify the server identity before sending saved credentials and the service account identity and permissions before using the session.
+
+### Upgrading from API keys
+
+Remove `jellyfin.key` from YAML or `CRABBER_JELLYFIN_KEY` from the environment. Keep the **encryption file** named `jellyfin.key` if present. The migration preserves the server identity and item mappings and discards the stored API key. Sign in once as an administrator to provision the service account. After verifying the connection, revoke any obsolete Crabber API key in Jellyfin. Migration does not revoke keys on the server.
 
 ## Server and browser addresses
 
@@ -19,7 +23,9 @@ Default the browser address to the server address when no override is supplied. 
 
 ## Library updates
 
-Subscribe to Jellyfin's WebSocket library changes. Recheck the affected IDs with targeted queries. Recover missed changes after reconnecting using [scoped reconciliation](../architecture/reconciliation.md). Verify during implementation which authenticated session receives library events on supported Jellyfin versions. An API key alone may not carry the user identity required for notifications.
+Crabber opens one WebSocket using the service account at startup or after setup. Signing out of Crabber has no effect on it. On a rejected session, Crabber signs in again and shares the renewed session across concurrent requests. No human sign-in is needed after a normal restart.
+
+Recheck changed IDs over HTTP. After reconnecting, [reconcile tracked items](../architecture/reconciliation.md). If the socket is unavailable but authenticated HTTP still works, poll tracked IDs while retrying the socket with capped backoff. If the account is disabled, deleted or lacks the required access, polling cannot substitute for authorization. Treat availability as unknown and report the problem.
 
 Match by known Jellyfin item ID within the connected server, then shared provider IDs, then a verified managed path. Use title and year only as a tentative match. A match does not establish file ownership.
 

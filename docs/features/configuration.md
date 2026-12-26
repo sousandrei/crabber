@@ -31,7 +31,9 @@ Use the `CRABBER_` prefix and single underscores. For example, `CRABBER_SERVER_P
 
 ## Credentials
 
-Encrypt credentials saved through the UI in SQLite. Generate an encryption key automatically and store it separately from the database in a restricted file in the application data directory. Administrators can supply a deployment key instead. Keep the matching key available for database restores. Never persist the Jellyfin sign-in password.
+Encrypt credentials saved through the UI in SQLite. Generate an encryption key automatically and store it separately from the database in a restricted file in the application data directory. Administrators can supply a deployment key instead. Keep the matching keys available for database restores.
+
+Never persist a human user's Jellyfin password. Store the generated [Jellyfin service account](jellyfin.md#connection-and-sign-in) credentials encrypted. By default, `jellyfin.key` and `indexers.key` sit beside the database. The `jellyfin.keyfile` and `indexers.keyfile` settings override these encryption file paths.
 
 Mask saved credentials in settings, allow replacement without revealing the previous value and redact secrets from logs. Never return stored credentials to the browser.
 
