@@ -10,6 +10,21 @@ pub struct Reply {
 }
 
 impl Client {
+    /// Post JSON with scoped headers, including endpoints with empty responses.
+    ///
+    /// # Errors
+    /// Returns encoding, transport, status or response size errors.
+    pub async fn post_document(
+        &self,
+        path: &str,
+        body: &impl Serialize,
+        headers: header::HeaderMap,
+        limit: usize,
+    ) -> Result<Reply, Error> {
+        let builder = self.0.http.post(self.url(path)?).json(body);
+        self.submit(builder, headers, limit).await
+    }
+
     /// Submit URL-encoded fields once. A lost response must not replay a mutation.
     ///
     /// # Errors

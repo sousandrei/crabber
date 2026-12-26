@@ -1,0 +1,20 @@
+[package]
+name = "jellyfin"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+crabber-http.workspace = true
+
+futures-util = { workspace = true, features = ["sink"] }
+tokio = { workspace = true, features = ["time"] }
+tokio-tungstenite = { version = "0.30.0", features = ["rustls-tls-webpki-roots"] }
+url.workspace = true
+
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+thiserror.workspace = true
+uuid = { workspace = true, features = ["v7"] }
+
+[lints]
+workspace = true

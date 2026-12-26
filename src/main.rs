@@ -3,6 +3,8 @@ mod configuration;
 mod database;
 pub mod discovery;
 pub mod indexers;
+#[cfg(test)]
+mod jellyfin_test;
 mod logging;
 pub mod media;
 mod metrics;

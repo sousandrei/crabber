@@ -4,6 +4,7 @@ members = [
     "crates/anilist",
     "crates/cardigann",
     "crates/http",
+    "crates/jellyfin",
     "crates/qbittorrent",
     "crates/radarr",
     "crates/sabnzbd",
@@ -51,6 +52,7 @@ ignored = ["buffa"]
 crabber-http.workspace = true
 anilist = { version = "0.1.0", path = "crates/anilist" }
 cardigann = { version = "0.1.0", path = "crates/cardigann" }
+jellyfin = { version = "0.1.0", path = "crates/jellyfin" }
 qbittorrent = { version = "0.1.0", path = "crates/qbittorrent" }
 radarr = { version = "0.1.0", path = "crates/radarr" }
 sabnzbd = { version = "0.1.0", path = "crates/sabnzbd" }
