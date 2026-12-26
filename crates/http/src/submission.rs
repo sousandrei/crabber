@@ -77,12 +77,16 @@ impl Client {
             .header(header::ORIGIN, self.0.base.origin().ascii_serialization())
             .build()?;
 
-        self.send(request, |response| async move {
-            Ok(Reply {
-                status: response.status().as_u16(),
-                body: bounded(response, limit).await?,
-            })
-        })
+        self.send(
+            request,
+            super::ResponsePolicy::Success,
+            |response| async move {
+                Ok(Reply {
+                    status: response.status().as_u16(),
+                    body: bounded(response, limit).await?,
+                })
+            },
+        )
         .await
     }
 }

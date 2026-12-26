@@ -129,7 +129,8 @@ impl Client {
         query: &impl Serialize,
     ) -> Result<T, Error> {
         let request = self.0.http.get(self.url(path)?).query(query).build()?;
-        self.send(request, decode_json).await
+        self.send(request, ResponsePolicy::Success, decode_json)
+            .await
     }
 
     /// Post a JSON document once. The caller owns any decision to replay it.
@@ -142,7 +143,8 @@ impl Client {
         body: &impl Serialize,
     ) -> Result<T, Error> {
         let request = self.0.http.post(self.url(path)?).json(body).build()?;
-        self.send(request, decode_json).await
+        self.send(request, ResponsePolicy::Success, decode_json)
+            .await
     }
 
     /// Download a bounded body, including responses without a length header.
@@ -172,8 +174,10 @@ impl Client {
             .query(query)
             .headers(headers)
             .build()?;
-        self.send(request, |response| bounded(response, limit))
-            .await
+        self.send(request, ResponsePolicy::Success, |response| {
+            bounded(response, limit)
+        })
+        .await
     }
 
     /// Submit a login form once and return the response headers for session handling.
@@ -193,10 +197,9 @@ impl Client {
             .form(form)
             .build()?;
 
-        self.send(
-            request,
-            |response| async move { Ok(response.headers().clone()) },
-        )
+        self.send(request, ResponsePolicy::Login, |response| async move {
+            Ok(response.headers().clone())
+        })
         .await
     }
 
@@ -217,6 +220,7 @@ impl Client {
     async fn send<T, F: Future<Output = Result<T, Error>>>(
         &self,
         request: Request,
+        policy: ResponsePolicy,
         decode: impl Fn(reqwest::Response) -> F,
     ) -> Result<T, Error> {
         let deadline = Instant::now()
@@ -227,13 +231,13 @@ impl Client {
         } else {
             None
         };
-        let result = self.attempt(request, deadline, &decode).await;
+        let result = self.attempt(request, deadline, policy, &decode).await;
 
         if let Some(request) = retry
             && result.as_ref().is_err_and(Error::is_transient)
             && self.0.gate.can_retry_before(deadline)
         {
-            return self.attempt(request, deadline, &decode).await;
+            return self.attempt(request, deadline, policy, &decode).await;
         }
         result
     }
@@ -242,6 +246,7 @@ impl Client {
         &self,
         request: Request,
         deadline: Instant,
+        policy: ResponsePolicy,
         decode: &impl Fn(reqwest::Response) -> F,
     ) -> Result<T, Error> {
         let source = &self.0;
@@ -262,7 +267,7 @@ impl Client {
         }
         let method = request.method().clone();
 
-        let result = timeout_at(deadline, source.execute(request, decode))
+        let result = timeout_at(deadline, source.execute(request, policy, decode))
             .await
             .unwrap_or(Err(Error::Deadline));
         permit.finish(result.as_ref().err());
@@ -274,14 +279,26 @@ impl Client {
     }
 }
 
+#[derive(Clone, Copy)]
+enum ResponsePolicy {
+    Success,
+    Login,
+}
+
 impl Source {
     async fn execute<T, F: Future<Output = Result<T, Error>>>(
         &self,
         request: Request,
+        policy: ResponsePolicy,
         decode: &impl Fn(reqwest::Response) -> F,
     ) -> Result<T, Error> {
         let response = self.http.execute(request).await?;
-        if !response.status().is_success() {
+        // Some logins issue a session cookie on redirect. Never follow the Location.
+        let login_redirect = matches!(policy, ResponsePolicy::Login)
+            && matches!(response.status().as_u16(), 302 | 303)
+            && response.headers().contains_key(header::SET_COOKIE);
+
+        if !response.status().is_success() && !login_redirect {
             return Err(Error::from_response(&response));
         }
         decode(response).await

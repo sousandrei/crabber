@@ -82,7 +82,15 @@ async fn login_cookie_is_reused_and_refreshed_once_on_expiry() -> anyhow::Result
             post(move |body: String| {
                 assert!(body.contains("user=demo") && body.contains("pass=fixture"));
                 let n = calls.fetch_add(1, Ordering::SeqCst);
-                async move { [("set-cookie", format!("sid={n}; HttpOnly; Path=/"))] }
+                async move {
+                    (
+                        StatusCode::FOUND,
+                        [
+                            ("set-cookie", format!("sid={n}; HttpOnly; Path=/")),
+                            ("location", "/never-follow".to_owned()),
+                        ],
+                    )
+                }
             }),
         )
         .route(
