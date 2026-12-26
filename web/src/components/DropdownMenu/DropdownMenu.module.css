@@ -1,0 +1,28 @@
+.menu {
+  padding: 5px;
+  width: max-content;
+  min-width: min(14rem, var(--available-width));
+  max-width: var(--available-width);
+  max-height: var(--available-height);
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.menu [data-tone="danger"] {
+  color: var(--danger);
+}
+.menu [data-tone="danger"][data-highlighted] {
+  background: light-dark(#b30c2c10, #fb446423);
+}
+.menu :not([data-tone="danger"]) + [data-tone="danger"] {
+  margin-top: 9px;
+  position: relative;
+}
+.menu :not([data-tone="danger"]) + [data-tone="danger"]::before {
+  content: "";
+  position: absolute;
+  inset-inline: 8px;
+  top: -5px;
+  height: 1px;
+  background: var(--line);
+}
