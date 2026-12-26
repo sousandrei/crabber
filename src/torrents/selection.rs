@@ -1,6 +1,5 @@
 use std::{collections::BTreeMap, sync::LazyLock};
 
-use qbittorrent::File;
 use regex::Regex;
 
 use super::{Episode, Error, Wanted};
@@ -27,9 +26,9 @@ fn episode(name: &str) -> Option<Episode> {
     })
 }
 
-fn video(file: &File) -> Option<&str> {
-    if file.length == 0
-        || file.path.split(|c: char| !c.is_alphanumeric()).any(|part| {
+fn video(path: &str, length: u64) -> Option<&str> {
+    if length == 0
+        || path.split(|c: char| !c.is_alphanumeric()).any(|part| {
             matches!(
                 part.to_ascii_lowercase().as_str(),
                 "sample" | "samples" | "trailer" | "trailers" | "extras" | "featurettes"
@@ -38,7 +37,7 @@ fn video(file: &File) -> Option<&str> {
     {
         return None;
     }
-    let name = file.path.rsplit(['/', '\\']).next()?;
+    let name = path.rsplit(['/', '\\']).next()?;
     let (stem, extension) = name.rsplit_once('.')?;
     matches!(
         extension.to_ascii_lowercase().as_str(),
@@ -47,11 +46,13 @@ fn video(file: &File) -> Option<&str> {
     .then_some(stem)
 }
 
-pub(super) fn indices(files: &[File], wanted: &Wanted<'_>) -> Result<Vec<usize>, Error> {
+pub(crate) fn match_files<'a>(
+    files: impl Iterator<Item = (&'a str, u64)>,
+    wanted: &Wanted<'_>,
+) -> Result<Vec<usize>, Error> {
     let mut candidates = files
-        .iter()
         .enumerate()
-        .filter_map(|(index, file)| Some((index, video(file)?)));
+        .filter_map(|(index, (path, length))| Some((index, video(path, length)?)));
     let Wanted::Episodes(episodes) = wanted else {
         return match (candidates.next(), candidates.next()) {
             (Some((index, name)), None) if !EPISODE.is_match(name) => Ok(vec![index]),
@@ -75,4 +76,11 @@ pub(super) fn indices(files: &[File], wanted: &Wanted<'_>) -> Result<Vec<usize>,
         .keys()
         .map(|key| selected.get(key).copied().ok_or(Error::Coverage(*key)))
         .collect()
+}
+
+pub(super) fn indices(
+    files: &[qbittorrent::File],
+    wanted: &Wanted<'_>,
+) -> Result<Vec<usize>, Error> {
+    match_files(files.iter().map(|f| (f.path.as_str(), f.length)), wanted)
 }
