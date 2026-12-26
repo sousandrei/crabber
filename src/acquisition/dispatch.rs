@@ -197,6 +197,21 @@ impl Manager {
             .is_some_and(|a| usize::try_from(a.count).ok() == Some(req.titles.len())))
     }
 
+    async fn search(&self, req: &Request) -> crate::indexers::Results {
+        let protocols = self.protocols();
+        let mut results = self.indexers.search(req.query.clone(), &protocols).await;
+        // An episode may only be listed by the provider's broader season query.
+        if req.query.episode.is_some() && !rank::has_episode(req, &results.releases) {
+            let mut query = req.query.clone();
+            query.episode = None;
+            let season = self.indexers.search(query, &protocols).await;
+            results.timed_out |= season.timed_out;
+            results.errors.extend(season.errors);
+            results.releases.extend(season.releases);
+        }
+        results
+    }
+
     async fn select(
         &self,
         id: &str,
@@ -205,10 +220,7 @@ impl Manager {
         current: Option<&Transfer>,
         observed: (bool, u64),
     ) -> Result<(), Error> {
-        let results = self
-            .indexers
-            .search(req.query.clone(), &self.protocols())
-            .await;
+        let results = self.search(req).await;
         state.incomplete_search = results.timed_out || !results.errors.is_empty();
         state.shortage = None;
         let episodes = req.episodes();
@@ -230,7 +242,10 @@ impl Manager {
         for (score, candidate) in ranked {
             if fallback && score.coverage == 0 {
                 fallback = false;
-                if self.split_available(id, req, &season).await? {
+                if self
+                    .split_available(id, req, &season, state.retries)
+                    .await?
+                {
                     return Ok(());
                 }
             }
@@ -296,7 +311,11 @@ impl Manager {
             }
         }
 
-        if fallback && self.split_available(id, req, &season).await? {
+        if fallback
+            && self
+                .split_available(id, req, &season, state.retries)
+                .await?
+        {
             return Ok(());
         }
         self.retry_search(id, state, current.is_some()).await

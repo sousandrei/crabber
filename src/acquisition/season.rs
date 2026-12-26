@@ -38,10 +38,14 @@ impl Manager {
         id: &str,
         req: &Request,
         releases: &[Candidate],
+        attempt: u8,
     ) -> Result<bool, Error> {
         let mut children = Vec::new();
         let mut group = Progress::default();
         let mut available = false;
+        // Rotate a single scoped probe per retry instead of searching every episode.
+        let probe = usize::from(attempt) % req.titles.len();
+        let mut sample = None;
         for &(title, number) in &req.titles {
             let number = number.ok_or(Error::Invalid)?;
             let child = Request {
@@ -52,6 +56,9 @@ impl Manager {
                 titles: vec![(title, Some(number))],
                 ..req.clone()
             };
+            if children.len() == probe {
+                sample = Some(child.clone());
+            }
             if !available {
                 available = rank::has_episode(&child, releases);
             }
@@ -61,7 +68,7 @@ impl Manager {
         }
         if !available {
             // Some providers only return episodes when the query includes an episode number.
-            let first: Request = serde_json::from_str(&children[0].2)?;
+            let first = sample.ok_or(Error::Invalid)?;
             let found = self
                 .indexers
                 .search(first.query.clone(), &self.protocols())
