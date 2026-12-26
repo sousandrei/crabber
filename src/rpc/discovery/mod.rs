@@ -123,7 +123,16 @@ impl DiscoveryService for Service {
             .pop()
             .ok_or_else(|| ConnectError::not_found("Title unavailable"))?;
 
+        let mut availability = None;
+        if let Some(db) = ctx.extensions().get::<std::sync::Arc<crate::Database>>()
+            && let Some(library) = db.library.get()
+        {
+            availability = library.lookup(db, item.id(), None).await.ok();
+        }
+
         Response::ok(api::GetTitleResponse {
+            library_checked: availability.is_some(),
+            watch_url: availability.flatten(),
             title: title.into(),
             status: status.into(),
             ..Default::default()

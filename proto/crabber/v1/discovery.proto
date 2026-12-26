@@ -142,6 +142,10 @@ message GetTitleRequest {
 message GetTitleResponse {
   Title title = 1;
   DiscoveryStatus status = 2;
+  // Only present for a confirmed Jellyfin match.
+  optional string watch_url = 3;
+  // False if there is no connection or Jellyfin could not confirm availability.
+  bool library_checked = 4;
 }
 
 message ListSeasonsRequest {
