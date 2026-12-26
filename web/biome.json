@@ -1,0 +1,5 @@
+{
+  "files": { "includes": ["**", "!!dist", "!!storybook-static", "!!node_modules"] },
+  "formatter": { "indentStyle": "space", "lineWidth": 100 },
+  "linter": { "enabled": true }
+}

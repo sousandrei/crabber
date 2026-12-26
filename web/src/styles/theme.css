@@ -1,0 +1,32 @@
+@import "@fontsource-variable/instrument-sans/index.css";
+@import "@fontsource/instrument-serif/latin-400.css";
+
+body {
+  margin: 0;
+}
+.canvas {
+  color-scheme: light dark;
+  --paper: light-dark(#faefdf, #171416);
+  --ink: light-dark(#261b17, #fff5eb);
+  --muted: light-dark(#68564b, #c9bab2);
+  --line: light-dark(#39201430, #ffe8dc38);
+  --accent: light-dark(#9a3016, #ff7f55);
+  --display: "Instrument Serif", serif;
+  font:
+    1rem / 1.5 "Instrument Sans Variable",
+    sans-serif;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 86% 0%, light-dark(#ffbd762e, #e98b331c), transparent 60%),
+    radial-gradient(ellipse at 8% 0%, light-dark(#ff795525, #d5473029), transparent 65%),
+    var(--paper);
+  background-attachment: fixed;
+  min-height: 100dvh;
+  box-sizing: border-box;
+}
+.canvas[data-theme="light"] {
+  color-scheme: light;
+}
+.canvas[data-theme="dark"] {
+  color-scheme: dark;
+}

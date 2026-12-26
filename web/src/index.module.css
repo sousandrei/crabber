@@ -1,0 +1,8 @@
+.splash {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font: 4rem var(--display);
+  letter-spacing: -0.04em;
+}
