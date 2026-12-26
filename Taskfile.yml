@@ -20,6 +20,16 @@ tasks:
     cmds:
       - atlas migrate diff {{.CLI_ARGS}} --to file://schema.sql --dev-url "sqlite://file?mode=memory"
 
+  test:usenet:
+    desc: Run the local NNTP fixture with Python 3 and SABNZBD_BIN pointing to SABnzbd
+    requires:
+      vars: [SABNZBD_BIN]
+    cmds:
+      - cmd: py -3 tests/sabnzbd.py "{{.SABNZBD_BIN}}"
+        platforms: [windows]
+      - cmd: python3 tests/sabnzbd.py "{{.SABNZBD_BIN}}"
+        platforms: [linux, darwin]
+
   test:torrent:
     desc: Exercise the torrent lifecycle in Docker (set QBIT_TEST_VERSION to override the image tag)
     cmds:
