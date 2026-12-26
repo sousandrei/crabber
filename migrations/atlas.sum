@@ -1,4 +1,4 @@
-h1:swG55nWkkTSnEHOpUNpQktLd/4p8isFeeDINzxW4AAE=
+h1:Vy7Pz6mT6Nqm9g2UPENkr8nZwtyRh5Rbr8/TbJCMth0=
 20261225205347_create_shared_settings.sql h1:gexUR1ArT0y1qFEXA4cTcMFQdHOh0yawq3/aRiJOrP4=
 20261225210510_create_scheduled_jobs.sql h1:H6HbrM9d5vB/j9o+F5g0PziRM/jxgeD2wOaKLK/8ucM=
 20261225224409_create_media_catalog.sql h1:oxt9Cv+K3qG05aUjyTbeB8hguGWqo3BoNKO3+uds9+I=
@@ -15,3 +15,4 @@ h1:swG55nWkkTSnEHOpUNpQktLd/4p8isFeeDINzxW4AAE=
 20261226145448_selection_requester.sql h1:lxXxjnTZZ7tNrpbHTQa5nwrl/tgFsjsOmcFhreLWTN4=
 20261226150322_installation.sql h1:ZtD/yOuqTRn4sZlxU3pRoY/SgGbUoIsWtYkFF+TPTA8=
 20261226154412_collection_selections.sql h1:cZGb7nGK58xynBltzzAef08ZK4CzztdLRAkEuIfaxhg=
+20261226160728_retention.sql h1:sCkIWPCED5D8FJED50/r37KabumZv1ZP8LqrlLUB35Q=

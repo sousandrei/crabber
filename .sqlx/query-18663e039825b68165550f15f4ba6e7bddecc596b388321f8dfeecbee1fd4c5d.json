@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR IGNORE INTO retention_units(title_id,torrent_id,nzb_id)\n             SELECT title_id,?,? FROM acquisition_titles WHERE title_id=?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "18663e039825b68165550f15f4ba6e7bddecc596b388321f8dfeecbee1fd4c5d"
+}

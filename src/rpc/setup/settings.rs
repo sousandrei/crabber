@@ -96,6 +96,14 @@ pub(super) fn merge(
         }
         set(deploy, &mut data, &format!("indexers.sources.{id}"), value)?;
     }
+    if let Some(value) = input.requester_only {
+        set(
+            deploy,
+            &mut data,
+            "history",
+            json!(if value { "requester" } else { "anyone" }),
+        )?;
+    }
     let policy = match input.retention.as_known() {
         Some(Policy::KeepEverything) => "keep_everything",
         Some(Policy::Balanced) => "balanced",

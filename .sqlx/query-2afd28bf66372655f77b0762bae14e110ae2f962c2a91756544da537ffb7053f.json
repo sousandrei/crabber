@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH RECURSIVE lineage(id,depth) AS (\n                SELECT ?1,0 UNION ALL\n                SELECT m.parent_id,l.depth+1 FROM lineage l\n                JOIN memberships m ON m.member_id=l.id\n                JOIN titles t ON t.id=m.parent_id\n                WHERE l.depth<2 AND t.kind IN ('season','series')\n             )\n             SELECT p.policy FROM lineage l JOIN retention_overrides p ON p.title_id=l.id\n             ORDER BY l.depth, CASE p.policy WHEN 'keep_everything' THEN 0 WHEN 'balanced' THEN 1 ELSE 2 END LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "policy",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "retention_overrides",
+            "name": "policy"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2afd28bf66372655f77b0762bae14e110ae2f962c2a91756544da537ffb7053f"
+}

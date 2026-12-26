@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT policy FROM retention_overrides WHERE title_id=?",
+  "describe": {
+    "columns": [
+      {
+        "name": "policy",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "retention_overrides",
+            "name": "policy"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d19da2f49a13a617be6ed4c976cfcf57155b74b338f038d92dd3215afc332d1b"
+}

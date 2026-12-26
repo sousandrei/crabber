@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO retention_overrides(title_id,policy) VALUES (?,?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "3444264a074b4bccf6a25127bf782b957fc370ae02c309eeb3656589836f2ec8"
+}

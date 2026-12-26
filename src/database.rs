@@ -9,6 +9,7 @@ mod library;
 pub(crate) mod nzb;
 pub(crate) mod recovery;
 mod removal;
+mod retention;
 mod selection;
 mod settings;
 #[cfg(test)]
@@ -37,6 +38,7 @@ pub struct Database {
     path: PathBuf,
     pool: SqlitePool,
     pub(crate) jobs_changed: std::sync::Arc<tokio::sync::Notify>,
+    retention: std::sync::OnceLock<crate::configuration::Retention>,
     pub(crate) library: std::sync::OnceLock<crate::library::Library>,
 }
 
@@ -79,6 +81,7 @@ impl Database {
                 .execute(&pool).await?;
         }
         Ok(Self {
+            retention: std::sync::OnceLock::new(),
             library: std::sync::OnceLock::new(),
             jobs_changed: std::sync::Arc::default(),
             path: path.to_owned(),

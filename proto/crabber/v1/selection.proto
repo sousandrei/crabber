@@ -2,12 +2,16 @@ syntax = "proto3";
 
 package crabber.v1;
 
+import "crabber/v1/setup.proto";
+
 // Shared across all signed-in users.
 service SelectionService {
   // Select a title or the known members of a collection. Safe to repeat.
   rpc Download(DownloadRequest) returns (DownloadResponse);
   // Inspect wanted units, requester and whole-job removal scope.
   rpc GetSelection(GetSelectionRequest) returns (GetSelectionResponse);
+  // Administrator only. Unspecified restores policy inheritance.
+  rpc SetRetention(SetRetentionRequest) returns (SetRetentionResponse);
   // Withdraw a pending search before a transfer is managed.
   rpc Cancel(CancelRequest) returns (CancelResponse);
   // Clear intent and schedule removal of exactly the confirmed transfer.
@@ -54,6 +58,7 @@ message GetSelectionResponse {
   repeated SelectedMedia selected = 1;
   // Set when this series or season selects future episodes, even if none are out yet.
   optional string future_requested_by = 2;
+  RetentionPolicy retention_override = 3;
 }
 
 message SelectedMedia {
@@ -65,6 +70,9 @@ message SelectedMedia {
   repeated string affected_media_ids = 5;
   optional uint64 required_bytes = 6;
   optional uint64 available_bytes = 7;
+  RetentionPolicy effective_retention = 8;
+  // Unix seconds. Automatic removal requires a new playback and whole-pack check.
+  optional int64 expires_at = 9;
 }
 
 message CancelRequest {
@@ -82,3 +90,11 @@ message DeleteRequest {
 }
 
 message DeleteResponse {}
+
+message SetRetentionRequest {
+  string id = 1;
+  bool adult = 2;
+  RetentionPolicy policy = 3;
+}
+
+message SetRetentionResponse {}

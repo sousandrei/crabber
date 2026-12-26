@@ -102,6 +102,10 @@ impl Database {
             return Err(sqlx::Error::RowNotFound);
         }
         for title in outputs {
+            if state == "Completed" && title.stamp.is_some() && title.output.is_some() {
+                self.record_completion(&mut tx, &title.id.to_string(), None, Some(id))
+                    .await?;
+            }
             if let Some(root) = self.library.get().and_then(|l| l.nzb.as_ref())
                 && let Some(file) = &title.output
             {

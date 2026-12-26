@@ -6,6 +6,7 @@ use super::{
 };
 use crate::{
     acquisition::{Error, Manager},
+    configuration::Retention,
     media::MediaId,
 };
 use connectrpc::{
@@ -30,7 +31,54 @@ fn storage<E>(_: E) -> ConnectError {
     ConnectError::internal("Could not access selection")
 }
 
+impl From<Retention> for api::RetentionPolicy {
+    fn from(value: Retention) -> Self {
+        match value {
+            Retention::KeepEverything => Self::KeepEverything,
+            Retention::Balanced => Self::Balanced,
+            Retention::SaveSpace => Self::SaveSpace,
+        }
+    }
+}
+
 impl SelectionService for Service {
+    async fn set_retention<'a>(
+        &'a self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, api::SetRetentionRequest>,
+    ) -> ServiceResult<impl Encodable<api::SetRetentionResponse> + Send + use<'a>> {
+        if !identity(&ctx)?.login.administrator {
+            return Err(ConnectError::permission_denied("Administrator required"));
+        }
+        let root = super::discovery::discovery(&ctx)?
+            .lookup(request.id, super::discovery::mode(request.adult))
+            .await?;
+        if matches!(
+            root,
+            crate::media::Item::Collection(
+                _,
+                crate::media::CollectionKind::MovieFranchise
+                    | crate::media::CollectionKind::Specials
+            )
+        ) {
+            return Err(ConnectError::invalid_argument(
+                "Choose a series, season or individual title",
+            ));
+        }
+        let policy = match request.policy.as_known() {
+            Some(api::RetentionPolicy::Unspecified) => None,
+            Some(api::RetentionPolicy::KeepEverything) => Some(Retention::KeepEverything),
+            Some(api::RetentionPolicy::Balanced) => Some(Retention::Balanced),
+            Some(api::RetentionPolicy::SaveSpace) => Some(Retention::SaveSpace),
+            None => return Err(ConnectError::invalid_argument("Unknown retention policy")),
+        };
+        database(&ctx)?
+            .set_retention(&root.id().to_string(), policy)
+            .await
+            .map_err(storage)?;
+        Response::ok(api::SetRetentionResponse::default())
+    }
+
     async fn download<'a>(
         &'a self,
         ctx: RequestContext,
@@ -81,8 +129,14 @@ impl SelectionService for Service {
                 .await
                 .map_err(storage)?
                 .and_then(|s| s.shortage);
+            let (policy, expires_at) = db
+                .retention_status(&id.to_string())
+                .await
+                .map_err(storage)?;
             selected.push(api::SelectedMedia {
                 media_id: id.to_string(),
+                effective_retention: api::RetentionPolicy::from(policy).into(),
+                expires_at,
                 requested_by: row.requested_by,
                 download_id: job.map(|j| j.id),
                 affected_media_ids: db.selection_scope(key).await.map_err(storage)?,
@@ -95,6 +149,12 @@ impl SelectionService for Service {
         Response::ok(api::GetSelectionResponse {
             selected,
             future_requested_by,
+            retention_override: db
+                .retention_override(&root.id().to_string())
+                .await
+                .map_err(storage)?
+                .map_or_default(api::RetentionPolicy::from)
+                .into(),
             ..Default::default()
         })
     }

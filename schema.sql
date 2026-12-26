@@ -176,3 +176,20 @@ CREATE TABLE collection_selections (
 );
 
 CREATE INDEX selections_by_series ON collection_selections(series_id);
+
+CREATE TABLE retention_overrides (
+    title_id TEXT PRIMARY KEY NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+    policy TEXT NOT NULL CHECK (policy IN ('keep_everything','balanced','save_space'))
+);
+
+CREATE TABLE retention_units (
+    title_id TEXT PRIMARY KEY NOT NULL REFERENCES acquisition_titles(title_id) ON DELETE CASCADE,
+    torrent_id TEXT REFERENCES torrent_jobs(id) ON DELETE CASCADE,
+    nzb_id TEXT REFERENCES nzb_jobs(id) ON DELETE CASCADE,
+    completed_at INTEGER NOT NULL DEFAULT (unixepoch()),
+    expires_at INTEGER,
+    CHECK ((torrent_id IS NULL) <> (nzb_id IS NULL))
+);
+
+CREATE INDEX retention_by_torrent ON retention_units(torrent_id);
+CREATE INDEX retention_by_nzb ON retention_units(nzb_id);

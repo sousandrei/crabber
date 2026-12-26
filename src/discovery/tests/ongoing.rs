@@ -203,3 +203,52 @@ async fn overlapping_series_and_season_share_refresh_and_respect_manual_removal(
     assert!(db.selection(first).await?.is_some());
     Ok(())
 }
+
+#[tokio::test]
+async fn retention_inherits_without_restarting_the_completion_timer() -> anyhow::Result<()> {
+    use crate::configuration::Retention::{Balanced, KeepEverything, SaveSpace};
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("db");
+    let db = Database::open(&path).await?;
+    db.initialize_retention(KeepEverything).await?;
+    let initial = db.import_series(show(1)).await?.unwrap();
+    let series = initial.title.item.id().to_string();
+    let season = initial.seasons[&1].title.item.id().to_string();
+    let Item::Media(id, _) = initial.seasons[&1].episodes[0].1.item else {
+        unreachable!()
+    };
+    let key = id.to_string();
+    db.request_media("request", "{}", &[id]).await?;
+    let mut file = crate::database::nzb::Title {
+        id,
+        season: Some(1),
+        episode: Some(1),
+        output: None,
+        stamp: None,
+    };
+    db.reserve_nzb("one", std::slice::from_ref(&file)).await?;
+    db.set_retention(&series, Some(Balanced)).await?;
+    assert_eq!(db.retention_status(&key).await?.1, None);
+
+    file.output = Some("one/video.mkv".into());
+    file.stamp = Some("verified".into());
+    db.update_nzb("one", "remote", "Completed", &[file]).await?;
+    let deadline = db.retention_status(&key).await?.1.unwrap();
+    db.set_retention(&season, Some(SaveSpace)).await?;
+    assert_eq!(
+        db.retention_status(&key).await?.1,
+        Some(deadline - 60 * 86400)
+    );
+    db.set_retention(&key, Some(KeepEverything)).await?;
+    db.close().await;
+
+    let db = Database::open(&path).await?;
+    db.initialize_retention(SaveSpace).await?;
+    assert_eq!(db.retention_status(&key).await?.1, None);
+    db.set_retention(&key, None).await?;
+    db.set_retention(&season, None).await?;
+    assert_eq!(db.retention_status(&key).await?.1, Some(deadline));
+    assert!(db.remove_nzb("one", &[id]).await?);
+    assert_eq!(db.retention_status(&key).await?.1, None);
+    Ok(())
+}

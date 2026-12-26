@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT completed_at FROM retention_units WHERE title_id=?",
+  "describe": {
+    "columns": [
+      {
+        "name": "completed_at",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "retention_units",
+            "name": "completed_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9a17b0b38e40dac391d5ef8bbbad560fbbbd58afc0bb5412af3bb10c38756ee0"
+}

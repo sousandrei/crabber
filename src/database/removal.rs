@@ -151,6 +151,8 @@ impl Database {
             if let Some(title) = file.title
                 && file.stamp.is_some()
             {
+                self.record_completion(&mut tx, &title.to_string(), Some(&job.id), None)
+                    .await?;
                 self.queue_library(
                     &mut tx,
                     std::path::Path::new(&job.completed),

@@ -9,7 +9,7 @@ use super::{
 use crate::{
     Database,
     acquisition::Manager,
-    configuration::{Deployment, Retention, Settings},
+    configuration::{Deployment, Settings},
 };
 use connectrpc::{
     ConnectError, Encodable, RequestContext, Response, ServiceRequest, ServiceResult,
@@ -51,16 +51,13 @@ impl State {
             db.shared_settings().await?,
             &saved.unwrap_or_else(|| serde_json::json!({})),
         )?;
-        let retention = match settings.retention {
-            Retention::KeepEverything => api::RetentionPolicy::KeepEverything,
-            Retention::Balanced => api::RetentionPolicy::Balanced,
-            Retention::SaveSpace => api::RetentionPolicy::SaveSpace,
-        };
+        let retention = api::RetentionPolicy::from(settings.retention);
         let status = api::GetSetupResponse {
             jellyfin_configured: settings.jellyfin.is_some(),
             torrents: settings.qbittorrent.is_some(),
             usenet: settings.sabnzbd.is_some(),
             retention: retention.into(),
+            requester_only: matches!(settings.history, crate::configuration::History::Requester),
             ..Default::default()
         };
         let state = Self {

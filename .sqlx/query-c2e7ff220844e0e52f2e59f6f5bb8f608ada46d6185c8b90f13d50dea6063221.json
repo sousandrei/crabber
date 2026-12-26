@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE retention_units SET expires_at=? WHERE title_id=? AND expires_at IS NOT ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "c2e7ff220844e0e52f2e59f6f5bb8f608ada46d6185c8b90f13d50dea6063221"
+}

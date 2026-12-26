@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM retention_overrides WHERE title_id=?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "89b95349668a9fda3aee2f8e36199b1c5e6de27725fd59d3220e3694cd5b52ad"
+}

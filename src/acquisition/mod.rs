@@ -172,6 +172,22 @@ impl Manager {
                 Ok(())
             }
         });
+        let records = manager.db.clone();
+        let sweep = scheduler.register("retention_repair", move |_| {
+            let records = records.clone();
+            async move {
+                records.repair_retention().await?;
+                Ok(())
+            }
+        });
+        sweep
+            .ensure_recurring(
+                "",
+                OffsetDateTime::now_utc() + time::Duration::DAY,
+                const { std::num::NonZeroU32::new(86400).unwrap() },
+            )
+            .await?;
+
         manager.db.repair_reservations().await?;
         for id in manager.db.requests().await? {
             manager.jobs.enqueue(&id).await?;

@@ -25,6 +25,8 @@ pub(crate) struct Settings {
     #[serde(default)]
     pub(crate) retention: Retention,
     #[serde(default)]
+    pub(crate) history: History,
+    #[serde(default)]
     database: DatabaseSettings,
     #[serde(default)]
     pub(crate) server: Server,
@@ -37,6 +39,14 @@ pub(crate) struct Settings {
     pub(crate) jellyfin: Option<crate::library::Settings>,
     pub(crate) sabnzbd: Option<crate::usenet::Settings>,
     pub(crate) qbittorrent: Option<crate::torrents::Settings>,
+}
+
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum History {
+    #[default]
+    Anyone,
+    Requester,
 }
 
 #[derive(Clone, Copy, Default, Deserialize)]

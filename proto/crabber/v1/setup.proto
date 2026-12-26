@@ -21,6 +21,7 @@ message GetSetupResponse {
   bool usenet = 4;
   RetentionPolicy retention = 5;
   bool service_account_ready = 6;
+  bool requester_only = 7;
 }
 
 message ConnectJellyfinRequest {
@@ -56,6 +57,8 @@ message SetupSettings {
   UsenetSetup sabnzbd = 4;
   repeated IndexerSetup sources = 5;
   RetentionPolicy retention = 6;
+  // By default, playback by anyone counts toward expiry.
+  optional bool requester_only = 7;
 }
 
 enum RetentionPolicy {

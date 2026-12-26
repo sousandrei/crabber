@@ -114,6 +114,7 @@ async fn serve(deployment: Deployment, first: bool) -> Result<bool> {
     )
     .await?;
 
+    database.initialize_retention(settings.retention).await?;
     let acquisition = acquisition::Manager::register(
         database.clone(),
         settings.indexers,

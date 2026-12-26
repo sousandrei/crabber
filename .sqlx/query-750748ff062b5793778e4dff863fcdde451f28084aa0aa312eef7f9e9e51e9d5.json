@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR IGNORE INTO retention_units(title_id,torrent_id,nzb_id)\n             SELECT f.title_id,t.id,NULL FROM torrent_files f\n             JOIN torrent_jobs t USING(hash) JOIN acquisition_titles a USING(title_id)\n             WHERE f.stamp IS NOT NULL AND t.stage='managed'\n             UNION ALL\n             SELECT n.title_id,NULL,n.job_id FROM nzb_titles n\n             JOIN nzb_jobs j ON j.id=n.job_id JOIN acquisition_titles a USING(title_id)\n             WHERE n.stamp IS NOT NULL AND j.state='Completed' AND j.removing=0",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "750748ff062b5793778e4dff863fcdde451f28084aa0aa312eef7f9e9e51e9d5"
+}

@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT title_id FROM retention_units WHERE title_id=?1\n             OR title_id IN (SELECT member_id FROM memberships WHERE parent_id=?1)\n             OR title_id IN (SELECT e.member_id FROM memberships s JOIN memberships e ON e.parent_id=s.member_id WHERE s.parent_id=?1)",
+  "describe": {
+    "columns": [
+      {
+        "name": "title_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "retention_units",
+            "name": "title_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "661383a0ca223e53814b09209c82563f4df1c8839e18f184bb5926d2466a2f7a"
+}
