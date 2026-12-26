@@ -33,6 +33,7 @@ impl AccessService for Service {
                 ),
                 _ => ConnectError::unavailable("Check Jellyfin server and credentials"),
             })?;
+        super::setup::preconfigured(&ctx, &user.login).await;
         Response::ok(api::SignInResponse {
             session: user.session,
             user_id: user.login.user_id.clone(),

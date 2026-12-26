@@ -62,6 +62,14 @@ fn main() -> Result<()> {
 }
 
 async fn run(deployment: Deployment) -> Result<()> {
+    let mut first = true;
+    while serve(deployment.clone(), first).await? {
+        first = false;
+    }
+    Ok(())
+}
+
+async fn serve(deployment: Deployment, first: bool) -> Result<bool> {
     let database = Database::open(&deployment.path).await.with_context(|| {
         format!(
             "cannot initialize database at {}",
@@ -70,16 +78,18 @@ async fn run(deployment: Deployment) -> Result<()> {
     })?;
 
     let path = deployment.path.clone();
-    let mut settings = deployment.resolve(database.shared_settings().await?)?;
-    logging::init(settings.logging)?;
-
     let mut registry = metrics::registry();
+    let outbound = crabber_http::Metrics::register(&mut registry);
+    let (setup, mut settings) =
+        rpc::setup::State::load(&database, deployment, outbound.clone()).await?;
+    if first {
+        logging::init(settings.logging)?;
+    }
     let http_metrics = server::HttpMetrics::register(registry.sub_registry_with_prefix("http"));
     let job_metrics =
         scheduler::SchedulerMetrics::register(registry.sub_registry_with_prefix("scheduler"));
     let database = Arc::new(database);
     let mut scheduler = scheduler::Scheduler::new(database.clone(), job_metrics);
-    let outbound = crabber_http::Metrics::register(&mut registry);
     library::Library::register(
         &database,
         settings.jellyfin,
@@ -127,8 +137,11 @@ async fn run(deployment: Deployment) -> Result<()> {
         settings.server,
         http_metrics,
         metrics_routes,
-        discovery,
-        acquisition,
+        server::Services {
+            discovery,
+            acquisition,
+            setup,
+        },
         database,
         scheduler,
     )

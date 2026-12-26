@@ -220,3 +220,42 @@ fn tmdb_key_is_optional_and_invalid_values_stay_private() -> Result<()> {
     assert!(!format!("{error:#}").contains("bad secret"));
     Ok(())
 }
+
+#[tokio::test]
+async fn setup_survives_restart_without_saving_deployment_values_or_plaintext_keys() -> Result<()> {
+    use crate::{Database, rpc::setup::State};
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("db");
+    let db = Database::open(&path).await?;
+    let key = db.key_path();
+    let saved = serde_json::json!({
+        "retention":"balanced",
+        "indexers":{"media":"saved","sources":{"local":{"kind":"newznab","key":"secret-fixture","url":"https://test.invalid"}}}
+    });
+    db.save_installation(&key, &saved).await?;
+    db.close().await;
+
+    let db = Database::open(&path).await?;
+    let metrics = crabber_http::Metrics::register(&mut crate::metrics::registry());
+    let mut vars = config::Map::new();
+    vars.insert("CRABBER_INDEXERS_MEDIA".into(), "deployment".into());
+    let deployment = Deployment::from_sources(None, Environment::default().source(Some(vars)))?;
+    assert!(deployment.locked("indexers.media"));
+    let (state, settings) = State::load(&db, deployment, metrics).await?;
+    assert!(state.complete());
+    assert_eq!(settings.indexers.media.as_deref(), Some("deployment"));
+    assert!(matches!(settings.retention, Retention::Balanced));
+    assert_eq!(db.installation(&key).await?, Some(saved));
+    assert!(db.installation(&dir.path().join("missing")).await.is_err());
+    db.close().await;
+
+    let conn = rusqlite::Connection::open(path)?;
+    let blob: Vec<u8> =
+        conn.query_row("SELECT settings FROM installation", [], |row| row.get(0))?;
+    assert!(
+        !blob
+            .windows(b"secret-fixture".len())
+            .any(|s| s == b"secret-fixture")
+    );
+    Ok(())
+}

@@ -17,7 +17,13 @@ impl Database {
         .await
     }
 
-    pub(crate) async fn pin_jellyfin(&self, id: &str, account: &[u8]) -> sqlx::Result<()> {
+    pub(crate) async fn pin_jellyfin(
+        &self,
+        id: &str,
+        account: &[u8],
+        urls: Option<(&str, Option<&str>)>,
+    ) -> sqlx::Result<()> {
+        let mut tx = self.pool.begin().await?;
         let result = sqlx::query!(
             "INSERT INTO jellyfin_server(id,server_id,encrypted_account) VALUES (1,?,?)
             ON CONFLICT(id) DO UPDATE SET encrypted_account=excluded.encrypted_account
@@ -25,12 +31,25 @@ impl Database {
             id,
             account
         )
-        .execute(&self.pool)
+        .execute(&mut *tx)
         .await?;
         if result.rows_affected() != 1 {
             return Err(sqlx::Error::RowNotFound);
         }
-        Ok(())
+        if let Some((url, public)) = urls {
+            for (name, value) in [("jellyfin.url", Some(url)), ("jellyfin.public_url", public)] {
+                if let Some(value) = value {
+                    sqlx::query!(
+                        "INSERT OR REPLACE INTO shared_settings(name,value) VALUES(?,?)",
+                        name,
+                        value
+                    )
+                    .execute(&mut *tx)
+                    .await?;
+                }
+            }
+        }
+        tx.commit().await
     }
 
     pub(crate) async fn jellyfin_item(&self, title: TitleId) -> sqlx::Result<Option<String>> {

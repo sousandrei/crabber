@@ -2,6 +2,7 @@ pub(crate) mod acquisition;
 pub(crate) mod backup;
 mod catalog;
 mod indexers;
+mod installation;
 pub(crate) mod jobs;
 mod library;
 pub(crate) mod nzb;

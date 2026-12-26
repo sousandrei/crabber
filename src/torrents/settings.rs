@@ -63,6 +63,16 @@ fn optional_text<'de, D: Deserializer<'de>>(input: D) -> Result<Option<String>, 
 }
 
 impl Settings {
+    pub(crate) async fn validate(
+        mut self,
+        root: &str,
+        metrics: &crabber_http::Metrics,
+    ) -> Result<(), super::Error> {
+        let paths = super::ownership::paths::Roots::new(self.paths.take())?;
+        self.client(metrics)?.validate(paths.remote(root)?).await?;
+        Ok(())
+    }
+
     pub(crate) fn client(
         self,
         metrics: &crabber_http::Metrics,

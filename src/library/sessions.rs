@@ -42,11 +42,16 @@ impl Database {
         };
         let login = Arc::new(library.server.login(&id, username, password).await?);
         if saved.is_none_or(|s| s.encrypted_account.is_none())
-            && let Err(error) = library.setup(self, &id, &login).await
+            && let Err(error) = library.setup(self, &id, &login, None).await
         {
             let _ = login.client.logout().await;
             return Err(error);
         }
+        self.session(login).await
+    }
+
+    async fn session(self: &Arc<Self>, login: Arc<jellyfin::Login>) -> Result<Identity> {
+        let library = self.library.get().ok_or(jellyfin::Error::Unavailable)?;
         let mut bytes = [0u8; 32];
         ring::rand::SystemRandom::new()
             .fill(&mut bytes)
@@ -84,18 +89,64 @@ impl Database {
     }
 }
 
+impl Database {
+    pub(crate) async fn bootstrap(
+        self: &Arc<Self>,
+        settings: super::Settings,
+        metrics: &crabber_http::Metrics,
+        username: &str,
+        password: &str,
+    ) -> Result<Identity> {
+        anyhow::ensure!(
+            self.library.get().is_none() && self.jellyfin_connection().await?.is_none(),
+            "Jellyfin already configured"
+        );
+        let url = settings.url.clone();
+        let public = settings.public_url.clone();
+        let library = super::Library::build(self, settings, None, metrics, Arc::default())?;
+        let server = library.server.identity().await?;
+        let login = Arc::new(library.server.login(&server, username, password).await?);
+        if let Err(error) = library
+            .setup(self, &server, &login, Some((&url, public.as_deref())))
+            .await
+        {
+            let _ = login.client.logout().await;
+            return Err(error);
+        }
+        self.library
+            .set(library)
+            .map_err(|_| anyhow::anyhow!("already configured"))?;
+        self.session(login).await
+    }
+}
+
 pub(crate) async fn authorize(
     State(db): State<Arc<Database>>,
     mut req: Request,
     next: Next,
 ) -> Response {
-    let Some(library) = db.library.get() else {
-        return next.run(req).await;
-    };
-    if req.uri().path() == "/crabber.v1.AccessService/SignIn"
-        || !req.uri().path().starts_with("/crabber.v1.")
+    let path = req.uri().path();
+    if !path.starts_with("/crabber.v1.")
+        || matches!(
+            path,
+            "/crabber.v1.AccessService/SignIn"
+                | "/crabber.v1.SetupService/GetSetup"
+                | "/crabber.v1.SetupService/ConnectJellyfin"
+        )
     {
         return next.run(req).await;
+    }
+    let Some(library) = db.library.get() else {
+        return StatusCode::PRECONDITION_FAILED.into_response();
+    };
+    if !path.starts_with("/crabber.v1.AccessService/")
+        && !path.starts_with("/crabber.v1.SetupService/")
+        && req
+            .extensions()
+            .get::<Arc<crate::rpc::setup::State>>()
+            .is_some_and(|s| !s.complete())
+    {
+        return StatusCode::PRECONDITION_FAILED.into_response();
     }
     let Some(token) = req
         .headers()

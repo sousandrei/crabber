@@ -1,0 +1,239 @@
+mod settings;
+use buffa::MessageView as _;
+mod validate;
+use super::{
+    access::{database, identity},
+    messages::crabber::v1 as api,
+    services::crabber::v1::SetupService,
+};
+use crate::{
+    Database,
+    acquisition::Manager,
+    configuration::{Deployment, Retention, Settings},
+};
+use connectrpc::{
+    ConnectError, Encodable, RequestContext, Response, ServiceRequest, ServiceResult,
+};
+use std::{
+    path::PathBuf,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+use tokio::sync::{Mutex, Notify};
+
+pub(super) struct Service;
+
+pub(crate) struct State {
+    deployment: Deployment,
+    metrics: crabber_http::Metrics,
+    key: PathBuf,
+    media: Option<String>,
+    status: api::GetSetupResponse,
+    complete: AtomicBool,
+    reloading: AtomicBool,
+    changing: Mutex<()>,
+    pub(crate) reload: Notify,
+}
+
+impl State {
+    pub(crate) async fn load(
+        db: &Database,
+        deployment: Deployment,
+        metrics: crabber_http::Metrics,
+    ) -> anyhow::Result<(Arc<Self>, Settings)> {
+        let defaults = deployment.resolve(db.shared_settings().await?)?;
+        let key = defaults.indexers.keyfile.unwrap_or_else(|| db.key_path());
+        let saved = db.installation(&key).await?;
+        let complete = saved.is_some();
+        let settings = deployment.effective(
+            db.shared_settings().await?,
+            &saved.unwrap_or_else(|| serde_json::json!({})),
+        )?;
+        let retention = match settings.retention {
+            Retention::KeepEverything => api::RetentionPolicy::KeepEverything,
+            Retention::Balanced => api::RetentionPolicy::Balanced,
+            Retention::SaveSpace => api::RetentionPolicy::SaveSpace,
+        };
+        let status = api::GetSetupResponse {
+            jellyfin_configured: settings.jellyfin.is_some(),
+            torrents: settings.qbittorrent.is_some(),
+            usenet: settings.sabnzbd.is_some(),
+            retention: retention.into(),
+            ..Default::default()
+        };
+        let state = Self {
+            deployment,
+            metrics,
+            key,
+            media: settings.indexers.media.clone(),
+            status,
+            complete: AtomicBool::new(complete),
+            reloading: AtomicBool::new(false),
+            changing: Mutex::default(),
+            reload: Notify::default(),
+        };
+        Ok((Arc::new(state), settings))
+    }
+
+    pub(crate) fn complete(&self) -> bool {
+        self.complete.load(Ordering::Acquire)
+    }
+
+    fn change(&self) -> Result<tokio::sync::MutexGuard<'_, ()>, ConnectError> {
+        if self.reloading.load(Ordering::Acquire) {
+            return Err(ConnectError::unavailable("Configuration is reloading"));
+        }
+        self.changing
+            .try_lock()
+            .map_err(|_| ConnectError::aborted("Setup is already in progress"))
+    }
+}
+fn state(ctx: &RequestContext) -> Result<&State, ConnectError> {
+    ctx.extensions()
+        .get::<Arc<State>>()
+        .map(Arc::as_ref)
+        .ok_or_else(|| ConnectError::unavailable("Setup unavailable"))
+}
+
+fn storage<E>(_: E) -> ConnectError {
+    ConnectError::internal("Check the database and credential key")
+}
+
+async fn check(
+    ctx: &RequestContext,
+    login: &jellyfin::Login,
+    input: &api::SetupSettings,
+    save: bool,
+) -> Result<api::ValidateSetupResponse, ConnectError> {
+    if !login.administrator {
+        return Err(ConnectError::permission_denied("Administrator required"));
+    }
+    let state = state(ctx)?;
+    let _change = state.change()?;
+    let db = database(ctx)?;
+    let active = ctx
+        .extensions()
+        .get::<Arc<Manager>>()
+        .ok_or_else(|| ConnectError::unavailable("Acquisition unavailable"))?;
+    let saved = db
+        .installation(&state.key)
+        .await
+        .map_err(storage)?
+        .unwrap_or_else(|| serde_json::json!({}));
+    let proposed = settings::merge(&state.deployment, saved, input, state.media.as_deref())?;
+    let effective = state
+        .deployment
+        .effective(db.shared_settings().await.map_err(storage)?, &proposed)
+        .map_err(|_| ConnectError::invalid_argument("Check client and indexer settings"))?;
+    let (torrents, usenet) =
+        validate::validate(db, login, effective, &active.indexers, &state.metrics).await?;
+
+    if save {
+        db.save_installation(&state.key, &proposed)
+            .await
+            .map_err(storage)?;
+        if proposed == serde_json::json!({}) && state.status.jellyfin_configured {
+            state.complete.store(true, Ordering::Release);
+        } else {
+            state.reloading.store(true, Ordering::Release);
+            state.reload.notify_one();
+        }
+    }
+    Ok(api::ValidateSetupResponse {
+        torrents,
+        usenet,
+        ..Default::default()
+    })
+}
+
+pub(super) async fn preconfigured(ctx: &RequestContext, login: &jellyfin::Login) {
+    if login.administrator
+        && let Ok(state) = state(ctx)
+        && !state.complete()
+        && state.status.jellyfin_configured
+        && (state.status.torrents || state.status.usenet)
+    {
+        // A partial deployment must still allow the admin to sign in and finish setup.
+        let _ = check(ctx, login, &api::SetupSettings::default(), true).await;
+    }
+}
+
+impl SetupService for Service {
+    async fn get_setup<'a>(
+        &'a self,
+        ctx: RequestContext,
+        _: ServiceRequest<'_, api::GetSetupRequest>,
+    ) -> ServiceResult<impl Encodable<api::GetSetupResponse> + Send + use<'a>> {
+        let state = state(&ctx)?;
+        let mut status = state.status.clone();
+        status.complete = state.complete();
+        status.jellyfin_configured = database(&ctx)?.library.get().is_some();
+        status.service_account_ready = database(&ctx)?
+            .jellyfin_connection()
+            .await
+            .map_err(storage)?
+            .is_some_and(|c| c.encrypted_account.is_some());
+        Response::ok(status)
+    }
+
+    async fn connect_jellyfin<'a>(
+        &'a self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, api::ConnectJellyfinRequest>,
+    ) -> ServiceResult<impl Encodable<api::ConnectJellyfinResponse> + Send + use<'a>> {
+        let state = state(&ctx)?;
+        let _change = state.change()?;
+        let db = database(&ctx)?;
+        if db.library.get().is_some() || state.complete() {
+            return Err(ConnectError::failed_precondition(
+                "Jellyfin already configured",
+            ));
+        }
+        let settings = serde_json::from_value(
+            serde_json::json!({"url":request.url,"public_url":request.public_url}),
+        )
+        .map_err(|_| ConnectError::invalid_argument("Check Jellyfin URL"))?;
+        let user = db
+            .bootstrap(settings, &state.metrics, request.username, request.password)
+            .await
+            .map_err(|_| {
+                ConnectError::failed_precondition(
+                    "Check Jellyfin URL, administrator credentials and libraries",
+                )
+            })?;
+        Response::ok(api::ConnectJellyfinResponse {
+            session: user.session,
+            ..Default::default()
+        })
+    }
+
+    async fn validate_setup<'a>(
+        &'a self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, api::ValidateSetupRequest>,
+    ) -> ServiceResult<impl Encodable<api::ValidateSetupResponse> + Send + use<'a>> {
+        let input = request
+            .settings
+            .to_owned_message()
+            .map_err(|_| ConnectError::invalid_argument("Invalid settings"))?;
+        Response::ok(check(&ctx, &identity(&ctx)?.login, &input, false).await?)
+    }
+
+    async fn complete_setup<'a>(
+        &'a self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, api::CompleteSetupRequest>,
+    ) -> ServiceResult<impl Encodable<api::CompleteSetupResponse> + Send + use<'a>> {
+        let input = request
+            .settings
+            .to_owned_message()
+            .map_err(|_| ConnectError::invalid_argument("Invalid settings"))?;
+        check(&ctx, &identity(&ctx)?.login, &input, true).await?;
+        Response::ok(api::CompleteSetupResponse {
+            reloading: state(&ctx)?.reloading.load(Ordering::Acquire),
+            ..Default::default()
+        })
+    }
+}

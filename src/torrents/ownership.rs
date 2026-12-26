@@ -1,4 +1,4 @@
-mod paths;
+pub(super) mod paths;
 mod removal;
 mod storage;
 #[cfg(test)]

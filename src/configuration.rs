@@ -13,6 +13,7 @@ use crate::{
     server::Server,
 };
 
+#[derive(Clone)]
 pub(crate) struct Deployment {
     pub(crate) path: PathBuf,
     overrides: Config,
@@ -21,6 +22,8 @@ pub(crate) struct Deployment {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Settings {
+    #[serde(default)]
+    pub(crate) retention: Retention,
     #[serde(default)]
     database: DatabaseSettings,
     #[serde(default)]
@@ -34,6 +37,15 @@ pub(crate) struct Settings {
     pub(crate) jellyfin: Option<crate::library::Settings>,
     pub(crate) sabnzbd: Option<crate::usenet::Settings>,
     pub(crate) qbittorrent: Option<crate::torrents::Settings>,
+}
+
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Retention {
+    #[default]
+    KeepEverything,
+    Balanced,
+    SaveSpace,
 }
 
 #[derive(Default, Deserialize)]
@@ -50,6 +62,10 @@ fn tmdb_key<'de, D: Deserializer<'de>>(input: D) -> Result<Option<tmdb::ApiKey>,
 }
 
 impl Deployment {
+    pub(crate) fn locked(&self, key: &str) -> bool {
+        self.overrides.get::<config::Value>(key).is_ok()
+    }
+
     pub(crate) fn load(path: Option<&Path>) -> Result<Self> {
         Self::from_sources(path, Environment::default())
     }
@@ -76,14 +92,24 @@ impl Deployment {
         })
     }
 
-    pub(crate) fn resolve(self, saved: Vec<SharedSetting>) -> Result<Settings> {
-        let mut builder = Config::builder();
+    pub(crate) fn resolve(&self, saved: Vec<SharedSetting>) -> Result<Settings> {
+        self.effective(saved, &serde_json::json!({}))
+    }
+
+    pub(crate) fn effective(
+        &self,
+        saved: Vec<SharedSetting>,
+        ui: &serde_json::Value,
+    ) -> Result<Settings> {
+        let mut builder = Config::builder().add_source(Config::try_from(ui)?);
         for setting in saved {
             // Only shared, non-secret fields belong here. The DB cannot redirect itself.
             anyhow::ensure!(
                 matches!(
                     setting.name.as_str(),
-                    "server.host"
+                    "jellyfin.url"
+                        | "jellyfin.public_url"
+                        | "server.host"
                         | "server.port"
                         | "logging.level"
                         | "logging.format"
@@ -98,7 +124,7 @@ impl Deployment {
         }
 
         builder
-            .add_source(self.overrides)
+            .add_source(self.overrides.clone())
             .build()?
             .try_deserialize()
             .context("invalid shared settings in database")

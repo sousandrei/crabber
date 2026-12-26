@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO shared_settings(name,value) VALUES(?,?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "2ef3a3f2eabcb442b43edecd3de40d444fe1d636ac5c4f3ff59141f07cf96a34"
+}

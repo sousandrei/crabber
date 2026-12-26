@@ -3,6 +3,7 @@ mod discovery;
 mod download;
 mod reference;
 mod selection;
+pub(crate) mod setup;
 mod system;
 
 use std::sync::Arc;
@@ -29,6 +30,7 @@ fn services(shutdown: watch::Receiver<()>) -> connectrpc::Router {
     connectrpc::Router::new()
         .add_service(Arc::new(system))
         .add_service(Arc::new(access::Service))
+        .add_service(Arc::new(setup::Service))
         .add_service(Arc::new(selection::Service))
         .add_service(Arc::new(discovery::Service))
         .add_service(Arc::new(download::Service { shutdown }))

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO installation(id,settings) VALUES(1,?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "d9f090b9682b5cd0ef657330bde8e43f7cca22665b20ae81b4f0f90b78d77332"
+}

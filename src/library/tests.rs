@@ -83,7 +83,7 @@ pub(crate) async fn account_fixture(db: &Database, logins: Arc<AtomicUsize>) -> 
         password: "fixture-secret".into(),
     };
     let encrypted = crate::secret::seal(&db.credential_file(), "jellyfin-account:test", &account)?;
-    db.pin_jellyfin("test", &encrypted).await?;
+    db.pin_jellyfin("test", &encrypted, None).await?;
 
     let user = json!({"Id":id,"Policy":{"IsAdministrator":false,"IsHidden":true,"IsDisabled":false,"EnableAllFolders":false,"EnabledFolders":["movies"],"EnableContentDeletion":false}});
     let info = user.to_string();

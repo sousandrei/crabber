@@ -24,15 +24,24 @@ use health::Readiness;
 pub(crate) use metrics::HttpMetrics;
 pub(crate) use settings::Server;
 
+pub(crate) struct Services {
+    pub discovery: crate::discovery::Discovery,
+    pub acquisition: std::sync::Arc<crate::acquisition::Manager>,
+    pub setup: std::sync::Arc<crate::rpc::setup::State>,
+}
+
 pub(crate) async fn run(
     settings: Server,
     http_metrics: HttpMetrics,
     routes: Router,
-    discovery: crate::discovery::Discovery,
-    acquisition: std::sync::Arc<crate::acquisition::Manager>,
+    Services {
+        discovery,
+        acquisition,
+        setup,
+    }: Services,
     database: std::sync::Arc<Database>,
     scheduler: crate::scheduler::Scheduler,
-) -> Result<()> {
+) -> Result<bool> {
     let listener = TcpListener::bind((settings.host.as_str(), settings.port))
         .await
         .with_context(|| {
@@ -61,7 +70,8 @@ pub(crate) async fn run(
             database.clone(),
             crate::library::authorize,
         ))
-        .layer(axum::Extension(database.clone()));
+        .layer(axum::Extension(database.clone()))
+        .layer(axum::Extension(setup.clone()));
     let app = router(
         routes
             .merge(health::routes(readiness.clone(), database.clone()))
@@ -85,12 +95,13 @@ pub(crate) async fn run(
     readiness.set(true);
     tracing::info!(%address, "HTTP server listening");
 
-    tokio::select! {
-        result = &mut server => return result.context("HTTP server failed"),
+    let reload = tokio::select! {
+        result = &mut server => return result.map(|()|false).context("HTTP server failed"),
         () = &mut jobs => anyhow::bail!("job scheduler stopped unexpectedly"),
         () = crate::library::listen(&database) => anyhow::bail!("library listener stopped unexpectedly"),
-        () = signal => {}
-    }
+        () = signal => false,
+        () = setup.reload.notified()=>true,
+    };
 
     shutdown::drain(&readiness, stop, async {
         let _ = stop_streams.send(());
@@ -99,7 +110,8 @@ pub(crate) async fn run(
         database.close().await;
         result
     })
-    .await
+    .await?;
+    Ok(reload)
 }
 
 fn router(app: Router, http_metrics: HttpMetrics) -> Router {

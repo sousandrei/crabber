@@ -4,7 +4,7 @@ use super::{Error, Job};
 use crate::torrents::settings::Mapping;
 
 #[derive(Clone, Default)]
-pub(super) struct Roots(Option<Mapping>);
+pub(in crate::torrents) struct Roots(Option<Mapping>);
 
 fn root(path: &str) -> &str {
     path.trim_end_matches(['/', '\\'])

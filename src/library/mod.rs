@@ -56,7 +56,47 @@ pub(crate) struct Library {
     reconnect: tokio::sync::Notify,
 }
 
+impl Settings {
+    pub(crate) fn covers(&self, local: &Path, libraries: &[jellyfin::Library]) -> bool {
+        let remote = if let Some(paths) = &self.paths {
+            if !paths.local.is_absolute() || !absolute(&paths.remote) {
+                return false;
+            }
+            let Ok(suffix) = local.strip_prefix(&paths.local) else {
+                return false;
+            };
+            format!(
+                "{}/{}",
+                paths.remote.trim_end_matches(['/', '\\']),
+                suffix.display()
+            )
+        } else {
+            local.display().to_string()
+        };
+        let remote = remote.replace('\\', "/");
+        let root = Path::new(&remote);
+        if root
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+        {
+            return false;
+        }
+        libraries.iter().flat_map(|l| &l.locations).any(|p| {
+            let p = p.replace('\\', "/");
+            !p.is_empty()
+                && (root.starts_with(&p)
+                    || root.join("movies") == Path::new(&p)
+                    || root.join("shows") == Path::new(&p))
+        })
+    }
+}
+
 impl Library {
+    pub(crate) async fn verify_account(&self, db: &Database) -> Result<()> {
+        self.background(db).await?;
+        Ok(())
+    }
+
     pub(crate) async fn register(
         db: &Arc<Database>,
         settings: Option<Settings>,
@@ -94,6 +134,19 @@ impl Library {
             return Ok(());
         };
 
+        let library = Self::build(db, settings, nzb, metrics, scheduler.notifier())?;
+        db.library
+            .set(library)
+            .map_err(|_| anyhow::anyhow!("duplicate Jellyfin registration"))
+    }
+
+    fn build(
+        db: &Database,
+        settings: Settings,
+        nzb: Option<PathBuf>,
+        metrics: &crabber_http::Metrics,
+        changed: Arc<tokio::sync::Notify>,
+    ) -> Result<Self> {
         if let Some(paths) = &settings.paths {
             ensure!(
                 paths.local.is_absolute() && absolute(&paths.remote),
@@ -102,20 +155,16 @@ impl Library {
         }
         let public = settings.public.map(|p| p.url).or(settings.public_url);
         let server = Server::new(&settings.url, public.as_deref(), metrics)?;
-        let library = Self {
+        Ok(Self {
             server,
             keyfile: settings.keyfile.unwrap_or_else(|| db.credential_file()),
             paths: settings.paths,
             nzb,
             service: account::Service::default(),
             sessions: sessions::Sessions::default(),
-            changed: scheduler.notifier(),
+            changed,
             reconnect: tokio::sync::Notify::new(),
-        };
-
-        db.library
-            .set(library)
-            .map_err(|_| anyhow::anyhow!("duplicate Jellyfin registration"))
+        })
     }
 
     pub(crate) fn map(&self, path: &Path) -> Option<String> {

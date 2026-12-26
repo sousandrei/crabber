@@ -162,3 +162,8 @@ CREATE TABLE jellyfin_items (
 );
 
 CREATE INDEX jellyfin_by_item ON jellyfin_items(item_id);
+
+CREATE TABLE installation (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    settings BLOB NOT NULL
+);

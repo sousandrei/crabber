@@ -30,6 +30,14 @@ pub(crate) struct Settings {
     remote: Option<String>,
 }
 
+impl Settings {
+    pub(crate) async fn validate(self, metrics: &crabber_http::Metrics) -> Result<(), Error> {
+        Storage::new(&self)?;
+        Client::new(&self.url, self.key, metrics)?.check().await?;
+        Ok(())
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error(transparent)]

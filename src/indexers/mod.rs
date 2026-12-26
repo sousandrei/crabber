@@ -136,6 +136,32 @@ pub struct Indexers {
 }
 
 impl Indexers {
+    pub(crate) async fn validate_sources(
+        &self,
+        settings: Settings,
+    ) -> Result<Vec<Protocol>, Error> {
+        let mut providers = Vec::new();
+        {
+            let registry = self.registry.read().await;
+            for (id, source) in settings.sources {
+                providers.push(Provider::new(
+                    id,
+                    source,
+                    &registry.definitions,
+                    self.budget.clone(),
+                    &self.metrics,
+                    settings.flaresolverr.as_deref(),
+                )?);
+            }
+        }
+        let mut protocols = Vec::new();
+        for provider in providers {
+            provider.test().await?;
+            protocols.push(provider.protocol);
+        }
+        Ok(protocols)
+    }
+
     pub(crate) async fn register(
         db: Arc<Database>,
         settings: Settings,

@@ -45,7 +45,13 @@ fn password() -> Result<String> {
 }
 
 impl Library {
-    pub(super) async fn setup(&self, db: &Database, server: &str, admin: &Login) -> Result<()> {
+    pub(super) async fn setup(
+        &self,
+        db: &Database,
+        server: &str,
+        admin: &Login,
+        urls: Option<(&str, Option<&str>)>,
+    ) -> Result<()> {
         ensure!(admin.administrator, jellyfin::Error::Credentials);
         let _setup = self.service.connecting.lock().await;
         if let Some(saved) = db.jellyfin_connection().await? {
@@ -65,7 +71,7 @@ impl Library {
             &format!("jellyfin-account:{server}"),
             &account,
         )?;
-        db.pin_jellyfin(server, &blob).await?;
+        db.pin_jellyfin(server, &blob, urls).await?;
 
         self.service.state.lock().await.current = Some(session);
         self.reconnect.notify_one();

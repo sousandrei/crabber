@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+package crabber.v1;
+
+service SetupService {
+  // Public bootstrap state. Never returns paths or secrets.
+  rpc GetSetup(GetSetupRequest) returns (GetSetupResponse);
+  // Only for installations with no Jellyfin URL. Returns an administrator session.
+  rpc ConnectJellyfin(ConnectJellyfinRequest) returns (ConnectJellyfinResponse);
+  // Check effective settings without saving. Administrator only.
+  rpc ValidateSetup(ValidateSetupRequest) returns (ValidateSetupResponse);
+  // Recheck, persist and reload integrations. Sign in again after reload.
+  rpc CompleteSetup(CompleteSetupRequest) returns (CompleteSetupResponse);
+}
+
+message GetSetupRequest {}
+message GetSetupResponse {
+  bool jellyfin_configured = 1;
+  bool complete = 2;
+  bool torrents = 3;
+  bool usenet = 4;
+  RetentionPolicy retention = 5;
+  bool service_account_ready = 6;
+}
+
+message ConnectJellyfinRequest {
+  string url = 1;
+  optional string public_url = 2;
+  string username = 3;
+  string password = 4;
+}
+message ConnectJellyfinResponse {
+  string session = 1;
+}
+
+message ValidateSetupRequest {
+  SetupSettings settings = 1;
+}
+message ValidateSetupResponse {
+  bool torrents = 1;
+  bool usenet = 2;
+}
+
+message CompleteSetupRequest {
+  SetupSettings settings = 1;
+}
+message CompleteSetupResponse {
+  bool reloading = 1;
+}
+
+// Omit sections supplied by deployment. Replace supplied client sections in full.
+message SetupSettings {
+  optional string media = 1;
+  optional string jellyfin_media = 2;
+  TorrentSetup qbittorrent = 3;
+  UsenetSetup sabnzbd = 4;
+  repeated IndexerSetup sources = 5;
+  RetentionPolicy retention = 6;
+}
+
+enum RetentionPolicy {
+  RETENTION_POLICY_UNSPECIFIED = 0;
+  RETENTION_POLICY_KEEP_EVERYTHING = 1;
+  RETENTION_POLICY_BALANCED = 2;
+  RETENTION_POLICY_SAVE_SPACE = 3;
+}
+
+message TorrentSetup {
+  string url = 1;
+  optional string key = 2;
+  optional string username = 3;
+  optional string password = 4;
+  optional string remote = 5;
+}
+
+message UsenetSetup {
+  string url = 1;
+  string key = 2;
+  optional string complete = 3;
+  optional string remote = 4;
+}
+
+message IndexerSetup {
+  string id = 1;
+  // nzbgeek, newznab, torznab or cardigann
+  string kind = 2;
+  optional string url = 3;
+  optional string key = 4;
+  optional string username = 5;
+  optional string password = 6;
+  optional string cookie = 7;
+  bool flaresolverr = 8;
+}
