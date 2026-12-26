@@ -25,6 +25,10 @@ pub enum Error {
     Forbidden,
     #[error("expected a qBittorrent Web API response")]
     InvalidResponse,
+    #[error("expected an absolute media directory as seen by qBittorrent")]
+    InvalidDestination,
+    #[error("qBittorrent cannot find the media directory")]
+    MissingDestination,
     #[error("qBittorrent {0} is unsupported, version 5.2 or newer is required")]
     Unsupported(Version),
     #[error(transparent)]
@@ -85,10 +89,19 @@ impl Client {
     }
 
     async fn get(&self, path: &str, limit: usize) -> Result<Vec<u8>, Error> {
+        self.query(path, &(), limit).await
+    }
+
+    async fn query(
+        &self,
+        path: &str,
+        query: &impl serde::Serialize,
+        limit: usize,
+    ) -> Result<Vec<u8>, Error> {
         let headers = self.auth.headers(&self.http, None).await?;
         let result = self
             .http
-            .get_with_headers(path, headers.clone(), limit)
+            .get_with_headers(path, query, headers.clone(), limit)
             .await
             .map_err(Error::from);
         // qBittorrent 5.3 returns 403 for an expired session. Renew once on reads only.
@@ -99,7 +112,10 @@ impl Client {
                 .auth
                 .headers(&self.http, headers.get(crabber_http::header::COOKIE))
                 .await?;
-            return Ok(self.http.get_with_headers(path, renewed, limit).await?);
+            return Ok(self
+                .http
+                .get_with_headers(path, query, renewed, limit)
+                .await?);
         }
         result
     }

@@ -248,12 +248,15 @@ async fn login_form_encodes_fields_and_headers_stay_on_origin() {
 
     assert!(matches!(
         client
-            .get_with_headers("https://example.org/", headers.clone(), 10)
+            .get_with_headers("https://example.org/", &(), headers.clone(), 10)
             .await,
         Err(Error::InvalidUrl)
     ));
     assert_eq!(
-        client.get_with_headers("check", headers, 10).await.unwrap(),
+        client
+            .get_with_headers("check", &(), headers, 10)
+            .await
+            .unwrap(),
         b"ok"
     );
 }

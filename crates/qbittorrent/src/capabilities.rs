@@ -32,6 +32,49 @@ impl ShareLimits {
 }
 
 impl Client {
+    /// Validate the connection and the media root in qBittorrent's filesystem.
+    /// The directory probe is read-only and cannot confirm write access.
+    ///
+    /// # Errors
+    /// Returns connection errors or reports an invalid or missing destination.
+    pub async fn validate(&self, media_root: &str) -> Result<Capabilities, Error> {
+        if media_root.trim().is_empty()
+            || media_root.contains('\0')
+            || media_root
+                .split(['/', '\\'])
+                .any(|segment| matches!(segment, "." | ".."))
+        {
+            return Err(Error::InvalidDestination);
+        }
+
+        tokio::time::timeout(DEADLINE, async {
+            let info = self.capabilities().await?;
+            self.check_directory(media_root).await?;
+            Ok(info)
+        })
+        .await
+        .map_err(|_| crabber_http::Error::Deadline)?
+    }
+
+    async fn check_directory(&self, media_root: &str) -> Result<(), Error> {
+        // The remote OS may use different path syntax from the Crabber host.
+        let query = [("dirPath", media_root), ("mode", "dirs")];
+        let response = self
+            .query("api/v2/app/getDirectoryContent", &query, 1024 * 1024)
+            .await;
+        let body = match response {
+            Err(Error::Http(crabber_http::Error::Status { status, .. })) if status == 400 => {
+                return Err(Error::InvalidDestination);
+            }
+            Err(Error::Http(crabber_http::Error::Status { status, .. })) if status == 404 => {
+                return Err(Error::MissingDestination);
+            }
+            other => other?,
+        };
+        serde_json::from_slice::<Vec<String>>(&body).map_err(|_| Error::InvalidResponse)?;
+        Ok(())
+    }
+
     /// Check compatibility and inherited seeding behavior without changing settings.
     ///
     /// # Errors

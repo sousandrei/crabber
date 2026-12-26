@@ -18,7 +18,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let metrics = crabber_http::Metrics::register(&mut Registry::default());
     let client = Client::new(&url, credentials, &metrics)?;
-    let info = client.capabilities().await?;
+    let info = match env::var("QBT_MEDIA_ROOT") {
+        Ok(root) => client.validate(&root).await?,
+        Err(env::VarError::NotPresent) => client.capabilities().await?,
+        Err(_) => return Err("invalid media root encoding".into()),
+    };
     println!(
         "Connected to qBittorrent {} (Web API {})",
         info.application, info.web_api

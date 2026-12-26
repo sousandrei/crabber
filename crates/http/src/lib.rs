@@ -123,7 +123,7 @@ impl Client {
     /// # Errors
     /// Fails for invalid URLs, HTTP failures or bodies larger than the limit.
     pub async fn get_bytes(&self, path: &str, limit: usize) -> Result<Vec<u8>, Error> {
-        self.get_with_headers(path, header::HeaderMap::new(), limit)
+        self.get_with_headers(path, &(), header::HeaderMap::new(), limit)
             .await
     }
 
@@ -134,10 +134,17 @@ impl Client {
     pub async fn get_with_headers(
         &self,
         path: &str,
+        query: &impl Serialize,
         headers: header::HeaderMap,
         limit: usize,
     ) -> Result<Vec<u8>, Error> {
-        let request = self.0.http.get(self.url(path)?).headers(headers).build()?;
+        let request = self
+            .0
+            .http
+            .get(self.url(path)?)
+            .query(query)
+            .headers(headers)
+            .build()?;
         self.send(request, |response| bounded(response, limit))
             .await
     }

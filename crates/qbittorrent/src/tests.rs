@@ -19,28 +19,68 @@ async fn serve(routes: Router, credentials: Credentials) -> Client {
     .unwrap()
 }
 
-#[tokio::test]
-async fn capabilities_report_versions_and_inherited_file_removal() {
-    let app = Router::new()
+fn setup_routes() -> Router {
+    Router::new()
         .route("/proxy/api/v2/app/version", get(async || "v5.3.1"))
         .route("/proxy/api/v2/app/webapiVersion", get(async || "2.16.2"))
         .route(
             "/proxy/api/v2/app/preferences",
             get(async || {
                 r#"{
-            "max_ratio_act":3,
-            "max_ratio_enabled":true,
-            "max_seeding_time_enabled":false,
-            "max_inactive_seeding_time_enabled":false,
-            "other_setting":"ignored"
-        }"#
+                    "max_ratio_act":3,
+                    "max_ratio_enabled":true,
+                    "max_seeding_time_enabled":false,
+                    "max_inactive_seeding_time_enabled":false,
+                    "other_setting":"ignored"
+                }"#
             }),
-        );
-    let client = serve(app, Credentials::ApiKey("fixture".into())).await;
+        )
+}
+
+#[tokio::test]
+async fn capabilities_report_versions_and_inherited_file_removal() {
+    let client = serve(setup_routes(), Credentials::ApiKey("fixture".into())).await;
     let info = client.capabilities().await.unwrap();
     assert_eq!(info.application, Version::new(5, 3, 1));
     assert_eq!(info.web_api, Version::new(2, 16, 2));
     assert!(info.removes_files_at_limit);
+}
+
+#[tokio::test]
+async fn validation_checks_the_remote_root_and_encodes_it_as_one_parameter() {
+    let app = setup_routes().route(
+        "/proxy/api/v2/app/getDirectoryContent",
+        get(|uri: axum::http::Uri| async move {
+            match uri.query().unwrap() {
+                "dirPath=%2FMedia+%26+TV%23&mode=dirs" => (StatusCode::OK, "[]"),
+                "dirPath=%2Fmissing&mode=dirs" => (StatusCode::NOT_FOUND, ""),
+                "dirPath=relative&mode=dirs" => (StatusCode::BAD_REQUEST, ""),
+                "dirPath=%2Fproxy&mode=dirs" => (StatusCode::OK, "<html>login</html>"),
+                _ => panic!("unexpected directory query"),
+            }
+        }),
+    );
+    let client = serve(app, Credentials::ApiKey("fixture".into())).await;
+    client.validate("/Media & TV#").await.unwrap();
+    assert!(matches!(
+        client.validate("/missing").await,
+        Err(Error::MissingDestination)
+    ));
+    assert!(matches!(
+        client.validate("/proxy").await,
+        Err(Error::InvalidResponse)
+    ));
+    for path in [
+        "",
+        "relative",
+        "/data/../elsewhere",
+        r"C:\data\..\elsewhere",
+    ] {
+        assert!(matches!(
+            client.validate(path).await,
+            Err(Error::InvalidDestination)
+        ));
+    }
 }
 
 #[tokio::test]
