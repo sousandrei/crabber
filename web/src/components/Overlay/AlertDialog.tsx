@@ -30,7 +30,7 @@ export function AlertDialog({
           <Base.Description className={styles.description}>{description}</Base.Description>
           <div className={styles.body}>{children}</div>
           <div className={styles.actions}>
-            <Base.Close ref={cancel} render={<Button variant="secondary">Cancel</Button>} />
+            <Base.Close ref={cancel} render={<Button variant="ghost">Cancel</Button>} />
             <Base.Close
               onClick={onConfirm}
               render={<Button variant="danger">{confirmLabel}</Button>}

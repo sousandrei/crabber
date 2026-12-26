@@ -44,7 +44,7 @@ function DownloadOptions({
       }
       actions={
         <>
-          <Close render={<Button variant="secondary">Cancel</Button>} />
+          <Close render={<Button variant="ghost">Cancel</Button>} />
           <Close
             onClick={() =>
               report(`Dune · ${draft.quality} · ${draft.language} · ${draft.fallback}`)

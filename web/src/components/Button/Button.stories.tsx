@@ -44,9 +44,11 @@ export const Overview: Story = {
       <Sample />
       <Row title="Secondary">
         <div className={styles.secondary}>
-          <Button variant="secondary">Cancel</Button>
           <Button variant="secondary">View details</Button>
         </div>
+      </Row>
+      <Row title="Ghost">
+        <Button variant="ghost">Cancel</Button>
       </Row>
       <Sample disabled />
       <p>Click Download to preview the pending state. No media will change.</p>
@@ -62,7 +64,10 @@ export const Playground: Story = {
     disabled: false,
   },
   argTypes: {
-    variant: { control: "inline-radio", options: ["primary", "secondary", "success", "danger"] },
+    variant: {
+      control: "inline-radio",
+      options: ["primary", "secondary", "ghost", "success", "danger"],
+    },
   },
   decorators: [
     (Story) => (
