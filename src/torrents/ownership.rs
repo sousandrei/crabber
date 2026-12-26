@@ -31,6 +31,24 @@ pub struct Manager {
 }
 
 impl Manager {
+    pub(crate) async fn verified_path(
+        &self,
+        hash: &str,
+        id: crate::media::MediaId,
+    ) -> sqlx::Result<Option<std::path::PathBuf>> {
+        let Some(job) = self.db.torrent(hash).await? else {
+            return Ok(None);
+        };
+        let Ok(local) = self.roots.local(&job) else {
+            return Ok(None);
+        };
+        let files = self.db.torrent_files(&job.id).await?;
+        Ok(files
+            .into_iter()
+            .find(|f| f.title == Some(id) && f.stamp.is_some())
+            .map(|file| std::path::Path::new(&local.completed).join(file.path)))
+    }
+
     pub(crate) async fn confirms(&self, hash: &str, id: &str, status: (bool, u64)) -> bool {
         let Ok(Some(job)) = self.db.torrent(hash).await else {
             return false;

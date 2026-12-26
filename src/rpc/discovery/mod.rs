@@ -127,7 +127,18 @@ impl DiscoveryService for Service {
         if let Some(db) = ctx.extensions().get::<std::sync::Arc<crate::Database>>()
             && let Some(library) = db.library.get()
         {
-            availability = library.lookup(db, item.id(), None).await.ok();
+            let path = if let Some(manager) = ctx
+                .extensions()
+                .get::<std::sync::Arc<crate::acquisition::Manager>>()
+            {
+                manager
+                    .playback_path(item.id())
+                    .await
+                    .map_err(|_| ConnectError::internal("Could not read the download manifest"))?
+            } else {
+                None
+            };
+            availability = library.lookup(db, item.id(), path.as_deref()).await.ok();
         }
 
         Response::ok(api::GetTitleResponse {

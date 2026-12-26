@@ -103,3 +103,96 @@ async fn existing_episode_splits_a_pack_without_claiming_an_existing_file() -> a
     assert!(db.jellyfin_item(TitleId::Media(titles[0])).await?.is_some());
     Ok(())
 }
+
+#[tokio::test]
+async fn late_jellyfin_scan_matches_the_verified_file_even_under_a_job_name() -> anyhow::Result<()>
+{
+    let dir = tempfile::tempdir()?;
+    let db = Arc::new(Database::open(&dir.path().join("db")).await?);
+    let mut registry = crate::metrics::registry();
+    let mut scheduler = Scheduler::new(
+        db.clone(),
+        crate::scheduler::SchedulerMetrics::register(&mut registry),
+    );
+    let metrics = crabber_http::Metrics::register(&mut registry);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let settings = serde_json::from_value(json!({
+        "url":format!("http://{}/jf",listener.local_addr()?),
+        "paths":{"local":dir.path(),"remote":"/media"}
+    }))?;
+    let routes = crate::library::tests::account_fixture(&db, Arc::default())
+        .await?
+        .route(
+            "/jf/Items",
+            get(|uri: Uri| async move {
+                if uri
+                    .query()
+                    .unwrap_or_default()
+                    .contains("searchTerm=crabber-one")
+                {
+                    json!({"TotalRecordCount":2,"Items":[
+                        {"Type":"Movie","Id":"wrong","Path":"/other/crabber-one/video.mkv"},
+                        {"Type":"Movie","Id":"right","Path":"/media/crabber-one/video.mkv"}
+                    ]})
+                    .to_string()
+                } else {
+                    json!({"TotalRecordCount":0,"Items":[]}).to_string()
+                }
+            }),
+        );
+    tokio::spawn(axum::serve(listener, routes).into_future());
+    Library::register(
+        &db,
+        Some(settings),
+        Some(dir.path().into()),
+        &metrics,
+        &mut scheduler,
+    )
+    .await?;
+    let manager = Manager::register(
+        db.clone(),
+        indexers::Settings::default(),
+        &metrics,
+        &mut scheduler,
+        None,
+        None,
+    )
+    .await?;
+    let id = MediaId::generate();
+    let title = TitleId::Media(id);
+    db.resolve_or_insert(&Title {
+        item: Item::Media(id, MediaKind::Movie),
+        audience: Audience::General,
+        anime: false,
+        metadata: Metadata {
+            title: "Film".into(),
+            ..Default::default()
+        },
+        external_ids: std::collections::BTreeSet::new(),
+    })
+    .await?;
+    db.request_media("request", "{}", &[id]).await?;
+    let mut file = crate::database::nzb::Title {
+        id,
+        season: None,
+        episode: None,
+        output: None,
+        stamp: None,
+    };
+    db.reserve_nzb("one", std::slice::from_ref(&file)).await?;
+    assert!(manager.playback_path(title).await?.is_none());
+    file.output = Some("crabber-one/video.mkv".into());
+    file.stamp = Some("verified".into());
+    db.update_nzb("one", "remote", "Completed", &[file]).await?;
+
+    let path = manager.playback_path(title).await?;
+    let watch = db
+        .library
+        .get()
+        .unwrap()
+        .lookup(&db, title, path.as_deref())
+        .await?
+        .unwrap();
+    assert!(watch.contains("id=right&"));
+    Ok(())
+}

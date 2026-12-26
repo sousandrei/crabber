@@ -1,5 +1,6 @@
 //! Durable, single-owner requests. Only the scheduler submits a matched download.
 mod dispatch;
+mod playback;
 mod rank;
 mod season;
 #[cfg(test)]

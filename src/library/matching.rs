@@ -98,8 +98,19 @@ impl Library {
             terms.push(stem.0.into());
         }
 
+        // Jellyfin can name a single-file movie after the download directory.
+        if kind == "Movie"
+            && let Some(folder) = managed.and_then(|path| path.rsplit(['/', '\\']).nth(1))
+            && !folder.eq_ignore_ascii_case("movies")
+        {
+            terms.push(folder.to_owned());
+        }
+        let mut searched = std::collections::BTreeSet::new();
         let mut path_match = None;
-        for term in terms.iter().filter(|v| !v.trim().is_empty()) {
+        for term in terms
+            .iter()
+            .filter(|v| !v.trim().is_empty() && searched.insert(v.to_lowercase()))
+        {
             for entry in client.candidates(kind, term).await? {
                 if !playable(&entry, kind) {
                     continue;
