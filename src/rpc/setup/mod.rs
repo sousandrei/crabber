@@ -2,7 +2,7 @@ mod settings;
 use buffa::MessageView as _;
 mod validate;
 use super::{
-    access::{administrator, database},
+    access::{administrator, database, identity},
     messages::crabber::v1 as api,
     services::crabber::v1::SetupService,
 };
@@ -54,6 +54,8 @@ impl State {
         let retention = api::RetentionPolicy::from(settings.retention);
         let status = api::GetSetupResponse {
             jellyfin_configured: settings.jellyfin.is_some(),
+            adult_enabled: settings.adult,
+            development_auth: cfg!(feature = "dev-auth"),
             torrents: settings.qbittorrent.is_some(),
             usenet: settings.sabnzbd.is_some(),
             retention: retention.into(),
@@ -173,6 +175,47 @@ impl SetupService for Service {
             .map_err(storage)?
             .is_some_and(|c| c.encrypted_account.is_some());
         Response::ok(status)
+    }
+
+    async fn list_indexers<'a>(
+        &'a self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, api::ListIndexersRequest>,
+    ) -> ServiceResult<impl Encodable<api::ListIndexersResponse> + Send + use<'a>> {
+        if !identity(&ctx)?.administrator {
+            return Err(ConnectError::permission_denied("Administrator required"));
+        }
+        let indexers = &ctx
+            .extensions()
+            .get::<Arc<Manager>>()
+            .ok_or_else(|| ConnectError::unavailable("Acquisition unavailable"))?
+            .indexers;
+        let refresh_failed = request.refresh && indexers.refresh().await.is_err();
+        let definitions = indexers
+            .catalog(request.language, request.category, request.supported)
+            .await
+            .into_iter()
+            .map(|d| api::CommunityIndexer {
+                supported: d.supported(),
+                blocker: d.blocker().map(|b| format!("{b:?}")),
+                id: d.id,
+                name: d.name,
+                language: d.language,
+                categories: d.categories,
+                access: d.access,
+                login_method: d.login_method,
+                modes: d.modes,
+                ..Default::default()
+            })
+            .collect();
+        let (configured_ids, flaresolverr_configured) = indexers.configured().await;
+        Response::ok(api::ListIndexersResponse {
+            definitions,
+            configured_ids,
+            refresh_failed,
+            flaresolverr_configured,
+            ..Default::default()
+        })
     }
 
     async fn connect_jellyfin<'a>(

@@ -7,6 +7,8 @@ service SetupService {
   rpc GetSetup(GetSetupRequest) returns (GetSetupResponse);
   // Only for installations with no Jellyfin URL. Returns an administrator session.
   rpc ConnectJellyfin(ConnectJellyfinRequest) returns (ConnectJellyfinResponse);
+  // List community definitions without contacting individual sites. Admin only.
+  rpc ListIndexers(ListIndexersRequest) returns (ListIndexersResponse);
   // Check effective settings without saving. Administrator only.
   rpc ValidateSetup(ValidateSetupRequest) returns (ValidateSetupResponse);
   // Recheck, persist and reload integrations. Sign in again after reload.
@@ -22,6 +24,8 @@ message GetSetupResponse {
   RetentionPolicy retention = 5;
   bool service_account_ready = 6;
   bool requester_only = 7;
+  bool adult_enabled = 8;
+  bool development_auth = 9;
 }
 
 message ConnectJellyfinRequest {
@@ -59,6 +63,9 @@ message SetupSettings {
   RetentionPolicy retention = 6;
   // By default, playback by anyone counts toward expiry.
   optional bool requester_only = 7;
+  optional bool adult_enabled = 8;
+  optional string flaresolverr_url = 9;
+  repeated string remove_sources = 10;
 }
 
 enum RetentionPolicy {
@@ -93,4 +100,31 @@ message IndexerSetup {
   optional string password = 6;
   optional string cookie = 7;
   bool flaresolverr = 8;
+}
+
+message ListIndexersRequest {
+  string language = 1;
+  string category = 2;
+  optional bool supported = 3;
+  // Refresh from the community archive. Failed updates preserve the previous catalog.
+  bool refresh = 4;
+}
+
+message ListIndexersResponse {
+  repeated CommunityIndexer definitions = 1;
+  repeated string configured_ids = 2;
+  bool refresh_failed = 3;
+  bool flaresolverr_configured = 4;
+}
+
+message CommunityIndexer {
+  string id = 1;
+  string name = 2;
+  string language = 3;
+  repeated string categories = 4;
+  string access = 5;
+  optional string login_method = 6;
+  repeated string modes = 7;
+  bool supported = 8;
+  optional string blocker = 9;
 }

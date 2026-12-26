@@ -139,6 +139,7 @@ async fn serve(deployment: Deployment, first: bool) -> Result<bool> {
         &outbound,
         settings.tmdb.key,
     )?;
+    discovery.set_adult_enabled(settings.adult);
     let metrics_routes = metrics::routes(registry);
     database::backup::register(&mut scheduler, path).await?;
 

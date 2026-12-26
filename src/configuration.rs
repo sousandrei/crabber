@@ -27,6 +27,8 @@ pub(crate) struct Settings {
     #[serde(default)]
     pub(crate) history: History,
     #[serde(default)]
+    pub(crate) adult: bool,
+    #[serde(default)]
     database: DatabaseSettings,
     #[serde(default)]
     pub(crate) server: Server,

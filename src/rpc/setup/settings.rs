@@ -69,7 +69,65 @@ pub(super) fn merge(
         set(deploy, &mut data, "sabnzbd", value)?;
     }
 
+    indexers(deploy, &mut data, input)?;
+    if let Some(value) = input.requester_only {
+        set(
+            deploy,
+            &mut data,
+            "history",
+            json!(if value { "requester" } else { "anyone" }),
+        )?;
+    }
+    let policy = match input.retention.as_known() {
+        Some(Policy::KeepEverything) => "keep_everything",
+        Some(Policy::Balanced) => "balanced",
+        Some(Policy::SaveSpace) => "save_space",
+        Some(Policy::Unspecified) => return Ok(data),
+        _ => return Err(ConnectError::invalid_argument("Unknown retention policy")),
+    };
+    set(deploy, &mut data, "retention", json!(policy))?;
+    Ok(data)
+}
+
+fn indexers(
+    deploy: &Deployment,
+    data: &mut Value,
+    input: &SetupSettings,
+) -> Result<(), ConnectError> {
     let mut seen = BTreeSet::new();
+    for removed in &input.remove_sources {
+        let id = removed.to_ascii_lowercase();
+        if deploy.locked(&format!("indexers.sources.{id}"))
+            || !seen.insert(id.clone())
+            || data
+                .get_mut("indexers")
+                .and_then(|i| i.get_mut("sources"))
+                .and_then(Value::as_object_mut)
+                .and_then(|s| s.remove(&id))
+                .is_none()
+        {
+            return Err(ConnectError::invalid_argument(
+                "Choose an existing editable indexer",
+            ));
+        }
+    }
+    if let Some(adult) = input.adult_enabled {
+        set(deploy, data, "adult", json!(adult))?;
+    }
+    if let Some(url) = &input.flaresolverr_url {
+        let parsed = url::Url::parse(url)
+            .map_err(|_| ConnectError::invalid_argument("Check FlareSolverr URL"))?;
+        if !matches!(parsed.scheme(), "http" | "https")
+            || !parsed.has_host()
+            || !parsed.username().is_empty()
+            || parsed.password().is_some()
+            || parsed.query().is_some()
+            || parsed.fragment().is_some()
+        {
+            return Err(ConnectError::invalid_argument("Check FlareSolverr URL"));
+        }
+        set(deploy, data, "indexers.flaresolverr", json!(url))?;
+    }
     for source in &input.sources {
         let id = source.id.to_ascii_lowercase();
         if id.is_empty()
@@ -94,23 +152,7 @@ pub(super) fn merge(
                 value[key] = json!(v);
             }
         }
-        set(deploy, &mut data, &format!("indexers.sources.{id}"), value)?;
+        set(deploy, data, &format!("indexers.sources.{id}"), value)?;
     }
-    if let Some(value) = input.requester_only {
-        set(
-            deploy,
-            &mut data,
-            "history",
-            json!(if value { "requester" } else { "anyone" }),
-        )?;
-    }
-    let policy = match input.retention.as_known() {
-        Some(Policy::KeepEverything) => "keep_everything",
-        Some(Policy::Balanced) => "balanced",
-        Some(Policy::SaveSpace) => "save_space",
-        Some(Policy::Unspecified) => return Ok(data),
-        _ => return Err(ConnectError::invalid_argument("Unknown retention policy")),
-    };
-    set(deploy, &mut data, "retention", json!(policy))?;
-    Ok(data)
+    Ok(())
 }

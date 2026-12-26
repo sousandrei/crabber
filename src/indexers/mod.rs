@@ -291,6 +291,13 @@ impl Indexers {
         Ok(())
     }
 
+    pub(crate) async fn configured(&self) -> (Vec<String>, bool) {
+        (
+            self.registry.read().await.configs.keys().cloned().collect(),
+            self.flaresolverr.is_some(),
+        )
+    }
+
     pub async fn catalog(
         &self,
         language: &str,
