@@ -23,7 +23,7 @@ async fn stream_delivers_pack_completion_and_replays_it_on_reconnect() -> anyhow
 
     let (client, _) = fixture(job.incomplete).await?;
     let mut runner = scheduler(&db);
-    let manager = Manager::register(db.clone(), Some(client), &mut runner)
+    let manager = Manager::register(db.clone(), Some(client), &mut runner, None)
         .await?
         .unwrap();
     let (stop_streams, shutdown) = watch::channel(());

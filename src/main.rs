@@ -63,7 +63,7 @@ async fn run(deployment: Deployment) -> Result<()> {
     })?;
 
     let path = deployment.path.clone();
-    let settings = deployment.resolve(database.shared_settings().await?)?;
+    let mut settings = deployment.resolve(database.shared_settings().await?)?;
     logging::init(settings.logging)?;
 
     let mut registry = metrics::registry();
@@ -73,11 +73,13 @@ async fn run(deployment: Deployment) -> Result<()> {
     let database = Arc::new(database);
     let mut scheduler = scheduler::Scheduler::new(database.clone(), job_metrics);
     let outbound = crabber_http::Metrics::register(&mut registry);
+    let mapping = settings.qbittorrent.as_mut().and_then(|q| q.paths.take());
     let client = settings
         .qbittorrent
         .map(|config| config.client(&outbound))
         .transpose()?;
-    let torrents = torrents::Manager::register(database.clone(), client, &mut scheduler).await?;
+    let torrents =
+        torrents::Manager::register(database.clone(), client, &mut scheduler, mapping).await?;
 
     let discovery = discovery::Discovery::register(
         database.clone(),

@@ -9,6 +9,7 @@ pub(crate) enum Stage {
     Managed,
 }
 
+#[derive(Clone)]
 pub(crate) struct Job {
     pub id: String,
     pub hash: String,

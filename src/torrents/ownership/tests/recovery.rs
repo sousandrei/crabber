@@ -41,7 +41,7 @@ async fn restarted_stall_reannounces_once_then_preserves_the_original_transfer()
 
     let db = Arc::new(Database::open(&path).await?);
     let mut runner = scheduler(&db);
-    let manager = Manager::register(db.clone(), Some(serve(routes).await?), &mut runner)
+    let manager = Manager::register(db.clone(), Some(serve(routes).await?), &mut runner, None)
         .await?
         .unwrap();
     let mut viewer = manager.observe(View::Downloads).await?;

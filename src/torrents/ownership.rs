@@ -1,9 +1,12 @@
-use std::sync::Arc;
+mod paths;
 mod removal;
 mod storage;
 #[cfg(test)]
 mod tests;
 
+use std::sync::Arc;
+
+use paths::Roots;
 use qbittorrent::{Client, Destination, Metadata, Start};
 use uuid::Uuid;
 
@@ -24,6 +27,7 @@ pub struct Manager {
     client: Client,
     jobs: Jobs,
     progress: Tracker,
+    roots: Roots,
 }
 
 impl Manager {
@@ -31,7 +35,10 @@ impl Manager {
         db: Arc<Database>,
         client: Option<Client>,
         scheduler: &mut Scheduler,
+        mapping: Option<super::settings::Mapping>,
     ) -> Result<Option<Self>, Error> {
+        let roots = Roots::new(mapping)?;
+        let paths = roots.clone();
         let database = db.clone();
         let configured = client.clone();
         let progress =
@@ -39,6 +46,7 @@ impl Manager {
         let tracker = progress.clone();
         let checks = scheduler.jobs(KIND);
         let jobs = scheduler.register(KIND, move |hash| {
+            let paths = paths.clone();
             let checks = checks.clone();
             let tracker = tracker.clone();
             let db = database.clone();
@@ -53,8 +61,8 @@ impl Manager {
                     } else if let Some(job) = db.torrent(&hash).await? {
                         if db.removal_pending(&job.id).await? {
                             tracker.forget(&hash, &job.id).await;
-                            removal::cleanup(&db, &client, &job).await?;
-                        } else if !reconcile(&db, &client, &hash).await? {
+                            removal::cleanup(&db, &client, &job, &paths).await?;
+                        } else if !reconcile(&db, &client, &hash, &paths).await? {
                             tracker.forget(&hash, &job.id).await;
                         } else if let Some(job) = db.torrent(&hash).await? {
                             tracker.track(job, false).await?;
@@ -89,6 +97,7 @@ impl Manager {
             client,
             jobs,
             progress,
+            roots,
         }))
     }
 
@@ -118,7 +127,7 @@ impl Manager {
     /// # Errors
     /// Reports duplicate reservations, storage failures or client errors.
     pub async fn submit(&self, plan: Plan, media_root: &str) -> Result<String, Error> {
-        let (job, files) = plan.record(media_root)?;
+        let (job, files) = plan.record(self.roots.remote(media_root)?)?;
         if !self.db.reserve_torrent(&job, &files).await? {
             return Err(Error::Reserved);
         }
@@ -228,10 +237,16 @@ async fn audit(db: &Database, checks: &Jobs) -> Result<(), Error> {
     Ok(())
 }
 
-async fn reconcile(db: &Database, client: &Client, hash: &str) -> Result<bool, Error> {
+async fn reconcile(
+    db: &Database,
+    client: &Client,
+    hash: &str,
+    roots: &Roots,
+) -> Result<bool, Error> {
     let Some(mut job) = db.torrent(hash).await? else {
         return Ok(false);
     };
+    let local = roots.local(&job)?;
     let Some(remote) = client.lookup(hash).await? else {
         // Only a successful hash lookup can release a failed reservation.
         // Confirmed transfers retain ownership of any files left on disk.
@@ -239,7 +254,8 @@ async fn reconcile(db: &Database, client: &Client, hash: &str) -> Result<bool, E
             db.cancel_pending_torrent(&job.id).await?;
         } else {
             let files = db.torrent_files(&job.id).await?;
-            if storage::absent(&job, &files, false).await? && client.lookup(hash).await?.is_none() {
+            if storage::absent(&local, &files, false).await? && client.lookup(hash).await?.is_none()
+            {
                 db.finish_torrent(&job.id, false).await?;
             }
         }
@@ -259,7 +275,7 @@ async fn reconcile(db: &Database, client: &Client, hash: &str) -> Result<bool, E
         client.set_tag(hash, TAG, true).await?;
     }
     if job.stage == Stage::Managed {
-        removal::refresh_manifest(db, client, &job, remote.state.ends_with("UP")).await?;
+        removal::refresh_manifest(db, client, &job, &local, remote.state.ends_with("UP")).await?;
         return Ok(true);
     }
     if matches!(remote.state.as_str(), "checkingResumeData" | "checkingDL") {

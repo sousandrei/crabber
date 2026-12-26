@@ -36,7 +36,7 @@ async fn record_complete(db: &Database, job: &Job) -> anyhow::Result<()> {
             .route("/api/v2/torrents/files", get(async move || files)),
     )
     .await?;
-    reconcile(db, &client, HASH).await?;
+    reconcile(db, &client, HASH, &Roots::default()).await?;
     Ok(())
 }
 
@@ -52,7 +52,7 @@ async fn confirmed_pack_cleanup_survives_restart_and_preserves_unrelated_files()
     std::fs::write(shows.join("unrelated.mkv"), b"keep")?;
 
     let mut runner = scheduler(&db);
-    let manager = Manager::register(db.clone(), Some(missing_client().await?), &mut runner)
+    let manager = Manager::register(db.clone(), Some(missing_client().await?), &mut runner, None)
         .await?
         .unwrap();
     assert_eq!(manager.removal_preview(&job.id).await?, [ids[1], ids[0]]);
@@ -69,7 +69,7 @@ async fn confirmed_pack_cleanup_survives_restart_and_preserves_unrelated_files()
 
     let db = Arc::new(Database::open(&path).await?);
     let mut runner = scheduler(&db);
-    let manager = Manager::register(db.clone(), Some(missing_client().await?), &mut runner)
+    let manager = Manager::register(db.clone(), Some(missing_client().await?), &mut runner, None)
         .await?
         .unwrap();
     let (stop, rx) = tokio::sync::oneshot::channel();
@@ -100,16 +100,20 @@ async fn external_removal_never_clears_intent_or_treats_offline_storage_as_absen
     let (job, ids) = pack(&db, dir.path()).await?;
     record_complete(&db, &job).await?;
     let client = missing_client().await?;
-    reconcile(&db, &client, HASH).await?;
+    reconcile(&db, &client, HASH, &Roots::default()).await?;
     assert!(db.torrent(HASH).await?.is_some());
 
     let shows = Path::new(&job.completed);
     let offline = dir.path().join("offline");
     std::fs::rename(shows, &offline)?;
-    assert!(reconcile(&db, &client, HASH).await.is_err());
+    assert!(
+        reconcile(&db, &client, HASH, &Roots::default())
+            .await
+            .is_err()
+    );
     std::fs::create_dir(shows)?;
     assert!(matches!(
-        reconcile(&db, &client, HASH).await,
+        reconcile(&db, &client, HASH, &Roots::default()).await,
         Err(Error::UnsafeOutput)
     ));
     std::fs::remove_dir(shows)?;
@@ -117,7 +121,7 @@ async fn external_removal_never_clears_intent_or_treats_offline_storage_as_absen
     std::fs::rename(&offline, shows)?;
     std::fs::remove_file(shows.join("renamed.mkv"))?;
     std::fs::remove_file(shows.join("S01E01.mkv"))?;
-    reconcile(&db, &client, HASH).await?;
+    reconcile(&db, &client, HASH, &Roots::default()).await?;
     assert!(db.torrent(HASH).await?.is_none());
     for id in ids {
         assert!(db.wanted_without_transfer(id).await?);
@@ -140,11 +144,35 @@ async fn stale_identity_blocks_cleanup_even_if_replacement_has_the_same_length()
     std::fs::write(&file, [3; 10])?;
     let client = missing_client().await?;
     assert!(matches!(
-        super::super::removal::cleanup(&db, &client, &job).await,
+        super::super::removal::cleanup(&db, &client, &job, &Roots::default()).await,
         Err(Error::UnsafeOutput)
     ));
     assert_eq!(std::fs::read(file)?, [3; 10]);
     assert!(db.removal_pending(&job.id).await?);
     db.close().await;
+    Ok(())
+}
+
+#[test]
+fn mapped_storage_rejects_lookalike_roots_and_mixed_job_paths() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let local = dir.path().to_str().unwrap();
+    let roots = Roots::new(Some(crate::torrents::settings::Mapping {
+        local: local.to_owned(),
+        remote: "/data/".into(),
+    }))?;
+    let (mut job, _) =
+        plan(MediaId::generate(), MediaId::generate())?.record(roots.remote(local)?)?;
+    assert_eq!(
+        Path::new(&roots.local(&job)?.completed),
+        dir.path().join("shows")
+    );
+
+    assert!(roots.remote(&format!("{local}/other")).is_err());
+    job.completed = "/data-other/shows".into();
+    assert!(roots.local(&job).is_err());
+    job.completed = "/data/shows".into();
+    job.incomplete = "/data/incomplete/another-job".into();
+    assert!(roots.local(&job).is_err());
     Ok(())
 }

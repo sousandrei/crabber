@@ -6,6 +6,7 @@ use serde::{Deserialize, Deserializer, de};
 pub(crate) struct Settings {
     #[serde(deserialize_with = "crate::configuration::text")]
     url: String,
+    pub(crate) paths: Option<Mapping>,
     #[serde(default, deserialize_with = "optional_text")]
     key: Option<String>,
     #[serde(default, deserialize_with = "optional_text")]
@@ -73,4 +74,11 @@ impl Settings {
         };
         Ok(Client::new(&self.url, credentials, metrics)?.with_seeding(self.seeding))
     }
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Mapping {
+    pub local: String,
+    pub remote: String,
 }

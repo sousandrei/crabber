@@ -48,7 +48,7 @@ async fn lost_add_response_is_recovered_by_the_scheduler_without_a_second_add() 
         .route("/api/v2/torrents/info", get(async || "[]"))
         .route("/api/v2/torrents/add", add);
     let mut runner = scheduler(&db);
-    let manager = Manager::register(db.clone(), Some(serve(app).await?), &mut runner)
+    let manager = Manager::register(db.clone(), Some(serve(app).await?), &mut runner, None)
         .await?
         .unwrap();
     assert!(manager.submit(plan, "/data").await.is_err());
@@ -61,7 +61,7 @@ async fn lost_add_response_is_recovered_by_the_scheduler_without_a_second_add() 
     let db = Arc::new(Database::open(&path).await?);
     let (client, log) = fixture(pending.incomplete).await?;
     let mut runner = scheduler(&db);
-    Manager::register(db.clone(), Some(client), &mut runner).await?;
+    Manager::register(db.clone(), Some(client), &mut runner, None).await?;
     let (stop, rx) = tokio::sync::oneshot::channel();
     let worker = tokio::spawn(runner.run(rx));
     tokio::time::timeout(std::time::Duration::from_secs(5), async {
@@ -231,17 +231,21 @@ async fn recovery_requires_the_reserved_paths_and_does_not_resume_a_manual_pause
 
     let db = Database::open(&path).await?;
     let (different, log) = fixture("/elsewhere".into()).await?;
-    assert!(reconcile(&db, &different, HASH).await.is_err());
+    assert!(
+        reconcile(&db, &different, HASH, &Roots::default())
+            .await
+            .is_err()
+    );
     assert_eq!(db.torrent(HASH).await?.unwrap().stage, Stage::Pending);
     assert_eq!(log.lock().unwrap().len(), 0);
 
     let (client, log) = fixture(job.incomplete).await?;
     clean_tags(&db, &client).await?;
     assert!(db.torrent(OTHER).await?.is_none());
-    reconcile(&db, &client, HASH).await?;
+    reconcile(&db, &client, HASH, &Roots::default()).await?;
     assert_eq!(db.torrent(HASH).await?.unwrap().stage, Stage::Managed);
     // The client now reports the same stopped state but the start has already happened.
-    reconcile(&db, &client, HASH).await?;
+    reconcile(&db, &client, HASH, &Roots::default()).await?;
     assert_eq!(
         *log.lock().unwrap(),
         [

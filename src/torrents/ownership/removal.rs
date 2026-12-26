@@ -57,6 +57,7 @@ pub(super) async fn refresh_manifest(
     db: &Database,
     client: &Client,
     job: &Job,
+    local: &Job,
     complete: bool,
 ) -> Result<(), Error> {
     let manifest = client.manifest(&job.hash).await?;
@@ -76,7 +77,7 @@ pub(super) async fn refresh_manifest(
         }
         if complete && saved.title.is_some() {
             let previous = saved.stamp.clone();
-            storage::capture(job, saved).await?;
+            storage::capture(local, saved).await?;
             changed |= previous != saved.stamp;
         }
     }
@@ -86,23 +87,29 @@ pub(super) async fn refresh_manifest(
     Ok(())
 }
 
-pub(super) async fn cleanup(db: &Database, client: &Client, job: &Job) -> Result<(), Error> {
+pub(super) async fn cleanup(
+    db: &Database,
+    client: &Client,
+    job: &Job,
+    roots: &super::Roots,
+) -> Result<(), Error> {
+    let local = roots.local(job)?;
     // Completion or a rename can race the user's confirmation.
     if let Some(remote) = client.lookup(&job.hash).await? {
         if !remote.matches_destination(&destination(job)) {
             return Err(Error::UnsafeOutput);
         }
-        refresh_manifest(db, client, job, remote.state.ends_with("UP")).await?;
+        refresh_manifest(db, client, job, &local, remote.state.ends_with("UP")).await?;
     }
     if db.shared_output(job).await? {
         return Err(Error::UnsafeOutput);
     }
     let files = db.torrent_files(&job.id).await?;
-    storage::preflight(job, &files).await?;
+    storage::preflight(&local, &files).await?;
     let expected = metadata(job, &files)?;
     client.remove(&expected, destination(job)).await?;
 
-    if storage::absent(job, &files, true).await? {
+    if storage::absent(&local, &files, true).await? {
         db.finish_torrent(&job.id, true).await?;
     }
     Ok(())
