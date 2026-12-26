@@ -45,6 +45,9 @@ pub(super) struct Storage {
 }
 
 impl Storage {
+    pub fn folder(&self) -> &Path {
+        &self.local
+    }
     pub fn new(settings: &Settings) -> Result<Self, Error> {
         let local = &settings.complete;
         if !local.is_absolute() || local.components().any(|c| c == Component::ParentDir) {

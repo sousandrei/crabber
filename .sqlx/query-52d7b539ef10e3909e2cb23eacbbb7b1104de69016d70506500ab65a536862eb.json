@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO acquisitions(id, request, progress) VALUES (?,?,'{}')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "52d7b539ef10e3909e2cb23eacbbb7b1104de69016d70506500ab65a536862eb"
+}

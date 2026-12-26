@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE acquisitions SET reserved=0\n             WHERE id=? AND reserved>0",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "dc952ae3e08fa0542dc2d4a990ba9ad86d4c32c90b772b926018b85a97dc171b"
+}

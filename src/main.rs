@@ -1,6 +1,8 @@
+pub mod acquisition;
 mod configuration;
 mod database;
 pub mod discovery;
+pub mod indexers;
 mod logging;
 pub mod media;
 mod metrics;
@@ -87,6 +89,16 @@ async fn run(deployment: Deployment) -> Result<()> {
         settings.sabnzbd,
         &outbound,
         &mut scheduler,
+    )
+    .await?;
+
+    acquisition::Manager::register(
+        database.clone(),
+        settings.indexers,
+        &outbound,
+        &mut scheduler,
+        torrents.clone(),
+        usenet.clone(),
     )
     .await?;
 

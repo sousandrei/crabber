@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT archive FROM indexer_catalog WHERE id=1",
+  "describe": {
+    "columns": [
+      {
+        "name": "archive",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "indexer_catalog",
+            "name": "archive"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "022d49c7e93f1291cc8afb9c6e17eef1570b0b2c5f60d2c3a659d527f36f0eaa"
+}

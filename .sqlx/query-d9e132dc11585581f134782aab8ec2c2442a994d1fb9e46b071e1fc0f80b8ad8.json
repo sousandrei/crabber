@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE nzb_jobs SET removing=1\n             WHERE id=? AND removing=0 AND state IN ('Completed','Needs replacement')\n             AND EXISTS(SELECT 1 FROM nzb_titles n\n             JOIN acquisition_titles a USING(title_id)\n             WHERE n.job_id=? AND a.acquisition_id=?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "d9e132dc11585581f134782aab8ec2c2442a994d1fb9e46b071e1fc0f80b8ad8"
+}

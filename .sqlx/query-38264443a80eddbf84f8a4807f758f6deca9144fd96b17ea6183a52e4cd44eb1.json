@@ -1,0 +1,45 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT request, progress,\n                      (SELECT COUNT(*) FROM acquisition_titles WHERE acquisition_id=?) AS \"count!: i64\"\n                 FROM acquisitions WHERE id=?",
+  "describe": {
+    "columns": [
+      {
+        "name": "request",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "acquisitions",
+            "name": "request"
+          }
+        }
+      },
+      {
+        "name": "progress",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "acquisitions",
+            "name": "progress"
+          }
+        }
+      },
+      {
+        "name": "count!: i64",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "38264443a80eddbf84f8a4807f758f6deca9144fd96b17ea6183a52e4cd44eb1"
+}

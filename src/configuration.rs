@@ -29,6 +29,8 @@ pub(crate) struct Settings {
     pub(crate) logging: Logging,
     #[serde(default)]
     pub(crate) tmdb: TmdbSettings,
+    #[serde(default)]
+    pub(crate) indexers: crate::indexers::Settings,
     pub(crate) sabnzbd: Option<crate::usenet::Settings>,
     pub(crate) qbittorrent: Option<crate::torrents::Settings>,
 }

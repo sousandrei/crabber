@@ -24,13 +24,37 @@ const AUDIT: &str = "audit";
 #[derive(Clone)]
 pub struct Manager {
     db: Arc<Database>,
-    client: Client,
+    pub(crate) client: Client,
     jobs: Jobs,
     progress: Tracker,
     roots: Roots,
 }
 
 impl Manager {
+    pub(crate) async fn confirms(&self, hash: &str, id: &str, status: (bool, u64)) -> bool {
+        let Ok(Some(job)) = self.db.torrent(hash).await else {
+            return false;
+        };
+        job.id == id
+            && self.replaceable(hash).await == Some(status)
+            && self
+                .client
+                .unchanged(hash, destination(&job), status.0, status.1)
+                .await
+                .unwrap_or(false)
+    }
+
+    pub(crate) async fn replaceable(&self, hash: &str) -> Option<(bool, u64)> {
+        self.progress.selection_status(hash).await
+    }
+
+    pub(crate) async fn retire(&self, hash: &str, id: &str) -> sqlx::Result<()> {
+        self.progress.forget(hash, id).await;
+        self.jobs
+            .schedule(hash, time::OffsetDateTime::now_utc(), None)
+            .await
+    }
+
     pub(crate) async fn register(
         db: Arc<Database>,
         client: Option<Client>,
@@ -45,8 +69,10 @@ impl Manager {
             Tracker::register(db.clone(), scheduler, client.clone(), scheduler.jobs(KIND));
         let tracker = progress.clone();
         let checks = scheduler.jobs(KIND);
+        let acquisitions = scheduler.jobs("acquisition");
         let jobs = scheduler.register(KIND, move |hash| {
             let paths = paths.clone();
+            let acquisitions = acquisitions.clone();
             let checks = checks.clone();
             let tracker = tracker.clone();
             let db = database.clone();
@@ -59,6 +85,11 @@ impl Manager {
                     } else if hash == AUDIT {
                         audit(&db, &checks).await?;
                     } else if let Some(job) = db.torrent(&hash).await? {
+                        let title = db
+                            .torrent_files(&job.id)
+                            .await?
+                            .into_iter()
+                            .find_map(|f| f.title);
                         if db.removal_pending(&job.id).await? {
                             tracker.forget(&hash, &job.id).await;
                             removal::cleanup(&db, &client, &job, &paths).await?;
@@ -66,6 +97,12 @@ impl Manager {
                             tracker.forget(&hash, &job.id).await;
                         } else if let Some(job) = db.torrent(&hash).await? {
                             tracker.track(job, false).await?;
+                        }
+                        if db.torrent(&hash).await?.is_none()
+                            && let Some(title) = title
+                            && let Some(id) = db.request_for(title).await?
+                        {
+                            acquisitions.enqueue(&id).await?;
                         }
                     }
                 }

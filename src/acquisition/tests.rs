@@ -1,0 +1,171 @@
+use super::*;
+use axum::{Router, http::Uri, routing::get};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+pub(crate) async fn source(
+    kind: &str,
+    payload: Vec<u8>,
+    title: &str,
+) -> anyhow::Result<(indexers::Settings, Arc<AtomicUsize>)> {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let endpoint = format!("http://{}/api", listener.local_addr()?);
+    let count = Arc::new(AtomicUsize::new(0));
+    let calls = count.clone();
+    let xml = format!(
+        r#"<rss xmlns:newznab="urn:test"><channel>
+    <item><title>Fixture.S01.1080p.HDCAM</title><enclosure url="/ignored" length="12"/></item>
+    <item><title>{title}</title><enclosure url="/payload" length="49152"/></item></channel></rss>"#
+    );
+    let caps = r#"<caps><searching><tv-search available="yes" supportedParams="q,season,ep"/></searching></caps>"#;
+    let api = move |uri: Uri| {
+        let params: BTreeMap<_, _> = url::form_urlencoded::parse(uri.query().unwrap().as_bytes())
+            .into_owned()
+            .collect();
+        let xml = xml.clone();
+        let calls = calls.clone();
+
+        async move {
+            assert_eq!(params["apikey"], "fixture");
+            match params["t"].as_str() {
+                "caps" => caps.to_string(),
+                "tvsearch" => {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    assert_eq!(params["season"], "1");
+                    xml
+                }
+                _ => panic!("unexpected query"),
+            }
+        }
+    };
+    let routes = Router::new()
+        .route("/api", get(api))
+        .route("/payload", get(move || async move { payload }));
+    tokio::spawn(axum::serve(listener, routes).into_future());
+    let config = serde_json::from_value(
+        serde_json::json!({"sources":{"fixture":{"kind":kind,"key":"fixture","url":endpoint}}}),
+    )?;
+    Ok((config, count))
+}
+
+pub(crate) fn request(ids: &[MediaId]) -> Request {
+    Request {
+        query: Query {
+            title: "Fixture".into(),
+            season: Some(1),
+            episode: (ids.len() == 1).then_some(1),
+            category: 5000,
+            ..Query::default()
+        },
+        titles: ids
+            .iter()
+            .enumerate()
+            .map(|(i, id)| (*id, Some(u32::try_from(i + 1).unwrap())))
+            .collect(),
+        quality: Quality::FullHd,
+        preferred: None,
+        availability: Availability::AcceptLower,
+        language: None,
+    }
+}
+
+#[tokio::test]
+async fn viewers_share_one_normalized_search_and_credentials_survive_restart() -> anyhow::Result<()>
+{
+    let dir = tempfile::tempdir()?;
+    let db = Arc::new(Database::open(&dir.path().join("db")).await?);
+    let mut registry = crate::metrics::registry();
+    let mut scheduler = Scheduler::new(
+        db.clone(),
+        crate::scheduler::SchedulerMetrics::register(&mut registry),
+    );
+    let metrics = crabber_http::Metrics::register(&mut registry);
+    let (mut config, calls) = source("nzbgeek", vec![], "Fixture.S01E01.1080p.WEB-DL").await?;
+    let source = config.sources.remove("fixture").unwrap();
+    let indexers = Indexers::register(db.clone(), config, &metrics, &mut scheduler).await?;
+    indexers.save("fixture", source).await?;
+    let req = request(&[MediaId::generate()]);
+    let mut query = req.query.clone();
+    query.title = "  FIXTURE ".into();
+    let (a, b) = tokio::join!(
+        indexers.search(req.query.clone(), &[Protocol::Usenet]),
+        indexers.search(query, &[Protocol::Usenet])
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert_eq!(a.releases.len(), b.releases.len());
+    assert_eq!(rank::rank(&req, a.releases, &[], &[]).len(), 1);
+
+    let mut scheduler = Scheduler::new(
+        db.clone(),
+        crate::scheduler::SchedulerMetrics::register(&mut crate::metrics::registry()),
+    );
+    let restored = Indexers::register(
+        db.clone(),
+        indexers::Settings::default(),
+        &metrics,
+        &mut scheduler,
+    )
+    .await?;
+    assert_eq!(
+        restored
+            .search(req.query.clone(), &[Protocol::Usenet])
+            .await
+            .releases
+            .len(),
+        2
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    db.close().await;
+    Ok(())
+}
+
+#[test]
+fn rejects_partial_episode_coverage() {
+    let request = Request {
+        query: Query {
+            title: "Fixture".into(),
+            season: Some(1),
+            episode: Some(3),
+            ..Query::default()
+        },
+        titles: vec![(MediaId::generate(), Some(4))],
+        quality: Quality::FullHd,
+        preferred: None,
+        availability: Availability::Upgrade,
+        language: None,
+    };
+    assert!(!request.valid());
+}
+
+#[tokio::test]
+async fn simultaneous_reservations_cannot_overcommit_and_removal_releases_space()
+-> anyhow::Result<()> {
+    use crate::media::{Audience, Item, MediaKind, Title};
+    let temp = tempfile::tempdir()?;
+    let db = Database::open(&temp.path().join("db")).await?;
+    for key in ["a", "b"] {
+        let id = MediaId::generate();
+        db.resolve_or_insert(&Title {
+            item: Item::Media(id, MediaKind::Movie),
+            audience: Audience::General,
+            anime: false,
+            metadata: crate::media::Metadata {
+                title: key.into(),
+                ..Default::default()
+            },
+            external_ids: std::collections::BTreeSet::new(),
+        })
+        .await?;
+        assert!(db.request_media(key, "{}", &[id]).await?);
+    }
+    let (a, b) = tokio::try_join!(
+        db.reserve_space("a", 80, 100, "{}", None),
+        db.reserve_space("b", 80, 100, "{}", None)
+    )?;
+    assert!(matches!((a, b), (100, 20) | (20, 100)));
+    let (winner, other) = if a == 100 { ("a", "b") } else { ("b", "a") };
+    assert!(db.cancel_request(winner).await?);
+    assert_eq!(db.reserve_space(other, 80, 100, "{}", None).await?, 100);
+    assert!(db.reserve_space(winner, 1, 100, "{}", None).await.is_err());
+    db.close().await;
+    Ok(())
+}

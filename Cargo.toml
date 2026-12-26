@@ -49,12 +49,14 @@ ignored = ["buffa"]
 # Crabber crates
 crabber-http.workspace = true
 anilist = { version = "0.1.0", path = "crates/anilist" }
+cardigann = { version = "0.1.0", path = "crates/cardigann" }
 qbittorrent = { version = "0.1.0", path = "crates/qbittorrent" }
 radarr = { version = "0.1.0", path = "crates/radarr" }
 sabnzbd = { version = "0.1.0", path = "crates/sabnzbd" }
 skyhook = { version = "0.1.0", path = "crates/skyhook" }
 tmdb = { version = "0.1.0", path = "crates/tmdb" }
 whisparr = { version = "0.1.0", path = "crates/whisparr" }
+znab = { version = "0.1.0", path = "crates/znab" }
 
 # Async runtime
 tokio = { workspace = true, features = ["fs", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
@@ -77,12 +79,15 @@ buffa = { version = "0.9", features = ["json"] }
 
 # Storage
 file-id = { version = "0.2.3", features = ["serde"] }
+fs2 = "0.4.3"
+ring = "0.17.14"
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate", "time"] }
 rusqlite = { version = "0.43", default-features = false, features = ["backup"] }
 tempfile = "3"
 
 # Data types and serialization
 regex = "1.13.2"
+url.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 time = { workspace = true, features = ["serde"] }

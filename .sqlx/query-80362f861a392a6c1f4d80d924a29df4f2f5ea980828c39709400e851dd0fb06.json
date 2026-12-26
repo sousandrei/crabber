@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id,encrypted FROM indexer_settings",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "indexer_settings",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "encrypted",
+        "ordinal": 1,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "indexer_settings",
+            "name": "encrypted"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "80362f861a392a6c1f4d80d924a29df4f2f5ea980828c39709400e851dd0fb06"
+}

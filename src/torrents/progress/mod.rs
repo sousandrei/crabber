@@ -26,12 +26,24 @@ const KIND: &str = "torrent_progress";
 pub(super) struct Tracker {
     db: Arc<Database>,
     recovery: Jobs,
+    acquisitions: Jobs,
     state: Arc<Mutex<State>>,
     jobs: Jobs,
     changes: watch::Sender<()>,
 }
 
 impl Tracker {
+    pub async fn selection_status(&self, hash: &str) -> Option<(bool, u64)> {
+        let state = self.state.lock().await;
+        if state.unavailable || state.disk_full {
+            return None;
+        }
+        let transfer = state.transfers.get(hash)?;
+        let p = transfer.progress.as_ref()?;
+        let completed = p.torrent.state.ends_with("UP");
+        (completed || transfer.clock.status(p).0).then_some((completed, p.amount_left))
+    }
+
     pub async fn completed(&self, view: View) -> Vec<String> {
         self.state
             .lock()
@@ -65,6 +77,7 @@ impl Tracker {
         let tracker = Self {
             db,
             recovery: scheduler.jobs(recovery::KIND),
+            acquisitions: scheduler.jobs("acquisition"),
             state: Arc::default(),
             jobs: scheduler.jobs(KIND),
             changes: watch::channel(()).0,
@@ -120,6 +133,7 @@ impl Tracker {
         state.transfers.insert(
             job.hash.clone(),
             Transfer {
+                last_space: None,
                 clock,
                 job,
                 titles,

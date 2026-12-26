@@ -1,0 +1,231 @@
+//! Durable, single-owner requests. Only the scheduler submits a matched download.
+mod dispatch;
+mod rank;
+#[cfg(test)]
+pub(crate) mod tests;
+use crate::{
+    Database,
+    indexers::{self, Indexers},
+    media::MediaId,
+    scheduler::{Jobs, Scheduler},
+    torrents::{self, Episode, Wanted},
+    usenet,
+};
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeMap, sync::Arc};
+use time::OffsetDateTime;
+use znab::{Protocol, Query};
+
+#[derive(Default, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Debug)]
+pub enum Quality {
+    Hd,
+    #[default]
+    FullHd,
+    Uhd,
+    Max,
+}
+
+#[derive(Default, Serialize, Deserialize, PartialEq, Eq, Clone, Copy)]
+pub enum Availability {
+    Strict,
+    #[default]
+    AcceptLower,
+    Upgrade,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Request {
+    pub query: Query,
+    /// One movie or the exact episode numbers covered by the request.
+    pub titles: Vec<(MediaId, Option<u32>)>,
+    pub language: Option<String>,
+    pub preferred: Option<Protocol>,
+    pub quality: Quality,
+    pub availability: Availability,
+}
+
+impl Request {
+    fn episodes(&self) -> BTreeMap<Episode, MediaId> {
+        self.titles
+            .iter()
+            .filter_map(|(id, number)| {
+                Some((
+                    Episode {
+                        season: self.query.season?,
+                        number: (*number)?,
+                    },
+                    *id,
+                ))
+            })
+            .collect()
+    }
+    fn valid(&self) -> bool {
+        if self.query.title.trim().is_empty() || self.titles.is_empty() {
+            return false;
+        }
+        if self.query.season.is_none() {
+            self.query.episode.is_none() && self.titles.len() == 1 && self.titles[0].1.is_none()
+        } else {
+            self.episodes().len() == self.titles.len()
+                && self
+                    .query
+                    .episode
+                    .is_none_or(|ep| self.titles.len() == 1 && self.titles[0].1 == Some(ep))
+        }
+    }
+}
+
+#[derive(Default, Serialize, Deserialize, Clone)]
+#[serde(default)]
+pub struct Progress {
+    pub quality: Option<Quality>,
+    pub shortage: Option<(u64, u64)>,
+    pub incomplete_search: bool,
+    current: Option<String>,
+    failed: Vec<String>,
+    target_only: bool,
+    retries: u8,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("invalid or duplicate request")]
+    Invalid,
+    #[error("no compatible download client or media path")]
+    Client,
+    #[error("download submission requires reconciliation")]
+    Pending,
+    #[error("cannot read free space")]
+    Storage,
+    #[error(transparent)]
+    Database(#[from] sqlx::Error),
+    #[error(transparent)]
+    Indexers(#[from] indexers::Error),
+    #[error("invalid acquisition state")]
+    State(#[from] serde_json::Error),
+}
+
+pub struct Manager {
+    db: Arc<Database>,
+    pub indexers: Arc<Indexers>,
+    jobs: Jobs,
+    torrents: Option<torrents::Manager>,
+    usenet: Option<usenet::Manager>,
+    media: Option<String>,
+    codecs: Vec<String>,
+    audio: Vec<String>,
+    dispatch: tokio::sync::Mutex<()>,
+}
+
+impl Manager {
+    pub(crate) async fn register(
+        db: Arc<Database>,
+        mut settings: indexers::Settings,
+        metrics: &crabber_http::Metrics,
+        scheduler: &mut Scheduler,
+        torrents: Option<torrents::Manager>,
+        usenet: Option<usenet::Manager>,
+    ) -> Result<Arc<Self>, Error> {
+        let media = settings.media.take();
+        if media
+            .as_deref()
+            .is_some_and(|p| !std::path::Path::new(p).is_absolute())
+        {
+            return Err(Error::Client);
+        }
+        let codecs = std::mem::take(&mut settings.codecs);
+        let audio = std::mem::take(&mut settings.audio);
+        let indexers = Indexers::register(db.clone(), settings, metrics, scheduler).await?;
+        let manager = Arc::new(Self {
+            db,
+            indexers,
+            torrents,
+            usenet,
+            media,
+            codecs,
+            audio,
+            jobs: scheduler.jobs("acquisition"),
+            dispatch: tokio::sync::Mutex::new(()),
+        });
+        let worker = manager.clone();
+        scheduler.register("acquisition", move |id| {
+            let worker = worker.clone();
+            async move {
+                worker.reconcile(&id).await?;
+                Ok(())
+            }
+        });
+        for id in manager.db.requests().await? {
+            manager.jobs.enqueue(&id).await?;
+        }
+        Ok(manager)
+    }
+
+    /// # Errors
+    /// Invalid coverage, duplicate selection or scheduling failure.
+    pub async fn request(&self, request: &Request) -> Result<String, Error> {
+        if !request.valid() {
+            return Err(Error::Invalid);
+        }
+        if self.protocols().is_empty() {
+            return Err(Error::Client);
+        }
+        let id = uuid::Uuid::now_v7().to_string();
+        let titles: Vec<_> = request.titles.iter().map(|t| t.0).collect();
+        if !self
+            .db
+            .request_media(&id, &serde_json::to_string(request)?, &titles)
+            .await?
+        {
+            return Err(Error::Invalid);
+        }
+        self.jobs.enqueue(&id).await?;
+        Ok(id)
+    }
+
+    /// Cancel only pending searches. Managed transfers use their whole-job confirmation flow.
+    /// # Errors
+    /// Storage failure while cancelling.
+    pub async fn cancel(&self, id: &str) -> Result<bool, Error> {
+        let _guard = self.dispatch.lock().await;
+        let cancelled = self.db.cancel_request(id).await?;
+        if cancelled {
+            self.jobs.cancel(id).await?;
+        }
+        Ok(cancelled)
+    }
+
+    /// # Errors
+    /// Database or decoding failure.
+    pub async fn status(&self, id: &str) -> Result<Option<Progress>, Error> {
+        Ok(self
+            .db
+            .acquisition(id)
+            .await?
+            .filter(|r| r.count > 0)
+            .map(|r| serde_json::from_str(&r.progress))
+            .transpose()?)
+    }
+
+    fn protocols(&self) -> Vec<Protocol> {
+        let mut protocols = vec![];
+        if self.torrents.is_some() && self.media.is_some() {
+            protocols.push(Protocol::Torrent);
+        }
+        if self.usenet.is_some() {
+            protocols.push(Protocol::Usenet);
+        }
+        protocols
+    }
+
+    async fn later(&self, id: &str, seconds: i64) -> Result<(), Error> {
+        self.jobs
+            .schedule(
+                id,
+                OffsetDateTime::now_utc() + time::Duration::seconds(seconds),
+                None,
+            )
+            .await?;
+        Ok(())
+    }
+}

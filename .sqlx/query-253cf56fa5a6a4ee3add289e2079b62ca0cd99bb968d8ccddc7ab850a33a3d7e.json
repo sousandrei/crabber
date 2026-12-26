@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR IGNORE INTO torrent_removals(job_id)\n            SELECT t.id FROM torrent_jobs t\n             JOIN torrent_files f USING(hash)\n             JOIN acquisition_titles a USING(title_id)\n             WHERE t.id=? AND t.stage='managed' AND a.acquisition_id=?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "253cf56fa5a6a4ee3add289e2079b62ca0cd99bb968d8ccddc7ab850a33a3d7e"
+}

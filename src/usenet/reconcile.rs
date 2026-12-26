@@ -71,6 +71,11 @@ impl Manager {
             self.cleanup(job, titles, &name, observed).await?;
             self.counters.lock().await.remove(id);
             self.feed.forget(id);
+            if let Some(title) = titles.first()
+                && let Some(request) = self.db.request_for(title.id).await?
+            {
+                self.acquisitions.enqueue(&request).await?;
+            }
             return Ok(());
         }
 
@@ -144,8 +149,22 @@ impl Manager {
                 .update_nzb(&job.id, &slot.nzo_id, state, &[])
                 .await?;
         }
-        self.feed
-            .publish(&job.id, titles, Some(progress::status(state, Some(slot))));
+        let progress = progress::status(state, Some(slot));
+        if terminal(state) || !slot.mbleft.is_empty() {
+            self.db
+                .progress_bytes(
+                    &job.id,
+                    i64::try_from(progress.remaining).unwrap_or(i64::MAX),
+                )
+                .await?;
+        }
+        if terminal(state)
+            && let Some(t) = titles.first()
+            && let Some(request) = self.db.request_for(t.id).await?
+        {
+            self.acquisitions.enqueue(&request).await?;
+        }
+        self.feed.publish(&job.id, titles, Some(progress));
         Ok(())
     }
 

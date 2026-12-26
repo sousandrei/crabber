@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE acquisitions SET reserved=?,progress=?\n             WHERE id=?\n             AND EXISTS(SELECT 1 FROM acquisition_titles\n             WHERE acquisition_id=?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "6d0117097926e0d7568d74607a4f3f757c35730e1230f33167d3d9867282e60a"
+}

@@ -22,6 +22,7 @@ fn state_with_transfer(title: MediaId) -> State {
     state.transfers.insert(
         job.hash.clone(),
         Transfer {
+            last_space: None,
             clock: clock::Clock::default(),
             job,
             titles: vec![title],

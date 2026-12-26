@@ -1,0 +1,289 @@
+use super::{Availability, Error, Manager, Progress, Request, Wanted, rank};
+use crate::{database::acquisition::Transfer, indexers::Candidate, torrents::Plan};
+use std::path::PathBuf;
+use znab::Protocol;
+
+enum Payload {
+    Torrent(Plan),
+    Nzb(Vec<u8>),
+}
+
+impl Progress {
+    fn selected(&self, replacing: bool, fingerprint: String, quality: super::Quality) -> Self {
+        let mut next = self.clone();
+        next.shortage = None;
+        next.retries = 0;
+        if replacing {
+            if let Some(old) = next.current.take() {
+                next.failed.push(old);
+            }
+        } else {
+            next.current = Some(fingerprint);
+            next.quality = Some(quality);
+        }
+        next
+    }
+}
+
+impl Manager {
+    async fn prepare(&self, item: &Candidate, wanted: &Wanted<'_>) -> Option<Payload> {
+        match item.protocol() {
+            Protocol::Torrent => {
+                let client = &self.torrents.as_ref()?.client;
+                let link = &item.details().link;
+                let metadata = if link.starts_with("magnet:?") {
+                    match client.inspect_magnet(link).await.ok()? {
+                        qbittorrent::Inspection::Ready(meta) => meta,
+                        qbittorrent::Inspection::Pending { .. } => return None,
+                    }
+                } else {
+                    client
+                        .inspect_file(item.download().await.ok()?)
+                        .await
+                        .ok()?
+                };
+                if client.lookup(metadata.hash()).await.ok()?.is_some() {
+                    return None;
+                }
+                let s = item.settings();
+                let limits = qbittorrent::Seeding::new(s.ratio, s.minutes, s.inactive).ok()?;
+                Some(Payload::Torrent(
+                    Plan::prepare(metadata, wanted)
+                        .ok()?
+                        .with_source_limits(limits),
+                ))
+            }
+            Protocol::Usenet => {
+                self.usenet.as_ref()?.check().await.ok()?;
+                let data = item.download().await.ok()?;
+                if !znab::valid_nzb(&data) {
+                    return None;
+                }
+                Some(Payload::Nzb(data))
+            }
+        }
+    }
+
+    async fn free(&self, protocol: Protocol) -> Result<i64, Error> {
+        let path = match protocol {
+            Protocol::Torrent => PathBuf::from(self.media.as_ref().ok_or(Error::Client)?),
+            Protocol::Usenet => self
+                .usenet
+                .as_ref()
+                .ok_or(Error::Client)?
+                .folder()
+                .to_owned(),
+        };
+        let free = tokio::task::spawn_blocking(move || fs2::available_space(path))
+            .await
+            .map_err(|_| Error::Storage)?
+            .map_err(|_| Error::Storage)?;
+        Ok(i64::try_from(free).unwrap_or(i64::MAX))
+    }
+
+    async fn confirm(&self, current: &Transfer, observed: (bool, u64)) -> Result<(), Error> {
+        if let Some(hash) = &current.hash {
+            let manager = self.torrents.as_ref().ok_or(Error::Client)?;
+            if !manager.confirms(hash, &current.id, observed).await {
+                return Err(Error::Pending);
+            }
+        } else {
+            let manager = self.usenet.as_ref().ok_or(Error::Client)?;
+            let job = self.db.nzb_job(&current.id).await?.ok_or(Error::Pending)?;
+            if job.state != current.state || !manager.confirms(&job).await {
+                return Err(Error::Pending);
+            }
+        }
+        Ok(())
+    }
+
+    async fn retire(&self, current: &Transfer) -> Result<(), Error> {
+        if let Some(hash) = &current.hash {
+            self.torrents
+                .as_ref()
+                .ok_or(Error::Client)?
+                .retire(hash, &current.id)
+                .await?;
+        } else {
+            self.usenet
+                .as_ref()
+                .ok_or(Error::Client)?
+                .retire(&current.id)
+                .await?;
+        }
+        Ok(())
+    }
+
+    async fn eligible(&self, current: &Transfer) -> Option<(bool, u64)> {
+        if current.state == "Removing" {
+            return None;
+        }
+        if let Some(hash) = &current.hash {
+            return self.torrents.as_ref()?.replaceable(hash).await;
+        }
+        match current.state.as_str() {
+            "Completed" => Some((true, 0)),
+            "Needs replacement" => Some((false, 0)),
+            _ => None,
+        }
+    }
+
+    async fn submit(&self, payload: Payload, wanted: &Wanted<'_>) -> Result<bool, Error> {
+        Ok(match payload {
+            Payload::Torrent(plan) => self
+                .torrents
+                .as_ref()
+                .ok_or(Error::Client)?
+                .submit(plan, self.media.as_deref().ok_or(Error::Client)?)
+                .await
+                .is_ok(),
+            Payload::Nzb(data) => self
+                .usenet
+                .as_ref()
+                .ok_or(Error::Client)?
+                .submit(data, wanted)
+                .await
+                .is_ok(),
+        })
+    }
+
+    pub(crate) async fn reconcile(&self, id: &str) -> Result<(), Error> {
+        let Some(record) = self.db.acquisition(id).await? else {
+            return Ok(());
+        };
+        if record.count == 0 {
+            self.db.forget_request(id).await?;
+            return Ok(());
+        }
+        let req: Request = serde_json::from_str(&record.request)?;
+        if usize::try_from(record.count).ok() != Some(req.titles.len()) {
+            return Err(Error::Invalid);
+        }
+        let state: Progress = serde_json::from_str(&record.progress)?;
+        let current = self.db.current_transfer(id).await?;
+        let observed = if let Some(job) = &current {
+            let Some(status) = self.eligible(job).await else {
+                return Ok(());
+            };
+            if status.0
+                && (req.availability != Availability::Upgrade || state.quality >= Some(req.quality))
+            {
+                return Ok(());
+            }
+            status
+        } else {
+            (false, 0)
+        };
+
+        self.select(id, &req, state, current.as_ref(), observed)
+            .await
+    }
+
+    async fn select(
+        &self,
+        id: &str,
+        req: &Request,
+        mut state: Progress,
+        current: Option<&Transfer>,
+        observed: (bool, u64),
+    ) -> Result<(), Error> {
+        let results = self
+            .indexers
+            .search(req.query.clone(), &self.protocols())
+            .await;
+        state.incomplete_search = results.timed_out || !results.errors.is_empty();
+        state.shortage = None;
+        let episodes = req.episodes();
+        let wanted = if episodes.is_empty() {
+            Wanted::Movie(req.titles[0].0)
+        } else {
+            Wanted::Episodes(&episodes)
+        };
+        let ranked = rank::rank(req, results.releases, &self.codecs, &self.audio);
+        for (score, candidate) in ranked {
+            let fingerprint = format!(
+                "{:?}:{}:{}",
+                candidate.protocol(),
+                candidate.title().to_lowercase(),
+                candidate.size()
+            );
+            if state.failed.contains(&fingerprint)
+                || (current.is_some() && state.current.as_ref() == Some(&fingerprint))
+                || ((state.target_only || observed.0) && score.quality != req.quality)
+            {
+                continue;
+            }
+            let Some(payload) = self.prepare(&candidate, &wanted).await else {
+                continue;
+            };
+            let size = match &payload {
+                Payload::Torrent(plan) => plan.selected_bytes(),
+                Payload::Nzb(_) => candidate.size(),
+            };
+            let Ok(bytes) = i64::try_from(size) else {
+                continue;
+            };
+
+            let _guard = self.dispatch.lock().await;
+            let free = self.free(candidate.protocol()).await?;
+            if self.db.current_transfer(id).await?.as_ref().map(|t| &t.id) != current.map(|t| &t.id)
+            {
+                return Ok(());
+            }
+            if self
+                .db
+                .acquisition(id)
+                .await?
+                .is_none_or(|a| usize::try_from(a.count).ok() != Some(req.titles.len()))
+            {
+                return Ok(());
+            }
+
+            let mut next = state.selected(current.is_some(), fingerprint, score.quality);
+            next.target_only = observed.0;
+            if let Some(job) = current {
+                self.confirm(job, observed).await?;
+            }
+
+            let available = self
+                .db
+                .reserve_space(
+                    id,
+                    bytes,
+                    free,
+                    &serde_json::to_string(&next)?,
+                    current.map(|job| job.id.as_str()),
+                )
+                .await?;
+            if available < bytes {
+                state
+                    .shortage
+                    .get_or_insert((size, available.unsigned_abs()));
+                continue;
+            }
+
+            if let Some(job) = current {
+                self.retire(job).await?;
+                return self.later(id, 30).await;
+            }
+            let submitted = self.submit(payload, &wanted).await?;
+            if submitted || self.db.current_transfer(id).await?.is_some() {
+                return Ok(());
+            }
+        }
+
+        if current.is_none() {
+            self.db.release_space(id).await?;
+        }
+        let seconds = if current.is_some() {
+            (7200_i64 << state.retries.min(4)).min(86400)
+        } else {
+            300
+        };
+        state.retries = state.retries.saturating_add(1);
+        self.db
+            .save_progress(id, &serde_json::to_string(&state)?)
+            .await?;
+        self.later(id, seconds).await
+    }
+}

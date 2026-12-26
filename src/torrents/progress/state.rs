@@ -14,6 +14,7 @@ use crate::{
 };
 
 pub(super) struct Transfer {
+    pub last_space: Option<(u64, bool)>,
     pub clock: super::clock::Clock,
     pub job: Job,
     pub titles: Vec<MediaId>,

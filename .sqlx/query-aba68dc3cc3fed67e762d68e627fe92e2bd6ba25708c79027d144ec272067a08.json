@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM acquisitions\n             WHERE id=?\n             AND NOT EXISTS (SELECT 1 FROM acquisition_titles\n             WHERE acquisition_id=?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "aba68dc3cc3fed67e762d68e627fe92e2bd6ba25708c79027d144ec272067a08"
+}

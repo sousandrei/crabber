@@ -1,0 +1,203 @@
+use super::{Kind, Source};
+use crabber_http::{Budget, Limits, Metrics};
+use std::{collections::HashMap, num::NonZeroU16, sync::Arc, time::Duration};
+use tokio::{
+    sync::{Mutex, OnceCell},
+    time::Instant,
+};
+use znab::{Capabilities, Error, Protocol, Query, Release};
+
+enum Backend {
+    Api(znab::Client),
+    Community(Box<cardigann::Client>, Option<crabber_http::Client>),
+}
+
+type Answer = Result<Arc<Vec<Release>>, Error>;
+type Entry = Arc<OnceCell<(Instant, Answer)>>;
+
+pub(super) struct Provider {
+    pub id: String,
+    pub config: Source,
+    pub protocol: Protocol,
+    backend: Backend,
+    cache: Mutex<HashMap<Query, Entry>>,
+    caps: Mutex<Option<(Instant, Arc<Capabilities>)>>,
+}
+
+impl Provider {
+    pub fn new(
+        id: String,
+        config: Source,
+        catalog: &cardigann::Catalog,
+        budget: Budget,
+        metrics: &Metrics,
+    ) -> Result<Self, Error> {
+        let timeout = config.timeout.unwrap_or(10);
+        let rate = config.rate.unwrap_or(10);
+        if timeout == 0 || rate == 0 || config.key.as_deref().is_some_and(|s| s.trim().is_empty()) {
+            return Err(Error::Invalid);
+        }
+        let limits = Limits {
+            timeout: Duration::from_secs(timeout),
+            concurrency: const { NonZeroU16::new(2).unwrap() },
+            spacing: Duration::from_secs(1).div_f64(f64::from(rate)),
+        };
+        let endpoint = config.url.as_deref();
+        let (protocol, backend) = match config.kind {
+            Kind::Cardigann => {
+                let def = catalog.get(&id).ok_or(Error::Unsupported)?;
+                let client = cardigann::Client::new(
+                    def,
+                    endpoint.unwrap_or(&def.homepage),
+                    limits,
+                    metrics,
+                    budget.clone(),
+                )
+                .map_err(|_| Error::Unsupported)?;
+                let solver = config
+                    .solver
+                    .as_ref()
+                    .map(|base| {
+                        crabber_http::Client::with_budget(
+                            "flaresolverr",
+                            &format!("{}/", base.trim_end_matches('/')),
+                            limits,
+                            metrics,
+                            Some(budget),
+                        )
+                    })
+                    .transpose()?;
+                (
+                    Protocol::Torrent,
+                    Backend::Community(Box::new(client), solver),
+                )
+            }
+            kind => {
+                let url = if kind == Kind::Nzbgeek {
+                    if config.key.is_none() {
+                        return Err(Error::Credentials);
+                    }
+                    endpoint.unwrap_or(znab::NZBGEEK)
+                } else {
+                    endpoint.ok_or(Error::Invalid)?
+                };
+                let protocol = if kind == Kind::Torznab {
+                    Protocol::Torrent
+                } else {
+                    Protocol::Usenet
+                };
+                (
+                    protocol,
+                    Backend::Api(znab::Client::new(
+                        url,
+                        config.key.clone(),
+                        limits,
+                        metrics,
+                        budget,
+                    )?),
+                )
+            }
+        };
+        Ok(Self {
+            id,
+            config,
+            protocol,
+            backend,
+            cache: Mutex::default(),
+            caps: Mutex::default(),
+        })
+    }
+
+    async fn capabilities(&self, client: &znab::Client) -> Result<Arc<Capabilities>, Error> {
+        let mut cache = self.caps.lock().await;
+        if let Some((at, caps)) = &*cache
+            && at.elapsed() < Duration::from_hours(24)
+        {
+            return Ok(caps.clone());
+        }
+        let caps = Arc::new(client.capabilities().await?);
+        *cache = Some((Instant::now(), caps.clone()));
+        Ok(caps)
+    }
+
+    pub async fn test(&self) -> Result<Vec<u32>, Error> {
+        match &self.backend {
+            Backend::Api(client) => Ok(self.capabilities(client).await?.categories().collect()),
+            Backend::Community(..) => {
+                self.fetch(&Query {
+                    title: "test".into(),
+                    ..Query::default()
+                })
+                .await?;
+                Ok(vec![])
+            }
+        }
+    }
+
+    async fn fetch(&self, query: &Query) -> Result<Vec<Release>, Error> {
+        match &self.backend {
+            Backend::Api(client) => {
+                let caps = self.capabilities(client).await?;
+                client.search(&caps, query).await
+            }
+            Backend::Community(client, solver) => {
+                let keywords = query.keywords();
+                let hits = if let Some(solver) = solver {
+                    let url = client.url(&keywords).map_err(|_| Error::Invalid)?;
+                    let data: serde_json::Value = solver
+                        .post_json("v1", &serde_json::json!({"cmd":"request.get","url":url}))
+                        .await?;
+                    if data["solution"]["status"] != 200 {
+                        return Err(Error::Unavailable);
+                    }
+                    client.parse(
+                        data["solution"]["response"]
+                            .as_str()
+                            .ok_or(Error::Invalid)?
+                            .as_bytes(),
+                    )
+                } else {
+                    client.search(&keywords).await
+                }
+                .map_err(|_| Error::Unavailable)?;
+                Ok(hits
+                    .into_iter()
+                    .map(|h| Release {
+                        title: h.title,
+                        link: h.link,
+                        size: h.size,
+                        seeders: h.seeders,
+                        ids: vec![],
+                    })
+                    .collect())
+            }
+        }
+    }
+
+    pub async fn search(&self, query: Query) -> Answer {
+        let entry = {
+            let mut cache = self.cache.lock().await;
+            cache.retain(|_, entry| entry.get().is_none_or(|(until, _)| *until > Instant::now()));
+            cache.entry(query.clone()).or_default().clone()
+        };
+        let (_, answer) = entry
+            .get_or_init(|| async {
+                let answer = self.fetch(&query).await.map(Arc::new);
+                let seconds = match &answer {
+                    Ok(list) if list.is_empty() => 60,
+                    Ok(_) => 300,
+                    Err(_) => 0,
+                };
+                (Instant::now() + Duration::from_secs(seconds), answer)
+            })
+            .await;
+        answer.clone()
+    }
+
+    pub async fn download(&self, link: &str) -> Result<Vec<u8>, Error> {
+        match &self.backend {
+            Backend::Api(c) => c.download(link).await,
+            Backend::Community(c, _) => c.download(link).await.map_err(|_| Error::Unavailable),
+        }
+    }
+}

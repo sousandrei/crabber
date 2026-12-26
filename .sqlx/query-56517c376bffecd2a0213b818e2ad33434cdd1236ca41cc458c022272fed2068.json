@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO indexer_catalog VALUES(1,?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "56517c376bffecd2a0213b818e2ad33434cdd1236ca41cc458c022272fed2068"
+}

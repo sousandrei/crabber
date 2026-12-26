@@ -56,7 +56,26 @@ impl Tracker {
             let Some(p) = &transfer.progress else {
                 continue;
             };
+            let stalled = transfer.clock.status(p).0;
             transfer.clock.observe(p, now);
+            let completed = p.torrent.state.ends_with("UP");
+            let changed = transfer.last_space != Some((p.amount_left, completed));
+            let ready = (!stalled && transfer.clock.status(p).0) || (completed && changed);
+            if changed {
+                self.db
+                    .progress_bytes(
+                        &transfer.job.id,
+                        i64::try_from(p.amount_left).unwrap_or(i64::MAX),
+                    )
+                    .await?;
+                transfer.last_space = Some((p.amount_left, completed));
+            }
+            if ready
+                && let Some(title) = transfer.titles.first()
+                && let Some(id) = self.db.request_for(*title).await?
+            {
+                self.acquisitions.enqueue(&id).await?;
+            }
             let due = transfer.clock.due(p);
             transfer.persist(&self.db).await?;
             if due {

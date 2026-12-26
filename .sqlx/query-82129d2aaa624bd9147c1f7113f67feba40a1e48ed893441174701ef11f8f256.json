@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT acquisition_id FROM acquisition_titles WHERE title_id=?",
+  "describe": {
+    "columns": [
+      {
+        "name": "acquisition_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "acquisition_titles",
+            "name": "acquisition_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "82129d2aaa624bd9147c1f7113f67feba40a1e48ed893441174701ef11f8f256"
+}

@@ -55,6 +55,7 @@ pub struct Manager {
     db: Arc<Database>,
     client: Client,
     jobs: Jobs,
+    acquisitions: Jobs,
     feed: Feed,
     storage: Storage,
     counters: Arc<tokio::sync::Mutex<std::collections::HashMap<String, u64>>>,
@@ -63,6 +64,26 @@ pub struct Manager {
 const KIND: &str = "sabnzbd";
 
 impl Manager {
+    pub(crate) fn folder(&self) -> &std::path::Path {
+        self.storage.folder()
+    }
+    pub(crate) async fn confirms(&self, job: &crate::database::nzb::Job) -> bool {
+        let name = format!("crabber-{}", job.id);
+        let observation = self
+            .client
+            .observe(job.client_id.as_deref(), &name, None)
+            .await;
+
+        matches!(observation, Ok(sabnzbd::Observation::History(slot,_))
+            if (slot.status=="Failed" && job.state=="Needs replacement")
+                || (slot.status=="Completed" && job.state=="Completed"))
+    }
+    pub(crate) async fn retire(&self, id: &str) -> sqlx::Result<()> {
+        self.jobs
+            .schedule(id, time::OffsetDateTime::now_utc(), None)
+            .await
+    }
+
     pub(crate) async fn register(
         db: Arc<Database>,
         settings: Option<Settings>,
@@ -79,6 +100,7 @@ impl Manager {
             db,
             client,
             jobs: scheduler.jobs(KIND),
+            acquisitions: scheduler.jobs("acquisition"),
             storage,
             feed: Feed::default(),
             counters: Arc::default(),

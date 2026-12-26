@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE acquisitions SET reserved=?\n             WHERE reserved!=? AND id IN (\n            SELECT a.acquisition_id FROM acquisition_titles a\n             JOIN torrent_files f USING(title_id)\n             JOIN torrent_jobs t USING(hash)\n             WHERE t.id=?\n            UNION SELECT a.acquisition_id FROM acquisition_titles a\n             JOIN nzb_titles n USING(title_id)\n             WHERE n.job_id=?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "bb8be6a8bb5667e97af4132c2c32e60858ce923bf9747046fa5825c6b223f134"
+}
