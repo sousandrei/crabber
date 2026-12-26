@@ -82,11 +82,20 @@ CREATE TABLE torrent_files (
     path TEXT NOT NULL,
     bytes INTEGER NOT NULL CHECK (bytes >= 0),
     title_id TEXT REFERENCES titles(id),
+    stamp TEXT,
     PRIMARY KEY (hash, file_index),
     UNIQUE (hash, title_id)
 );
 
 CREATE INDEX torrent_files_by_title ON torrent_files (title_id);
+
+CREATE TABLE wanted_media (
+    title_id TEXT PRIMARY KEY NOT NULL REFERENCES titles(id)
+);
+
+CREATE TABLE torrent_removals (
+    job_id TEXT PRIMARY KEY NOT NULL REFERENCES torrent_jobs(id) ON DELETE CASCADE
+);
 
 CREATE TABLE torrent_recovery (
     job_id TEXT PRIMARY KEY NOT NULL REFERENCES torrent_jobs(id) ON DELETE CASCADE,

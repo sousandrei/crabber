@@ -1,4 +1,4 @@
-h1:OSESkn84pu8GKv6I6b4/RIkvGi86hVt2/PsH+Bxizoo=
+h1:DJdFSWEyB2mqbsb1co0SxN6ohnPZ1p2dX9kS5NlE4cQ=
 20261225205347_create_shared_settings.sql h1:gexUR1ArT0y1qFEXA4cTcMFQdHOh0yawq3/aRiJOrP4=
 20261225210510_create_scheduled_jobs.sql h1:H6HbrM9d5vB/j9o+F5g0PziRM/jxgeD2wOaKLK/8ucM=
 20261225224409_create_media_catalog.sql h1:oxt9Cv+K3qG05aUjyTbeB8hguGWqo3BoNKO3+uds9+I=
@@ -7,3 +7,4 @@ h1:OSESkn84pu8GKv6I6b4/RIkvGi86hVt2/PsH+Bxizoo=
 20261225232608_cache_discovery_results.sql h1:aGFMuP/LDkHaCMUVpwHajnEFfgyLXjnkh24VIfiXQf8=
 20261226012234_track_torrent_ownership.sql h1:aAsoid1dnP4355gqLvOfeRnV82EdBXrY1X4r2izwhCw=
 20261226021043_torrent_recovery.sql h1:7CRLOqvbgqe6s7QX3R3joxbrdXA+MexgCtnQxMux0k0=
+20261226022551_torrent_removal.sql h1:v6JKLcXz1LAAArTGxf5sdHtzWXSol67DPRbFFwV1JmA=
