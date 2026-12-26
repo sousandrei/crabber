@@ -214,6 +214,48 @@ async fn byte_limit_applies_to_streams_without_a_content_length() {
 }
 
 #[tokio::test]
+async fn authenticated_submissions_keep_status_and_bound_responses() {
+    let base = serve(
+        Router::new()
+            .route(
+                "/v1/add",
+                post(|headers: header::HeaderMap, body: String| async move {
+                    assert_eq!(headers[header::AUTHORIZATION], "Bearer test");
+                    assert_eq!(body, "field=a%26b");
+                    (StatusCode::ACCEPTED, "pending")
+                }),
+            )
+            .route(
+                "/v1/file",
+                post(|body: String| async move {
+                    assert!(body.contains("filename=\"file.bin\""));
+                    assert!(body.contains("payload"));
+                    "oversize"
+                }),
+            ),
+    )
+    .await;
+    let metrics = Metrics::register(&mut Registry::default());
+    let client = Client::new("test", &base, limits(), &metrics).unwrap();
+    let mut headers = header::HeaderMap::new();
+    headers.insert(
+        header::AUTHORIZATION,
+        header::HeaderValue::from_static("Bearer test"),
+    );
+
+    let reply = client
+        .post_form("add", &[("field", "a&b")], headers.clone(), 7)
+        .await
+        .unwrap();
+    assert_eq!(reply.status, 202);
+    assert_eq!(reply.body, b"pending");
+    let upload = client
+        .upload("file", "data", "file.bin", b"payload".to_vec(), headers, 4)
+        .await;
+    assert!(matches!(upload, Err(Error::TooLarge)));
+}
+
+#[tokio::test]
 async fn login_form_encodes_fields_and_headers_stay_on_origin() {
     let base = serve(
         Router::new()

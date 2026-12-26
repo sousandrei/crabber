@@ -4,6 +4,7 @@
 mod error;
 mod gate;
 mod metrics;
+mod submission;
 #[cfg(test)]
 mod tests;
 
@@ -17,6 +18,7 @@ pub use error::Error;
 use gate::Gate;
 pub use metrics::Metrics;
 pub use reqwest::header;
+pub use submission::Reply;
 
 #[derive(Clone)]
 pub struct Client(Arc<Source>);
