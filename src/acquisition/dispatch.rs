@@ -176,8 +176,38 @@ impl Manager {
             (false, 0)
         };
 
+        if current.is_none() && self.already_present(id, &req).await? {
+            return Ok(());
+        }
         self.select(id, &req, state, current.as_ref(), observed)
             .await
+    }
+
+    async fn already_present(&self, id: &str, req: &Request) -> Result<bool, Error> {
+        let Some(library) = self.db.library.get() else {
+            return Ok(false);
+        };
+        for &(title, _) in &req.titles {
+            match library
+                .lookup(&self.db, crate::media::TitleId::Media(title), None)
+                .await
+            {
+                Ok(None) => continue,
+                Ok(Some(_)) if req.titles.len() > 1 => {
+                    return self.split_episodes(id, req, None, 0).await;
+                }
+                Ok(Some(_)) => {
+                    // A missed removal notification will be caught by a scoped check.
+                    self.later(id, 86_400).await?;
+                }
+                Err(_) => {
+                    // A failed lookup is not evidence that the file is absent.
+                    self.later(id, 60).await?;
+                }
+            }
+            return Ok(true);
+        }
+        Ok(false)
     }
 
     async fn still_pending(

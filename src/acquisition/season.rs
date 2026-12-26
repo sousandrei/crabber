@@ -40,9 +40,20 @@ impl Manager {
         releases: &[Candidate],
         attempt: u8,
     ) -> Result<bool, Error> {
+        self.split_episodes(id, req, Some(releases), attempt).await
+    }
+
+    // Existing library episodes cannot be replaced by a season pack.
+    pub(super) async fn split_episodes(
+        &self,
+        id: &str,
+        req: &Request,
+        candidates: Option<&[Candidate]>,
+        attempt: u8,
+    ) -> Result<bool, Error> {
         let mut children = Vec::new();
         let mut group = Progress::default();
-        let mut available = false;
+        let mut available = candidates.is_none();
         // Rotate a single scoped probe per retry instead of searching every episode.
         let probe = usize::from(attempt) % req.titles.len();
         let mut sample = None;
@@ -60,7 +71,7 @@ impl Manager {
                 sample = Some(child.clone());
             }
             if !available {
-                available = rank::has_episode(&child, releases);
+                available = rank::has_episode(&child, candidates.unwrap_or_default());
             }
             let key = uuid::Uuid::now_v7().to_string();
             group.episodes.insert(number, key.clone());
