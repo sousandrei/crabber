@@ -11,6 +11,8 @@ body {
   --muted: light-dark(#68564b, #c9bab2);
   --line: light-dark(#39201430, #ffe8dc38);
   --accent: light-dark(#9a3016, #ff7f55);
+  --action: #ff8058;
+  --on-action: #28140d;
   --success: light-dark(#116647, #85edb5);
   --on-success: light-dark(#ffffff, #082e20);
   --display: "Instrument Serif", serif;

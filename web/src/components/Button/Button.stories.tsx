@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { Download, Play, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { Board, Row } from "../../../.storybook/Board";
 import { Button } from "./Button";
 import styles from "./Button.stories.module.css";
 
@@ -11,8 +12,7 @@ type Story = StoryObj<typeof meta>;
 function Sample({ disabled = false }: { disabled?: boolean }) {
   const [pending, setPending] = useState(false);
   return (
-    <section className={styles.row}>
-      <h2>{disabled ? "Disabled" : "Actions"}</h2>
+    <Row title={disabled ? "Disabled" : "Actions"}>
       <div className={styles.actions}>
         <Button
           disabled={disabled}
@@ -34,29 +34,23 @@ function Sample({ disabled = false }: { disabled?: boolean }) {
           Delete
         </Button>
       </div>
-    </section>
+    </Row>
   );
 }
 
 export const Overview: Story = {
   render: () => (
-    <main className={styles.board}>
-      <header>
-        <img src="./crabber.svg" alt="" width="44" height="44" />
-        Crabber
-      </header>
-      <h1>Buttons</h1>
+    <Board title="Buttons">
       <Sample />
-      <section className={styles.row}>
-        <h2>Secondary</h2>
+      <Row title="Secondary">
         <div className={styles.secondary}>
           <Button variant="secondary">Cancel</Button>
           <Button variant="secondary">View details</Button>
         </div>
-      </section>
+      </Row>
       <Sample disabled />
       <p>Click Download to preview the pending state. No media will change.</p>
-    </main>
+    </Board>
   ),
 };
 
