@@ -55,7 +55,7 @@ The [download API](../proto/crabber/v1/download.proto) currently streams progres
 
 ## Remaining milestones
 
-5. Choose the UI technology and build the homepage, live search and compact [title details](features/metadata.md#title-details-and-actions).
+5. Set up the [frontend](architecture/frontend.md) in `web/`. Review Base UI components in Storybook and build the homepage, live search and compact [title details](features/metadata.md#title-details-and-actions).
 6. Connect [first-run setup](features/setup.md), Download, Watch and Delete end to end. Check interactive and preconfigured installations. Compare peak disk usage with the size of the media. Open the correct item from Watch and check that removal is reflected in Jellyfin.
 7. Select an ongoing season and remove one separately downloaded episode. Verify the next wanted episode downloads when released and the removed one is no longer wanted. Check whole-pack removal for torrents and NZBs.
 8. Refine stalled download recovery and [retention](features/retention.md). Check concurrent space reservations, early cleanup and recovery after missed notifications.

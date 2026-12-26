@@ -8,7 +8,7 @@ Use the [configured media folder](features/file-storage.md#delivering-media-to-j
 
 ## Implementation order
 
-Build the backend first. Discovery and live download progress use Connect RPC, so development can continue before choosing the web UI stack. Follow the [roadmap](ROADMAP.md) for milestones and integration status.
+Build the backend first, then the [React and TypeScript frontend](architecture/frontend.md) against the generated Connect RPC clients. Finish with distribution and releases. Follow the [roadmap](ROADMAP.md) for milestones and integration status.
 
 Crabber searches [indexers directly](features/indexers.md), [selects releases](features/release-selection.md) and dispatches them to [qBittorrent](features/qbittorrent.md) or [SABnzbd](features/usenet.md). Keep a stalled download until a suitable replacement is ready.
 
