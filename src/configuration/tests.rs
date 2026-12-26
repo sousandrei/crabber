@@ -5,7 +5,7 @@ async fn deployment_overrides_do_not_replace_saved_settings() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("settings.db");
     let yaml = dir.path().join("config.yaml");
-    fs::write(&yaml, "server:\n  port: 4000")?;
+    fs::write(&yaml, "server:\n  host: example.test\n  port: 4000")?;
 
     crate::database::Database::open(&path).await?.close().await;
     rusqlite::Connection::open(&path)?.execute_batch(
@@ -19,6 +19,7 @@ async fn deployment_overrides_do_not_replace_saved_settings() -> Result<()> {
         (None, None, 3000),
     ] {
         let mut vars = config::Map::new();
+        vars.insert("OTHER_SERVER_HOST".into(), "ignored".into());
         vars.insert(
             "CRABBER_DATABASE_PATH".to_owned(),
             path.display().to_string(),
@@ -30,7 +31,14 @@ async fn deployment_overrides_do_not_replace_saved_settings() -> Result<()> {
         let deployment = Deployment::from_sources(file, Environment::default().source(Some(vars)))?;
         assert_eq!(deployment.path, path);
         let settings = deployment.resolve(db.shared_settings().await?)?;
-        assert_eq!(settings.server.host, "localhost");
+        assert_eq!(
+            settings.server.host,
+            if file.is_some() {
+                "example.test"
+            } else {
+                "localhost"
+            }
+        );
         assert_eq!(settings.server.port, expected);
     }
 
@@ -89,22 +97,6 @@ fn validation_reports_the_field_without_echoing_its_value() {
 
     assert!(diagnostic.contains("logging.format"));
     assert!(!diagnostic.contains("sensitive-value"));
-}
-
-#[test]
-fn overrides_are_per_field() -> Result<()> {
-    let settings = load(
-        "server:\n  host: localhost\n  port: 4000\nlogging:\n  format: json",
-        &[
-            ("CRABBER_SERVER_PORT", "8080"),
-            ("OTHER_SERVER_HOST", "ignored"),
-        ],
-    )?;
-
-    assert_eq!(settings.server.host, "localhost");
-    assert_eq!(settings.server.port, 8080);
-
-    Ok(())
 }
 
 #[test]

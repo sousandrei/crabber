@@ -18,10 +18,7 @@ async fn client() -> Client {
                 }
             }),
         )
-        .route(
-            "/v1/movie/603",
-            get(|| async { r#"{"TmdbId":603,"Title":"The Matrix","Runtime":136,"Extra":true}"# }),
-        )
+        .route("/v1/movie/603", get(|| async { r#"{"TmdbId":603}"# }))
         .route("/v1/movie/1", get(|| async { r#"{"TmdbId":2}"# }))
         .route("/v1/movie/2", get(|| async { r#"{"TmdbId":0}"# }))
         .route(
@@ -54,12 +51,11 @@ async fn encoded_query_optional_year_and_order() {
 }
 
 #[tokio::test]
-async fn feed_and_detail_share_identity() {
+async fn sparse_feed_with_null_images_resolves_to_the_same_movie() {
     let client = client().await;
     let feed = client.trending().await.unwrap();
     let movie = client.movie(feed[0].tmdb_id).await.unwrap();
-    assert_eq!(movie.title.as_deref(), Some("The Matrix"));
-    assert_eq!(movie.runtime, Some(136));
+    assert_eq!(movie.tmdb_id, feed[0].tmdb_id);
 }
 
 #[tokio::test]

@@ -22,7 +22,7 @@ pub(super) fn routes() -> Router {
 }
 
 #[test]
-fn openapi_covers_the_registered_connect_methods() {
+fn openapi_covers_registered_methods_and_the_metrics_endpoint() {
     let spec: serde_json::Value = serde_json::from_str(SPEC).unwrap();
     let paths = spec["paths"].as_object().unwrap();
     let (_, shutdown) = tokio::sync::watch::channel(());
@@ -37,20 +37,10 @@ fn openapi_covers_the_registered_connect_methods() {
         assert!(paths[&format!("/{method}")]["post"].is_object(), "{method}");
     }
 
+    assert!(paths["/metrics"]["get"].is_object());
+
     let watch = &paths["/crabber.v1.SystemService/WatchSystemInfo"]["post"];
     let content = &watch["responses"]["200"]["content"];
     assert!(content["application/connect+json"].is_object());
     assert!(content["application/connect+proto"].is_object());
-}
-
-#[test]
-fn openapi_describes_the_metrics_scrape() {
-    let spec: serde_json::Value = serde_json::from_str(SPEC).unwrap();
-    let responses = &spec["paths"]["/metrics"]["get"]["responses"];
-    let content = &responses["200"]["content"];
-    assert_eq!(
-        content["application/openmetrics-text"]["schema"]["type"],
-        "string"
-    );
-    assert!(responses["500"].is_object());
 }

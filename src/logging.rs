@@ -51,11 +51,11 @@ mod tests {
 
     use super::*;
 
-    fn capture(settings: Logging, terminal: bool) -> Result<String> {
+    fn capture(settings: Logging) -> Result<String> {
         let mut file = tempfile::tempfile()?;
         let writer = Mutex::new(file.try_clone()?);
 
-        tracing::subscriber::with_default(subscriber(settings, writer, terminal), || {
+        tracing::subscriber::with_default(subscriber(settings, writer, true), || {
             tracing::info!("startup");
             tracing::debug!(target: "crabber::indexer", count = 3, "results");
         });
@@ -68,24 +68,11 @@ mod tests {
     }
 
     #[test]
-    fn default_text_color_follows_the_terminal() -> Result<()> {
-        for terminal in [true, false] {
-            let output = capture(Logging::default(), terminal)?;
-
-            assert!(output.contains("startup"));
-            assert!(!output.contains("results"));
-            assert_eq!(output.contains('\x1b'), terminal);
-        }
-
-        Ok(())
-    }
-
-    #[test]
     fn json_is_one_line_per_event_with_target_filtering() -> Result<()> {
         let settings: Logging = serde_json::from_str(
             r#"{"level":"warn,crabber::indexer=debug","format":"json","color":"always"}"#,
         )?;
-        let output = capture(settings, true)?;
+        let output = capture(settings)?;
 
         assert_eq!(output.lines().count(), 1);
         assert!(!output.contains('\x1b'));

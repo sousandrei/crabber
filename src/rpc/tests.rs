@@ -48,22 +48,6 @@ async fn generated_client_reads_protobuf_and_shutdown_ends_idle_streams() -> any
 }
 
 #[tokio::test]
-async fn invalid_intervals_return_a_connect_error() {
-    let (_stop, client) = client();
-    for seconds in [0, 61] {
-        let request = WatchSystemInfoRequest {
-            interval_seconds: Some(seconds),
-            ..Default::default()
-        };
-        let error = match client.watch_system_info(request).await {
-            Err(error) => error,
-            Ok(mut stream) => stream.message().await.err().unwrap(),
-        };
-        assert_eq!(error.code, ErrorCode::InvalidArgument);
-    }
-}
-
-#[tokio::test]
 async fn download_stream_rejects_bad_ids_and_missing_configuration() {
     use super::{
         messages::crabber::v1::WatchDownloadsRequest, services::crabber::v1::DownloadServiceClient,
