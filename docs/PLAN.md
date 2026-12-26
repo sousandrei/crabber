@@ -6,6 +6,12 @@ Jellyfin is the source of truth for the media library and handles playback. Crab
 
 Use the [configured media folder](features/file-storage.md#delivering-media-to-jellyfin) and aim to keep peak disk usage close to the size of the media.
 
+## Implementation order
+
+Build the backend first. Discovery and live download progress use Connect RPC, so development can continue before choosing the web UI stack. Follow the [roadmap](ROADMAP.md) for milestones and integration status.
+
+Start with [qBittorrent](features/qbittorrent.md), then [SABnzbd](features/usenet.md). Crabber will search [indexers directly](features/indexers.md) and [select releases](features/release-selection.md). Until those pieces are connected, a stalled torrent can request fresh peers and signal that it needs a replacement. Keep the original until a suitable alternative is ready.
+
 ## Service foundations
 
 Start with [configuration](features/configuration.md) and [logging](features/logging.md). Resolve settings per field from built-in defaults, shared SQLite settings, explicit YAML and finally environment variables. Keep user preferences in SQLite. Reject invalid configuration at startup.
@@ -41,6 +47,8 @@ Apply the following rules to each media unit.
 | No | No | Cancel any outstanding acquisition and otherwise do nothing. |
 
 Crabber manages only downloads it initiated. [Existing Jellyfin media](features/jellyfin.md#existing-media) counts as available and stays outside cleanup, even when selected. If availability is unknown, establish the actual state before acting.
+
+Before Delete, show every title in the [removal unit](features/file-storage.md#removal-by-download). Clear the confirmed selection first and retry failed cleanup independently. If a torrent disappears outside Crabber, preserve the selection and check for retained files. Notify Jellyfin separately after a verified change.
 
 ## Background execution
 

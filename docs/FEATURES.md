@@ -2,6 +2,8 @@
 
 These features describe the intended experience. See the [plan](PLAN.md) for architectural decisions and the [roadmap](ROADMAP.md) for implementation order.
 
+The backend already supports discovery and [live qBittorrent progress](../proto/crabber/v1/download.proto). The web interface, Jellyfin sign-in and end-to-end acquisition are still ahead.
+
 ## What the user can do
 
 | Action | Expected behavior |

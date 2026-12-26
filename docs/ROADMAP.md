@@ -2,7 +2,7 @@
 
 The Rust workspace, local checks and push-to-main workflow are in place. Follow the [plan](PLAN.md) and [development conventions](architecture/project-structure.md#development-conventions) as each feature lands.
 
-## Service foundations
+## Service foundations in place
 
 1. Load and validate [configuration](features/configuration.md) from defaults, explicit YAML and environment variables.
 2. Set up [logging](features/logging.md) with tracing, text and JSON output, and module filters.
@@ -12,13 +12,26 @@ The Rust workspace, local checks and push-to-main workflow are in place. Follow 
 6. Add [SQLite, SQLx and Atlas migrations](features/database.md). Connect persisted settings below YAML and environment overrides.
 7. Generate the [Connect RPC API and Scalar reference](features/http-server.md#code-generation) from Protobuf.
 
-## Discovery and acquisition
+## 1. Discovery backend
 
-1. Fetch movie and series metadata and verify coverage for all four [homepage feeds](features/metadata.md#implementation-checks).
-2. Choose the UI technology and build the homepage, live search and compact [title details](features/metadata.md#title-details-and-actions).
-3. Connect [qBittorrent](features/qbittorrent.md) and show live progress.
-4. Connect [SABnzbd](features/usenet.md) and verify NZB submission, post-processing, failure recovery and removal.
-5. Build [direct indexer search](features/indexers.md) and [release selection](features/release-selection.md) with Newznab, Torznab, Cardigann and NZBGeek.
+The [discovery API](../proto/crabber/v1/discovery.proto) supports search, title details, collections, artwork and homepage feeds. Radarr, Skyhook, AniList and Whisparr provide metadata. A user-supplied TMDB key adds [homepage coverage](features/metadata.md#implementation-checks). Keep discovery usable without it.
+
+## 2. qBittorrent
+
+| Milestone | Scope | Status |
+| --- | --- | --- |
+| 2.1–2.4 | Connection, metadata inspection, file selection, stopped submission and durable ownership | Implemented |
+| 2.5–2.6 | Shared incremental polling and [live progress](../proto/crabber/v1/download.proto) | Implemented |
+| 2.7 | Inherited seeding limits and per-transfer overrides | Implemented. Indexer configuration follows later. |
+| 2.8 | Active-time stall detection, peer recovery and replacement eligibility | Implemented for managed transfers. Automatic replacement depends on release selection. |
+| 2.9 | [Whole-download removal and external changes](features/qbittorrent.md#removal-and-external-changes) | Next |
+| 2.10 | Exercise the full torrent flow in Docker | Planned |
+
+## Remaining work
+
+3. Connect [SABnzbd](features/usenet.md) and verify NZB submission, post-processing, failure recovery and removal.
+4. Build [direct indexer search](features/indexers.md) and [release selection](features/release-selection.md) with Newznab, Torznab, Cardigann and NZBGeek. Connect replacement and reacquisition to this flow.
+5. Choose the UI technology and build the homepage, live search and compact [title details](features/metadata.md#title-details-and-actions).
 6. Connect [first-run setup](features/setup.md), Download, Watch and Delete end to end. Check interactive and preconfigured installations. Compare peak disk usage with the size of the media. Open the correct item from Watch and check that removal is reflected in Jellyfin.
 7. Select an ongoing season and remove one separately downloaded episode. Verify the next wanted episode downloads when released and the removed one is no longer wanted. Check whole-pack removal for torrents and NZBs.
 8. Refine stalled download recovery and [retention](features/retention.md). Check concurrent space reservations, early cleanup and recovery after missed notifications.
