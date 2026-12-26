@@ -87,6 +87,33 @@ pub(super) async fn download(
         .view()
         .to_owned_message()?;
     let key = download.acquisition_ids[0].clone();
+    let defaults = rpc
+        .get_request_defaults(api::GetRequestDefaultsRequest::default())
+        .await?;
+    assert_eq!(
+        defaults.view().fallback.as_known(),
+        Some(api::Fallback::AcceptLower)
+    );
+    let mut page = api::ListSelectionsRequest {
+        limit: 1,
+        ..Default::default()
+    };
+    let mut seen = std::collections::BTreeSet::new();
+    loop {
+        let response = rpc
+            .list_selections(page.clone())
+            .await?
+            .view()
+            .to_owned_message()?;
+        assert_eq!(response.selections.len(), 1);
+        assert!(seen.insert(response.selections[0].id.clone()));
+        let Some(next) = response.next_after_id else {
+            break;
+        };
+        page.after_id = next;
+    }
+    assert_eq!(seen.len(), ids.len() + 1);
+
     let duplicate = rpc.download(request.clone()).await?;
     assert_eq!(duplicate.view().acquisition_ids.len(), 0);
     let selection = rpc

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO request_defaults(user_id,preferences) VALUES (?,?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "d24f09980da1ab475885804491ff231c8f06e2a55ce9f40c76f9da421291d14e"
+}

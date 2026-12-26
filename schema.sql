@@ -196,3 +196,8 @@ CREATE TABLE retention_units (
 
 CREATE INDEX retention_by_torrent ON retention_units(torrent_id);
 CREATE INDEX retention_by_nzb ON retention_units(nzb_id);
+
+CREATE TABLE request_defaults (
+    user_id TEXT PRIMARY KEY NOT NULL,
+    preferences TEXT NOT NULL
+);

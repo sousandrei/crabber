@@ -6,6 +6,7 @@ use crate::media::MediaId;
 
 pub(crate) enum SelectionChange<'a> {
     Units,
+    Manual(&'a str),
     Collection(&'a Intent, usize),
     Addition(&'a Intent, &'a str),
 }
@@ -136,6 +137,15 @@ impl Database {
         .await
     }
 
+    pub(crate) async fn request_defaults(&self, user: &str) -> sqlx::Result<Option<String>> {
+        sqlx::query_scalar!(
+            "SELECT preferences FROM request_defaults WHERE user_id=?",
+            user
+        )
+        .fetch_optional(&self.pool)
+        .await
+    }
+
     pub(crate) async fn select_media(
         &self,
         entries: &[Pending],
@@ -143,18 +153,30 @@ impl Database {
         change: SelectionChange<'_>,
     ) -> sqlx::Result<bool> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
-        match change {
-            SelectionChange::Units => {}
+        let defaults = match change {
+            SelectionChange::Units => None,
+            SelectionChange::Manual(preferences) => Some(preferences),
             SelectionChange::Collection(intent, count) => {
                 if !collections::start(&mut tx, intent, count).await? {
                     return Ok(false);
                 }
+                Some(intent.preferences.as_str())
             }
             SelectionChange::Addition(intent, media) => {
                 if !collections::still_selected(&mut tx, intent, media).await? {
                     return Ok(false);
                 }
+                None
             }
+        };
+        if let (Some(user), Some(preferences)) = (user, defaults) {
+            sqlx::query!(
+                "INSERT OR REPLACE INTO request_defaults(user_id,preferences) VALUES (?,?)",
+                user,
+                preferences
+            )
+            .execute(&mut *tx)
+            .await?;
         }
         for entry in entries {
             if !Self::insert_selection(&mut tx, entry, user).await? {

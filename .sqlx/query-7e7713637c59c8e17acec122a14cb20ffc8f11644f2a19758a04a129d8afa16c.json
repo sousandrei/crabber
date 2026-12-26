@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT preferences FROM request_defaults WHERE user_id=?",
+  "describe": {
+    "columns": [
+      {
+        "name": "preferences",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "request_defaults",
+            "name": "preferences"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7e7713637c59c8e17acec122a14cb20ffc8f11644f2a19758a04a129d8afa16c"
+}

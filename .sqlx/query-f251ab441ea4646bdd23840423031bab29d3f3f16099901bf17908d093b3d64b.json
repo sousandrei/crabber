@@ -1,0 +1,76 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH selected(id,requested_by,acquisition_id) AS (\n                SELECT title_id,requested_by,acquisition_id FROM acquisition_titles\n                UNION ALL SELECT collection_id,requested_by,NULL FROM collection_selections\n            )\n            SELECT t.id,m.title,t.kind,s.requested_by AS \"requested_by?\",\n                   s.acquisition_id AS \"acquisition_id?\",coalesce(j.id,n.job_id) AS \"download_id?: String\"\n            FROM selected s JOIN titles t ON t.id=s.id JOIN title_metadata m ON m.title_id=t.id\n            LEFT JOIN torrent_files f ON f.title_id=t.id\n            LEFT JOIN torrent_jobs j ON j.hash=f.hash\n            LEFT JOIN nzb_titles n ON n.title_id=t.id\n            WHERE t.audience=? AND t.id>? ORDER BY t.id LIMIT ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "titles",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "title",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "kind",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "titles",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "requested_by?",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "collection_selections",
+            "name": "requested_by"
+          }
+        }
+      },
+      {
+        "name": "acquisition_id?",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "name": "download_id?: String",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "f251ab441ea4646bdd23840423031bab29d3f3f16099901bf17908d093b3d64b"
+}

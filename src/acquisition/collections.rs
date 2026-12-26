@@ -26,16 +26,17 @@ impl Manager {
         let count = units.len();
         let requests = preferences.requests(&self.db, units).await?;
         let intent;
+        let encoded = serde_json::to_string(preferences)?;
         let change = if let Some(series_id) = series {
             intent = Intent {
                 collection_id: root.id().to_string(),
                 series_id,
                 requested_by: user.to_owned(),
-                preferences: serde_json::to_string(preferences)?,
+                preferences: encoded,
             };
             SelectionChange::Collection(&intent, count)
         } else {
-            SelectionChange::Units
+            SelectionChange::Manual(&encoded)
         };
         self.request_batch(&requests, Some(user), change).await
     }

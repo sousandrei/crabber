@@ -11,7 +11,7 @@ pub struct Member {
 }
 
 impl Discovery {
-    pub(crate) fn authorize_cleanup(&self, mode: Mode) -> Result<(), Error> {
+    pub(crate) fn authorize_mode(&self, mode: Mode) -> Result<(), Error> {
         self.cache.authorize(mode)
     }
 

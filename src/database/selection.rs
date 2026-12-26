@@ -73,3 +73,35 @@ impl Database {
         .await
     }
 }
+
+pub(crate) struct Summary {
+    pub id: String,
+    pub title: String,
+    pub kind: String,
+    pub requested_by: Option<String>,
+    pub acquisition_id: Option<String>,
+    pub download_id: Option<String>,
+}
+
+impl Database {
+    pub(crate) async fn selection_page(
+        &self,
+        audience: &str,
+        after: &str,
+        limit: i64,
+    ) -> sqlx::Result<Vec<Summary>> {
+        sqlx::query_as!(Summary,
+            r#"WITH selected(id,requested_by,acquisition_id) AS (
+                SELECT title_id,requested_by,acquisition_id FROM acquisition_titles
+                UNION ALL SELECT collection_id,requested_by,NULL FROM collection_selections
+            )
+            SELECT t.id,m.title,t.kind,s.requested_by AS "requested_by?",
+                   s.acquisition_id AS "acquisition_id?",coalesce(j.id,n.job_id) AS "download_id?: String"
+            FROM selected s JOIN titles t ON t.id=s.id JOIN title_metadata m ON m.title_id=t.id
+            LEFT JOIN torrent_files f ON f.title_id=t.id
+            LEFT JOIN torrent_jobs j ON j.hash=f.hash
+            LEFT JOIN nzb_titles n ON n.title_id=t.id
+            WHERE t.audience=? AND t.id>? ORDER BY t.id LIMIT ?"#,audience,after,limit)
+            .fetch_all(&self.pool).await
+    }
+}

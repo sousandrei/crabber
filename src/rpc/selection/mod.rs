@@ -5,7 +5,7 @@ use super::{
     services::crabber::v1::SelectionService,
 };
 use crate::{
-    acquisition::{Error, Manager},
+    acquisition::{Availability, Error, Manager},
     configuration::Retention,
     media::MediaId,
 };
@@ -42,6 +42,72 @@ impl From<Retention> for api::RetentionPolicy {
 }
 
 impl SelectionService for Service {
+    async fn get_request_defaults<'a>(
+        &'a self,
+        ctx: RequestContext,
+        _: ServiceRequest<'_, api::GetRequestDefaultsRequest>,
+    ) -> ServiceResult<impl Encodable<api::GetRequestDefaultsResponse> + Send + use<'a>> {
+        let user = &identity(&ctx)?.user_id;
+        let saved = database(&ctx)?
+            .request_defaults(user)
+            .await
+            .map_err(storage)?
+            .map(|json| serde_json::from_str::<crate::acquisition::Preferences>(&json))
+            .transpose()
+            .map_err(storage)?;
+        let fallback = match saved.as_ref().map_or_default(|p| p.availability) {
+            Availability::Strict => api::Fallback::Strict,
+            Availability::AcceptLower => api::Fallback::AcceptLower,
+            Availability::Upgrade => api::Fallback::Upgrade,
+        };
+        Response::ok(api::GetRequestDefaultsResponse {
+            language: saved.and_then(|p| p.language),
+            fallback: fallback.into(),
+            ..Default::default()
+        })
+    }
+
+    async fn list_selections<'a>(
+        &'a self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, api::ListSelectionsRequest>,
+    ) -> ServiceResult<impl Encodable<api::ListSelectionsResponse> + Send + use<'a>> {
+        identity(&ctx)?;
+        super::discovery::discovery(&ctx)?.authorize_mode(super::discovery::mode(request.adult))?;
+        let limit = match request.limit {
+            0 => 50,
+            1..=200 => request.limit,
+            _ => return Err(ConnectError::invalid_argument("Limit must be at most 200")),
+        };
+        let audience = if request.adult { "adult" } else { "general" };
+        let mut rows = database(&ctx)?
+            .selection_page(audience, request.after_id, i64::from(limit) + 1)
+            .await
+            .map_err(storage)?;
+        let more = rows.len() > limit as usize;
+        if more {
+            rows.pop();
+        }
+        let next_after_id = rows.last().filter(|_| more).map(|row| row.id.clone());
+        let selections = rows
+            .into_iter()
+            .map(|r| api::SelectionSummary {
+                id: r.id,
+                title: r.title,
+                kind: r.kind,
+                requested_by: r.requested_by,
+                acquisition_id: r.acquisition_id,
+                download_id: r.download_id,
+                ..Default::default()
+            })
+            .collect();
+        Response::ok(api::ListSelectionsResponse {
+            selections,
+            next_after_id,
+            ..Default::default()
+        })
+    }
+
     async fn set_retention<'a>(
         &'a self,
         ctx: RequestContext,
@@ -124,11 +190,8 @@ impl SelectionService for Service {
             };
             let key = &row.acquisition_id;
             let job = db.current_transfer(key).await.map_err(storage)?;
-            let shortage = service
-                .status(key)
-                .await
-                .map_err(storage)?
-                .and_then(|s| s.shortage);
+            let progress = service.status(key).await.map_err(storage)?;
+            let shortage = progress.as_ref().and_then(|s| s.shortage);
             let (policy, expires_at) = db
                 .retention_status(&id.to_string())
                 .await
@@ -140,6 +203,7 @@ impl SelectionService for Service {
                 requested_by: row.requested_by,
                 download_id: job.map(|j| j.id),
                 affected_media_ids: db.selection_scope(key).await.map_err(storage)?,
+                incomplete_search: progress.is_some_and(|s| s.incomplete_search),
                 required_bytes: shortage.map(|s| s.0),
                 available_bytes: shortage.map(|s| s.1),
                 acquisition_id: row.acquisition_id,
@@ -189,8 +253,7 @@ impl SelectionService for Service {
         request: ServiceRequest<'_, api::ReviewCleanupRequest>,
     ) -> ServiceResult<impl Encodable<api::ReviewCleanupResponse> + Send + use<'a>> {
         let service = manager(&ctx)?;
-        super::discovery::discovery(&ctx)?
-            .authorize_cleanup(super::discovery::mode(request.adult))?;
+        super::discovery::discovery(&ctx)?.authorize_mode(super::discovery::mode(request.adult))?;
         let downloads = service
             .review_cleanup(request.adult)
             .await

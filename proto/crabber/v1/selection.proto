@@ -6,6 +6,10 @@ import "crabber/v1/setup.proto";
 
 // Shared across all signed-in users.
 service SelectionService {
+  // Saved form choices for this user, independent of the shared selection.
+  rpc GetRequestDefaults(GetRequestDefaultsRequest) returns (GetRequestDefaultsResponse);
+  // List shared requests, including pending searches and ongoing collections.
+  rpc ListSelections(ListSelectionsRequest) returns (ListSelectionsResponse);
   // Select a title or the known members of a collection. Safe to repeat.
   rpc Download(DownloadRequest) returns (DownloadResponse);
   // Inspect wanted units, requester and whole-job removal scope.
@@ -75,6 +79,7 @@ message SelectedMedia {
   RetentionPolicy effective_retention = 8;
   // Unix seconds. Automatic removal requires a new playback and whole-pack check.
   optional int64 expires_at = 9;
+  bool incomplete_search = 10;
 }
 
 message CancelRequest {
@@ -115,4 +120,32 @@ message CleanupDownload {
   string download_id = 1;
   repeated string media_ids = 2;
   uint64 estimated_bytes = 3;
+}
+
+message GetRequestDefaultsRequest {}
+message GetRequestDefaultsResponse {
+  Fallback fallback = 1;
+  optional string language = 2;
+}
+
+message ListSelectionsRequest {
+  bool adult = 1;
+  string after_id = 2;
+  // Defaults to 50. Maximum 200.
+  uint32 limit = 3;
+}
+
+message ListSelectionsResponse {
+  repeated SelectionSummary selections = 1;
+  optional string next_after_id = 2;
+}
+
+message SelectionSummary {
+  string id = 1;
+  string title = 2;
+  string kind = 3;
+  optional string requested_by = 4;
+  // Absent for an ongoing series or season.
+  optional string acquisition_id = 5;
+  optional string download_id = 6;
 }
