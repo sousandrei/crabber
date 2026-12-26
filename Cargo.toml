@@ -37,6 +37,7 @@ ignored = ["buffa"]
 # Crabber crates
 crabber-http.workspace = true
 anilist = { version = "0.1.0", path = "crates/anilist" }
+qbittorrent = { version = "0.1.0", path = "crates/qbittorrent" }
 radarr = { version = "0.1.0", path = "crates/radarr" }
 skyhook = { version = "0.1.0", path = "crates/skyhook" }
 tmdb = { version = "0.1.0", path = "crates/tmdb" }
@@ -67,6 +68,7 @@ rusqlite = { version = "0.43", default-features = false, features = ["backup"] }
 tempfile = "3"
 
 # Data types and serialization
+regex = "1.13.2"
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 time = { workspace = true, features = ["serde"] }

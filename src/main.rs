@@ -8,6 +8,7 @@ pub mod providers;
 mod rpc;
 pub mod scheduler;
 mod server;
+pub mod torrents;
 
 use std::{path::PathBuf, sync::Arc};
 
