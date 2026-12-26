@@ -1,5 +1,5 @@
 //! Source registry and shared searches for interactive and scheduled requests.
-mod secret;
+use crate::secret;
 mod source;
 #[cfg(test)]
 mod tests;
@@ -146,7 +146,10 @@ impl Indexers {
         let mut configs = BTreeMap::new();
         for (id, encrypted) in db.indexers().await? {
             if !settings.sources.contains_key(&id) {
-                configs.insert(id.clone(), secret::open(&key, &id, encrypted)?);
+                configs.insert(
+                    id.clone(),
+                    secret::open(&key, &id, encrypted).map_err(|_| Error::Key)?,
+                );
             }
         }
         configs.extend(settings.sources);
@@ -314,7 +317,7 @@ impl Indexers {
                 )
                 .await?;
         }
-        let sealed = secret::seal(&self.key, id, &config)?;
+        let sealed = secret::seal(&self.key, id, &config).map_err(|_| Error::Key)?;
         self.db.save_indexer(id, &sealed).await?;
         let mut registry = self.registry.write().await;
         registry.configs.insert(id.into(), config);

@@ -11,6 +11,7 @@ mod metrics;
 pub mod providers;
 mod rpc;
 pub mod scheduler;
+mod secret;
 mod server;
 pub mod torrents;
 pub mod usenet;
