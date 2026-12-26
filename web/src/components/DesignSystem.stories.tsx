@@ -1,7 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { Check, Download, Info, Pin, UserRound } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { titles } from "../../.storybook/artwork/titles";
 import { Board } from "../../.storybook/Board";
+import { MediaCard } from "../features/media/MediaCard";
+import { Artwork } from "./Artwork/Artwork";
 import { Badge } from "./Badge/Badge";
 import { Button } from "./Button/Button";
 import { Checkbox } from "./Choice/Checkbox";
@@ -189,6 +192,14 @@ function Gallery() {
         </Sample>
         <Sample name="Progress">
           <Progress label="Downloading" value={72} />
+        </Sample>
+        <Sample name="Artwork">
+          <div>
+            <Artwork alt="Waves breaking against a rock at sea" src={titles[1].src} />
+          </div>
+        </Sample>
+        <Sample name="Media Card">
+          <MediaCard {...titles[0]} href={titles[0].src} />
         </Sample>
         <Sample name="Skeleton">
           <Skeleton height={46} borderRadius={14} />

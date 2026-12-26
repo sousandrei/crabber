@@ -1,0 +1,31 @@
+.group {
+  padding-block: 24px 36px;
+  border-top: 1px solid var(--line);
+}
+.group h2 {
+  margin: 0 0 20px;
+  font-size: 1.125rem;
+  font-weight: 550;
+}
+.wide,
+.posters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 26px clamp(14px, 2vw, 24px);
+}
+.posters {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.sharp {
+  --artwork-radius: 8px;
+}
+@media (max-width: 680px) {
+  .posters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 540px) {
+  .wide {
+    grid-template-columns: 1fr;
+  }
+}
