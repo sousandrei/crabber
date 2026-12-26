@@ -9,6 +9,8 @@ import { RadioGroup } from "./Choice/RadioGroup";
 import { Switch } from "./Choice/Switch";
 import styles from "./DesignSystem.stories.module.css";
 import { DropdownMenu } from "./DropdownMenu/DropdownMenu";
+import { Accordion } from "./Expansion/Accordion";
+import { Disclosure } from "./Expansion/Disclosure";
 import { IconButton } from "./IconButton/IconButton";
 import { SearchInput } from "./Input/SearchInput";
 import { TextInput } from "./Input/TextInput";
@@ -19,6 +21,7 @@ import { Progress } from "./Progress/Progress";
 import { SegmentedControl } from "./SegmentedControl/SegmentedControl";
 import { Select } from "./Select/Select";
 import { Skeleton } from "./Skeleton/Skeleton";
+import { Tabs } from "./Tabs/Tabs";
 import { ToastProvider, useToast } from "./Toast/Toast";
 import { Tooltip } from "./Tooltip/Tooltip";
 
@@ -121,6 +124,26 @@ function Gallery() {
           />
         </Sample>
         <Inputs />
+        <Sample name="Tabs">
+          <Tabs
+            label="Library"
+            items={[
+              { value: "movies", label: "Movies", content: "Dune · Arrival" },
+              { value: "series", label: "Series", content: "The Bear" },
+            ]}
+          />
+        </Sample>
+        <Sample name="Accordion">
+          <Accordion
+            items={[
+              { value: "1", label: "Season 1", content: "8 episodes" },
+              { value: "2", label: "Season 2", content: "10 episodes" },
+            ]}
+          />
+        </Sample>
+        <Sample name="Disclosure">
+          <Disclosure label="Download details">1080p · 8.6 GB</Disclosure>
+        </Sample>
         <Sample name="Dialog">
           <DownloadOptions report={preview} />
         </Sample>
