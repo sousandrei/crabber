@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM wanted_media WHERE title_id IN\n                (SELECT title_id FROM torrent_files WHERE hash=?) AND NOT EXISTS\n                (SELECT 1 FROM nzb_titles WHERE title_id=wanted_media.title_id)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "ddf7f7d4573f895d19ec848ba6f8d71375eb67c268c40657989ab23d77d9dac4"
+}

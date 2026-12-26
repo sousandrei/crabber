@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT title_id FROM wanted_media WHERE title_id=?\n            AND NOT EXISTS (SELECT 1 FROM torrent_files WHERE title_id=wanted_media.title_id)",
+  "query": "SELECT title_id FROM wanted_media WHERE title_id=?\n            AND NOT EXISTS (SELECT 1 FROM torrent_files WHERE title_id=wanted_media.title_id)\n            AND NOT EXISTS (SELECT 1 FROM nzb_titles WHERE title_id=wanted_media.title_id)",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "f4160a4ef9405a80f4776eb694cfc1a1f951fee4e2b6ae447ae280adb3b208f7"
+  "hash": "868cdb1c73865907505caf671be7a04ed7420c15230fab220dab32bdacb28af4"
 }

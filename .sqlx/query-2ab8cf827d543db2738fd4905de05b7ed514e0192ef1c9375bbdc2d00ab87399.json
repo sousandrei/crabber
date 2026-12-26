@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT title_id FROM nzb_titles WHERE job_id=? ORDER BY title_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "title_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nzb_titles",
+            "name": "title_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2ab8cf827d543db2738fd4905de05b7ed514e0192ef1c9375bbdc2d00ab87399"
+}

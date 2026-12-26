@@ -49,6 +49,13 @@ impl Database {
             let index = i64::try_from(index)
                 .map_err(|_| sqlx::Error::Protocol("invalid file index".into()))?;
             let title = file.title.map(String::from);
+            if sqlx::query_scalar!("SELECT job_id FROM nzb_titles WHERE title_id=?", title)
+                .fetch_optional(&mut *tx)
+                .await?
+                .is_some()
+            {
+                return Ok(false);
+            }
             sqlx::query!(
                 "INSERT INTO torrent_files(hash,file_index,path,bytes,title_id) VALUES (?,?,?,?,?)",
                 job.hash,

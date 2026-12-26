@@ -11,21 +11,21 @@ pub enum View {
     Title(MediaId),
 }
 
-#[derive(PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Snapshot {
     pub unavailable: bool,
     pub disk_full: bool,
     pub downloads: Vec<Download>,
 }
 
-#[derive(PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Download {
     pub id: String,
     pub titles: Vec<MediaId>,
     pub progress: Option<Progress>,
 }
 
-#[derive(PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Progress {
     pub state: String,
     pub fraction: f64,

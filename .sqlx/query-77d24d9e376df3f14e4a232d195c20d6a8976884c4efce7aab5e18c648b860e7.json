@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR IGNORE INTO nzb_titles(job_id,title_id,season,episode)\n            SELECT ?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM torrent_files WHERE title_id=?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "77d24d9e376df3f14e4a232d195c20d6a8976884c4efce7aab5e18c648b860e7"
+}

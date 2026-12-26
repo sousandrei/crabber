@@ -468,6 +468,7 @@ dependencies = [
  "radarr",
  "regex",
  "rusqlite",
+ "sabnzbd",
  "scalar_api_reference",
  "serde",
  "serde_json",

@@ -25,27 +25,81 @@ impl DownloadService for Service {
                 })?),
                 None => View::Downloads,
             };
-        let manager = ctx
-            .extensions()
-            .get::<Manager>()
-            .ok_or_else(|| ConnectError::unavailable("Downloads are not configured"))?;
-        let viewer = manager.observe(view).await.map_err(|error| {
-            tracing::error!(%error, "cannot schedule download progress");
-            ConnectError::unavailable("Cannot refresh download progress")
-        })?;
+        let torrents = ctx.extensions().get::<Manager>();
+        let usenet = ctx.extensions().get::<crate::usenet::Manager>();
+        if torrents.is_none() && usenet.is_none() {
+            return Err(ConnectError::unavailable("Downloads are not configured"));
+        }
+        let mut viewers = Viewers {
+            torrents: match torrents {
+                Some(m) => Some(m.observe(view).await.map_err(|e| unavailable(&e))?),
+                None => None,
+            },
+            usenet: match usenet {
+                Some(m) => Some(m.observe(view).await.map_err(|e| unavailable(&e))?),
+                None => None,
+            },
+            torrent_state: None,
+            nzb_state: None,
+            shutdown: self.shutdown.clone(),
+        };
+        if let Some(viewer) = &mut viewers.torrents {
+            viewers.torrent_state = viewer.next_snapshot().await.cloned();
+        }
+        if let Some(viewer) = &mut viewers.usenet {
+            viewers.nzb_state = viewer.next().await;
+        }
 
-        let state = (viewer, self.shutdown.clone());
         Response::stream_ok(stream::unfold(
-            state,
-            |(mut viewer, mut shutdown)| async move {
-                let snapshot = tokio::select! {
-                    biased;
-                    _ = shutdown.changed() => return None,
-                    next = viewer.next_snapshot() => next?,
-                };
-                Some((Ok(response(snapshot)), (viewer, shutdown)))
+            (viewers, true),
+            |(mut viewers, initial)| async move {
+                if !initial {
+                    viewers.changed().await?;
+                }
+                let mut message = api::WatchDownloadsResponse::default();
+                for state in viewers.torrent_state.iter().chain(viewers.nzb_state.iter()) {
+                    let client = response(state);
+                    message.downloads.extend(client.downloads);
+                    message.unavailable |= client.unavailable;
+                    message.client_disk_full |= client.client_disk_full;
+                }
+                Some((Ok(message), (viewers, false)))
             },
         ))
+    }
+}
+
+fn unavailable(error: &sqlx::Error) -> ConnectError {
+    tracing::error!(%error,"cannot schedule download progress");
+    ConnectError::unavailable("Cannot refresh download progress")
+}
+
+struct Viewers {
+    torrents: Option<crate::torrents::Viewer>,
+    usenet: Option<crate::usenet::Viewer>,
+    torrent_state: Option<Snapshot>,
+    nzb_state: Option<Snapshot>,
+    shutdown: watch::Receiver<()>,
+}
+
+impl Viewers {
+    async fn changed(&mut self) -> Option<()> {
+        loop {
+            tokio::select! {
+                biased;
+                _=self.shutdown.changed()=>return None,
+                snapshot=async{self.torrents.as_mut()?.next_snapshot().await.cloned()},if self.torrents.is_some()=>{
+                    self.torrent_state=Some(snapshot?);
+                    return Some(());
+                }
+                snapshot=async{self.usenet.as_mut()?.next().await},if self.usenet.is_some()=>{
+                    if self.nzb_state!=snapshot{
+                        self.nzb_state=Some(snapshot?);
+                        return Some(());
+                    }
+                }
+            }
+        }
     }
 }
 

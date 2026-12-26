@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT title_id,season,episode,output,stamp FROM nzb_titles WHERE job_id=? ORDER BY title_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "title_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nzb_titles",
+            "name": "title_id"
+          }
+        }
+      },
+      {
+        "name": "season",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "nzb_titles",
+            "name": "season"
+          }
+        }
+      },
+      {
+        "name": "episode",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "nzb_titles",
+            "name": "episode"
+          }
+        }
+      },
+      {
+        "name": "output",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nzb_titles",
+            "name": "output"
+          }
+        }
+      },
+      {
+        "name": "stamp",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nzb_titles",
+            "name": "stamp"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "45390b92c5b18b268bcd89b8c368a576b591511665ec3744a03d0ae7367c1966"
+}

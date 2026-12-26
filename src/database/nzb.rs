@@ -1,0 +1,147 @@
+use super::Database;
+use crate::media::MediaId;
+
+pub(crate) struct Job {
+    pub id: String,
+    pub client_id: Option<String>,
+    pub state: String,
+    pub removing: bool,
+}
+
+pub(crate) struct Title {
+    pub id: MediaId,
+    pub season: Option<u32>,
+    pub episode: Option<u32>,
+    pub output: Option<String>,
+    pub stamp: Option<String>,
+}
+
+impl Database {
+    pub(crate) async fn reserve_nzb(&self, id: &str, titles: &[Title]) -> sqlx::Result<bool> {
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        sqlx::query!("INSERT INTO nzb_jobs(id,state) VALUES (?,'Submitting')", id)
+            .execute(&mut *tx)
+            .await?;
+        for title in titles {
+            let key = title.id.to_string();
+            let season = title.season.map(i64::from);
+            let episode = title.episode.map(i64::from);
+            let saved = sqlx::query!(
+                "INSERT OR IGNORE INTO nzb_titles(job_id,title_id,season,episode)
+            SELECT ?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM torrent_files WHERE title_id=?)",
+                id,
+                key,
+                season,
+                episode,
+                key
+            )
+            .execute(&mut *tx)
+            .await?;
+            if saved.rows_affected() != 1 {
+                return Ok(false);
+            }
+            sqlx::query!("INSERT OR IGNORE INTO wanted_media VALUES (?)", key)
+                .execute(&mut *tx)
+                .await?;
+        }
+        tx.commit().await?;
+        Ok(true)
+    }
+
+    pub(crate) async fn nzb_ids(&self) -> sqlx::Result<Vec<String>> {
+        sqlx::query_scalar!("SELECT id FROM nzb_jobs")
+            .fetch_all(&self.pool)
+            .await
+    }
+
+    pub(crate) async fn nzb_job(&self, id: &str) -> sqlx::Result<Option<Job>> {
+        sqlx::query_as!(
+            Job,
+            r#"SELECT id,client_id,state,removing AS "removing: bool" FROM nzb_jobs WHERE id=?"#,
+            id
+        )
+        .fetch_optional(&self.pool)
+        .await
+    }
+
+    pub(crate) async fn nzb_titles(&self, id: &str) -> sqlx::Result<Vec<Title>> {
+        let rows=sqlx::query!("SELECT title_id,season,episode,output,stamp FROM nzb_titles WHERE job_id=? ORDER BY title_id",id).fetch_all(&self.pool).await?;
+        rows.into_iter()
+            .map(|row| {
+                let invalid = || sqlx::Error::Protocol("invalid NZB selection".into());
+                Ok(Title {
+                    id: row.title_id.parse().map_err(|_| invalid())?,
+                    season: row
+                        .season
+                        .map(u32::try_from)
+                        .transpose()
+                        .map_err(|_| invalid())?,
+                    episode: row
+                        .episode
+                        .map(u32::try_from)
+                        .transpose()
+                        .map_err(|_| invalid())?,
+                    output: row.output,
+                    stamp: row.stamp,
+                })
+            })
+            .collect()
+    }
+
+    pub(crate) async fn update_nzb(
+        &self,
+        id: &str,
+        remote: &str,
+        state: &str,
+        outputs: &[Title],
+    ) -> sqlx::Result<()> {
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let result=sqlx::query!("UPDATE nzb_jobs SET client_id=?,state=? WHERE id=? AND (client_id IS NULL OR client_id=?)",remote,state,id,remote).execute(&mut *tx).await?;
+        if result.rows_affected() != 1 {
+            return Err(sqlx::Error::RowNotFound);
+        }
+        for title in outputs {
+            let key = title.id.to_string();
+            let result=sqlx::query!("UPDATE nzb_titles SET output=?,stamp=? WHERE job_id=? AND title_id=? AND output IS NULL",title.output,title.stamp,id,key).execute(&mut *tx).await?;
+            if result.rows_affected() != 1 {
+                return Err(sqlx::Error::RowNotFound);
+            }
+        }
+        tx.commit().await
+    }
+
+    pub(crate) async fn remove_nzb(&self, id: &str, confirmed: &[MediaId]) -> sqlx::Result<bool> {
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let stored = sqlx::query_scalar!(
+            "SELECT title_id FROM nzb_titles WHERE job_id=? ORDER BY title_id",
+            id
+        )
+        .fetch_all(&mut *tx)
+        .await?;
+        let mut requested: Vec<_> = confirmed.iter().map(ToString::to_string).collect();
+        requested.sort_unstable();
+        if requested.is_empty() || stored != requested {
+            return Ok(false);
+        }
+        let result = sqlx::query!(
+            "UPDATE nzb_jobs SET removing=1 WHERE id=? AND client_id IS NOT NULL AND removing=0",
+            id
+        )
+        .execute(&mut *tx)
+        .await?;
+        if result.rows_affected() != 1 {
+            return Ok(false);
+        }
+        sqlx::query!("DELETE FROM wanted_media WHERE title_id IN (SELECT title_id FROM nzb_titles WHERE job_id=?)
+            AND NOT EXISTS (SELECT 1 FROM torrent_files WHERE title_id=wanted_media.title_id)",id).execute(&mut *tx).await?;
+        tx.commit().await?;
+        Ok(true)
+    }
+
+    pub(crate) async fn finish_nzb(&self, id: &str) -> sqlx::Result<()> {
+        sqlx::query!("DELETE FROM nzb_jobs WHERE id=?", id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+}

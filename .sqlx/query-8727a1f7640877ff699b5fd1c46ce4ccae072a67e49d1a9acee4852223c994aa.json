@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE nzb_titles SET output=?,stamp=? WHERE job_id=? AND title_id=? AND output IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "8727a1f7640877ff699b5fd1c46ce4ccae072a67e49d1a9acee4852223c994aa"
+}

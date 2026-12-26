@@ -39,6 +39,7 @@ crabber-http.workspace = true
 anilist = { version = "0.1.0", path = "crates/anilist" }
 qbittorrent = { version = "0.1.0", path = "crates/qbittorrent" }
 radarr = { version = "0.1.0", path = "crates/radarr" }
+sabnzbd = { version = "0.1.0", path = "crates/sabnzbd" }
 skyhook = { version = "0.1.0", path = "crates/skyhook" }
 tmdb = { version = "0.1.0", path = "crates/tmdb" }
 whisparr = { version = "0.1.0", path = "crates/whisparr" }

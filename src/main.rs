@@ -9,6 +9,7 @@ mod rpc;
 pub mod scheduler;
 mod server;
 pub mod torrents;
+pub mod usenet;
 
 use std::{path::PathBuf, sync::Arc};
 
@@ -81,6 +82,14 @@ async fn run(deployment: Deployment) -> Result<()> {
     let torrents =
         torrents::Manager::register(database.clone(), client, &mut scheduler, mapping).await?;
 
+    let usenet = usenet::Manager::register(
+        database.clone(),
+        settings.sabnzbd,
+        &outbound,
+        &mut scheduler,
+    )
+    .await?;
+
     let discovery = discovery::Discovery::register(
         database.clone(),
         &mut scheduler,
@@ -95,7 +104,7 @@ async fn run(deployment: Deployment) -> Result<()> {
         http_metrics,
         metrics_routes,
         discovery,
-        torrents,
+        (torrents, usenet),
         database,
         scheduler,
     )

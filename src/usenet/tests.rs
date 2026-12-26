@@ -1,0 +1,194 @@
+mod recovery;
+use super::*;
+use crate::{
+    media::{Audience, Item, MediaKind, Title as CatalogTitle},
+    scheduler::SchedulerMetrics,
+    torrents::Episode,
+};
+use std::collections::BTreeMap;
+
+use super::reconcile::failed;
+
+#[test]
+fn only_confirmed_release_failures_request_replacement() {
+    assert_eq!(
+        failed("Repair failed, not enough repair blocks"),
+        "Needs replacement"
+    );
+    for reason in [
+        "Disk full",
+        "Access denied",
+        "Server unavailable",
+        "Unknown",
+    ] {
+        assert_eq!(failed(reason), "Failed");
+    }
+}
+
+fn selection(id: MediaId) -> Title {
+    Title {
+        id,
+        season: Some(1),
+        episode: Some(1),
+        output: None,
+        stamp: None,
+    }
+}
+
+#[test]
+fn verify_remote_paths_and_preserve_unowned_or_replaced_files() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let pack = dir.path().join("crabber-abc");
+    std::fs::create_dir(&pack)?;
+    let video = pack.join("Show.S01E01.mkv");
+    let spare = pack.join("sample.mkv");
+    std::fs::write(&video, b"first")?;
+    std::fs::write(&spare, b"keep")?;
+
+    for remote in ["/var/data", r"D:\Complete", r"\\nas\library"] {
+        let storage = Storage::new(&Settings {
+            complete: dir.path().into(),
+            remote: Some(remote.into()),
+            url: String::new(),
+            key: String::new(),
+        })?;
+        let mut titles = [selection(MediaId::generate())];
+        for suffix in [
+            "-other/crabber-abc",
+            "/crabber-abc/../foreign",
+            "/crabber-abc2",
+        ] {
+            assert!(
+                storage
+                    .verify("crabber-abc", &format!("{remote}{suffix}"), &mut titles)
+                    .is_err()
+            );
+        }
+        storage.verify("crabber-abc", &format!("{remote}/crabber-abc"), &mut titles)?;
+        std::fs::rename(&video, pack.join("old"))?;
+        std::fs::write(&video, b"other")?;
+        assert!(storage.cleanup("crabber-abc", &titles).is_err());
+        assert_eq!(std::fs::read(&video)?, b"other");
+        std::fs::remove_file(&video)?;
+        std::fs::rename(pack.join("old"), &video)?;
+        assert_eq!(std::fs::read(&spare)?, b"keep");
+        let empty = tempfile::tempdir()?;
+        let remounted = Storage::new(&Settings {
+            complete: empty.path().into(),
+            remote: Some(remote.into()),
+            url: String::new(),
+            key: String::new(),
+        })?;
+        assert!(matches!(
+            remounted.cleanup("crabber-abc", &titles),
+            Err(Error::Unsafe)
+        ));
+    }
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "requires isolated SABnzbd and synthetic NNTP fixture"]
+async fn sabnzbd_lifecycle() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("db");
+    let db = Arc::new(Database::open(&path).await?);
+    let id = episode(&db).await?;
+    run_live(db, id).await
+}
+
+async fn episode(db: &Database) -> anyhow::Result<MediaId> {
+    let id = MediaId::generate();
+    db.resolve_or_insert(&CatalogTitle {
+        item: Item::Media(id, MediaKind::Episode),
+        audience: Audience::General,
+        anime: false,
+        metadata: crate::media::Metadata {
+            title: "Episode".into(),
+            ..Default::default()
+        },
+        external_ids: std::collections::BTreeSet::new(),
+    })
+    .await?;
+    Ok(id)
+}
+
+async fn run_live(db: Arc<Database>, id: MediaId) -> anyhow::Result<()> {
+    let mut registry = crate::metrics::registry();
+    let mut scheduler = Scheduler::new(db.clone(), SchedulerMetrics::register(&mut registry));
+    let metrics = crabber_http::Metrics::register(&mut registry);
+    let complete = PathBuf::from(std::env::var("SAB_TEST_COMPLETE")?);
+    let settings = Settings {
+        url: format!(
+            "http://127.0.0.1:{}",
+            std::env::var("SAB_TEST_PORT")?.parse::<u16>()?
+        ),
+        key: std::env::var("SAB_TEST_KEY")?,
+        complete: complete.clone(),
+        remote: None,
+    };
+    let manager = Manager::register(db.clone(), Some(settings), &metrics, &mut scheduler)
+        .await?
+        .unwrap();
+    let nzb = std::fs::read(std::env::var("SAB_TEST_NZB")?)?;
+    let titles = BTreeMap::from([(
+        Episode {
+            season: 1,
+            number: 1,
+        },
+        id,
+    )]);
+    let job = manager.submit(nzb, &Wanted::Episodes(&titles)).await?;
+    let (_shutdown, rx) = tokio::sync::watch::channel(());
+    let app = crate::rpc::routes(rx).layer(axum::Extension(manager.clone()));
+    let rpc = crate::rpc::services::crabber::v1::DownloadServiceClient::new(
+        connectrpc::client::ServiceTransport::new(app),
+        connectrpc::client::ClientConfig::new("http://localhost".parse()?),
+    );
+    let mut view = rpc
+        .watch_downloads(crate::rpc::messages::crabber::v1::WatchDownloadsRequest {
+            media_id: Some(id.to_string()),
+            ..Default::default()
+        })
+        .await?;
+    let (stop, rx) = tokio::sync::oneshot::channel();
+    let worker = tokio::spawn(scheduler.run(rx));
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        while let Some(message) = view.message().await? {
+            let snapshot = message.to_owned_message();
+            if let Some(d) = snapshot.downloads.first()
+                && d.progress.is_set()
+            {
+                assert_eq!(d.id, job);
+                let p = &d.progress;
+                eprintln!("{}", p.state);
+                if p.state == "Completed" {
+                    return Ok::<_, anyhow::Error>(());
+                }
+            }
+        }
+        anyhow::bail!("lost progress");
+    })
+    .await??;
+    drop(view);
+    let folder = complete.join(format!("crabber-{job}"));
+    let video = folder.join("Fixture.S01E01.mkv");
+    assert_eq!(std::fs::read(&video)?, vec![b'A'; 16384]);
+    let extra = folder.join("keep.txt");
+    std::fs::write(&extra, b"keep")?;
+    assert_eq!(manager.removal_preview(&job).await?, [id]);
+    manager.remove(&job, &[id]).await?;
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        while db.nzb_job(&job).await.unwrap().is_some() {
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+    })
+    .await?;
+    assert!(!video.exists());
+    assert_eq!(std::fs::read(extra)?, b"keep");
+    assert!(!db.wanted_without_transfer(id).await?);
+    stop.send(()).unwrap();
+    worker.await?;
+    db.close().await;
+    Ok(())
+}

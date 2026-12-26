@@ -1,6 +1,7 @@
 pub(crate) mod backup;
 mod catalog;
 pub(crate) mod jobs;
+pub(crate) mod nzb;
 pub(crate) mod recovery;
 mod removal;
 mod settings;

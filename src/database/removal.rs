@@ -52,7 +52,8 @@ impl Database {
         if new == 1 {
             sqlx::query!(
                 "DELETE FROM wanted_media WHERE title_id IN
-                (SELECT title_id FROM torrent_files WHERE hash=?)",
+                (SELECT title_id FROM torrent_files WHERE hash=?) AND NOT EXISTS
+                (SELECT 1 FROM nzb_titles WHERE title_id=wanted_media.title_id)",
                 hash
             )
             .execute(&mut *tx)
@@ -82,7 +83,8 @@ impl Database {
         let id = title.to_string();
         Ok(sqlx::query_scalar!(
             "SELECT title_id FROM wanted_media WHERE title_id=?
-            AND NOT EXISTS (SELECT 1 FROM torrent_files WHERE title_id=wanted_media.title_id)",
+            AND NOT EXISTS (SELECT 1 FROM torrent_files WHERE title_id=wanted_media.title_id)
+            AND NOT EXISTS (SELECT 1 FROM nzb_titles WHERE title_id=wanted_media.title_id)",
             id
         )
         .fetch_optional(&self.pool)

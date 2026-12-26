@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE nzb_jobs SET client_id=?,state=? WHERE id=? AND (client_id IS NULL OR client_id=?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "1faf6ff6cca0123ca7507218493f50537542fc331563265c00addcc7eaa912b9"
+}

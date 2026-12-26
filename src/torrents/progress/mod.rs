@@ -2,7 +2,7 @@ mod clock;
 mod recovery;
 mod state;
 mod viewer;
-pub use viewer::{Snapshot, View, Viewer};
+pub use viewer::{Download, Progress, Snapshot, View, Viewer};
 #[cfg(test)]
 mod tests;
 
