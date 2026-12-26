@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT e.title_id FROM external_ids e JOIN titles t ON t.id=e.title_id\n             WHERE e.system=? AND e.value=? AND t.kind IN ('movie','episode','special','scene')",
+  "describe": {
+    "columns": [
+      {
+        "name": "title_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "external_ids",
+            "name": "title_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "719341355ec254e4bc0e1e525a762fa53e3b3be0f1fc1da713c1285d8542cfd1"
+}

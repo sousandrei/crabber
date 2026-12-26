@@ -10,7 +10,7 @@ use ring::rand::SecureRandom as _;
 use std::{collections::HashMap, sync::Arc, time::Duration};
 use tokio::{
     sync::{Mutex, watch},
-    time::{Instant, sleep},
+    time::Instant,
 };
 
 #[derive(Default)]
@@ -72,7 +72,7 @@ impl Database {
             tokio::select! {
                 _=stopped.changed()=>{},
                 ()=tokio::time::sleep_until(deadline)=>db.sign_out(&key).await,
-                ()=listen(&db,&user.client),if user.administrator=>{},
+                ()=super::events::listen(&db,&user.client),if user.administrator=>{},
             }
         });
         Ok(Identity { session, login })
@@ -154,51 +154,4 @@ pub(crate) async fn authorize(
     };
     req.extensions_mut().insert(identity);
     next.run(req).await
-}
-
-async fn listen(db: &Database, client: &jellyfin::Client) {
-    let mut delay = 1;
-    loop {
-        if let Ok(mut events) = client.events().await {
-            if let Ok(ids) = db.tracked_items().await {
-                for batch in ids.chunks(100) {
-                    let _ = recheck(db, client, batch).await;
-                }
-            }
-            while let Ok(changes) = events.next_change().await {
-                delay = 1;
-                let mut ids = changes.items_added;
-                ids.extend(changes.items_updated);
-                ids.extend(changes.items_removed);
-                for batch in ids.chunks(100) {
-                    let _ = recheck(db, client, batch).await;
-                }
-            }
-        }
-        sleep(Duration::from_secs(delay)).await;
-        delay = (delay * 2).min(60);
-    }
-}
-
-async fn recheck(db: &Database, client: &jellyfin::Client, ids: &[String]) -> Result<()> {
-    let current = client.by_ids(ids).await?;
-    for id in ids {
-        if current.iter().any(|e| e.id == *id) {
-            continue;
-        }
-        for title in db.affected_titles(id).await? {
-            if let Some(job) = db.request_for(title.parse()?).await? {
-                db.schedule_job(
-                    "acquisition",
-                    &job,
-                    time::OffsetDateTime::now_utc().unix_timestamp(),
-                    None,
-                    true,
-                )
-                .await?;
-            }
-        }
-        db.unmatch_jellyfin(id).await?;
-    }
-    Ok(())
 }

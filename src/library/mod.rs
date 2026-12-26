@@ -1,6 +1,9 @@
 //! Jellyfin is authoritative for availability, never for file ownership.
+mod events;
 mod matching;
 mod sessions;
+#[cfg(test)]
+mod tests;
 pub(crate) use sessions::{Identity, authorize};
 
 use crate::{
@@ -52,6 +55,8 @@ pub(crate) struct Library {
     client: OnceLock<Client>,
     connecting: Mutex<()>,
     sessions: sessions::Sessions,
+    changed: Arc<tokio::sync::Notify>,
+    listener: Mutex<()>,
 }
 
 impl Library {
@@ -74,14 +79,17 @@ impl Library {
                 let client = library.background(&db).await?;
                 client.updated(&path, change).await?;
                 // This notification only requests a scan. Check what Jellyfin actually sees.
-                library
-                    .lookup(&db, TitleId::Media(title), Some(&path))
-                    .await?;
+                let verified = matches!(change, jellyfin::Update::Created).then_some(path.as_str());
+                library.lookup(&db, TitleId::Media(title), verified).await?;
                 Ok(())
             }
         });
 
         let Some(settings) = settings else {
+            ensure!(
+                db.jellyfin_connection().await?.is_none(),
+                "Jellyfin was configured previously. Restore jellyfin.url to keep sign-in enabled"
+            );
             return Ok(());
         };
         ensure!(
@@ -108,6 +116,8 @@ impl Library {
             client: OnceLock::new(),
             connecting: Mutex::new(()),
             sessions: sessions::Sessions::default(),
+            changed: scheduler.notifier(),
+            listener: Mutex::new(()),
         };
         if library.background(db).await.is_err() {
             tracing::warn!("Jellyfin unavailable or awaiting administrator sign-in");
@@ -127,6 +137,9 @@ impl Library {
         }
 
         let saved = db.jellyfin_connection().await?;
+        if self.key.is_none() && saved.as_ref().is_none_or(|s| s.encrypted_key.is_none()) {
+            anyhow::bail!("Jellyfin needs setup");
+        }
         let id = if let Some(row) = &saved {
             row.server_id.clone()
         } else {

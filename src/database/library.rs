@@ -18,9 +18,15 @@ impl Database {
     }
 
     pub(crate) async fn pin_jellyfin(&self, id: &str, key: Option<&[u8]>) -> sqlx::Result<()> {
-        let result=sqlx::query!("INSERT INTO jellyfin_server(id,server_id,encrypted_key) VALUES (1,?,?)
+        let result = sqlx::query!(
+            "INSERT INTO jellyfin_server(id,server_id,encrypted_key) VALUES (1,?,?)
             ON CONFLICT(id) DO UPDATE SET encrypted_key=coalesce(excluded.encrypted_key,jellyfin_server.encrypted_key)
-            WHERE jellyfin_server.server_id=excluded.server_id",id,key).execute(&self.pool).await?;
+            WHERE jellyfin_server.server_id=excluded.server_id",
+            id,
+            key
+        )
+        .execute(&self.pool)
+        .await?;
         if result.rows_affected() != 1 {
             return Err(sqlx::Error::RowNotFound);
         }
@@ -50,6 +56,21 @@ impl Database {
         sqlx::query_scalar!("SELECT title_id FROM jellyfin_items WHERE item_id=?", item)
             .fetch_all(&self.pool)
             .await
+    }
+
+    pub(crate) async fn provider_titles(
+        &self,
+        system: &str,
+        value: &str,
+    ) -> sqlx::Result<Vec<String>> {
+        sqlx::query_scalar!(
+            "SELECT e.title_id FROM external_ids e JOIN titles t ON t.id=e.title_id
+             WHERE e.system=? AND e.value=? AND t.kind IN ('movie','episode','special','scene')",
+            system,
+            value
+        )
+        .fetch_all(&self.pool)
+        .await
     }
 
     pub(crate) async fn tracked_items(&self) -> sqlx::Result<Vec<String>> {
@@ -86,7 +107,12 @@ impl Database {
         };
         let scope = serde_json::to_string(&(title, path, update))
             .map_err(|e| sqlx::Error::Protocol(e.to_string()))?;
-        sqlx::query!("INSERT OR REPLACE INTO scheduled_jobs(kind,scope,scheduled_at,next_run) VALUES ('jellyfin',?,unixepoch(),unixepoch())",scope).execute(tx).await?;
+        sqlx::query!(
+            "INSERT OR REPLACE INTO scheduled_jobs(kind,scope,scheduled_at,next_run) VALUES ('jellyfin',?,unixepoch(),unixepoch())",
+            scope
+        )
+        .execute(tx)
+        .await?;
         Ok(())
     }
 }

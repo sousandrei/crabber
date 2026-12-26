@@ -53,6 +53,11 @@ impl Scheduler {
         self.jobs(kind)
     }
 
+    /// Wake the runner after a job is saved outside its own workers.
+    pub(crate) fn notifier(&self) -> Arc<Notify> {
+        self.changed.clone()
+    }
+
     pub(crate) fn jobs(&self, kind: &'static str) -> Jobs {
         Jobs {
             kind,

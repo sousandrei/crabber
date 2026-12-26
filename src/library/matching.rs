@@ -6,7 +6,7 @@ use crate::{
 use anyhow::Result;
 use jellyfin::Item as Entry;
 
-fn kind(item: Item) -> Option<&'static str> {
+pub(super) fn kind(item: Item) -> Option<&'static str> {
     match item {
         Item::Media(_, MediaKind::Movie | MediaKind::Scene) => Some("Movie"),
         Item::Media(_, MediaKind::Episode | MediaKind::Special) => Some("Episode"),
@@ -16,7 +16,7 @@ fn kind(item: Item) -> Option<&'static str> {
     }
 }
 
-fn shared(title: &Title, item: &Entry) -> Option<bool> {
+pub(super) fn shared(title: &Title, item: &Entry) -> Option<bool> {
     let mut matched = false;
     for id in &title.external_ids {
         if let Some((_, value)) = item
@@ -33,7 +33,7 @@ fn shared(title: &Title, item: &Entry) -> Option<bool> {
     matched.then_some(true)
 }
 
-fn playable(entry: &Entry, kind: &str) -> bool {
+pub(super) fn playable(entry: &Entry, kind: &str) -> bool {
     entry.kind == kind
         && entry.location_type.as_deref() != Some("Virtual")
         && if matches!(kind, "Season" | "Series") {
