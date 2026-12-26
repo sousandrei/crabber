@@ -23,6 +23,10 @@ impl Client {
     /// # Errors
     /// Fails if the socket cannot connect within the source timeout.
     pub async fn events(&self) -> Result<Events, Error> {
+        if self.server.identity().await? != self.id {
+            return Err(Error::Identity);
+        }
+
         let mut url = self
             .server
             .base
@@ -47,7 +51,16 @@ impl Events {
     /// # Errors
     /// A closed or malformed stream needs reconnection and scoped recovery.
     pub async fn next_change(&mut self) -> Result<Changes, Error> {
-        while let Some(frame) = self.0.next().await {
+        let mut heartbeat = tokio::time::interval(std::time::Duration::from_secs(20));
+        heartbeat.tick().await;
+        loop {
+            let frame = tokio::select! {
+                frame=self.0.next()=>frame.ok_or(Error::Unavailable)?,
+                _=heartbeat.tick()=>{
+                    self.keep_alive().await?;
+                    continue;
+                }
+            };
             let frame = frame.map_err(|_| Error::Unavailable)?;
             if frame.is_close() {
                 break;
@@ -62,14 +75,20 @@ impl Events {
                     return serde_json::from_value(message["Data"].clone())
                         .map_err(|_| Error::Invalid);
                 }
-                Some("ForceKeepAlive" | "KeepAlive") => self
-                    .0
-                    .send(Message::text(r#"{"MessageType":"KeepAlive"}"#))
-                    .await
-                    .map_err(|_| Error::Unavailable)?,
+                Some("ForceKeepAlive" | "KeepAlive") => self.keep_alive().await?,
                 _ => {}
             }
         }
         Err(Error::Unavailable)
+    }
+
+    async fn keep_alive(&mut self) -> Result<(), Error> {
+        tokio::time::timeout(
+            TIMEOUT,
+            self.0.send(Message::text(r#"{"MessageType":"KeepAlive"}"#)),
+        )
+        .await
+        .map_err(|_| Error::Unavailable)?
+        .map_err(|_| Error::Unavailable)
     }
 }
