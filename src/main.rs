@@ -104,7 +104,7 @@ async fn run(deployment: Deployment) -> Result<()> {
     )
     .await?;
 
-    acquisition::Manager::register(
+    let acquisition = acquisition::Manager::register(
         database.clone(),
         settings.indexers,
         &outbound,
@@ -128,7 +128,7 @@ async fn run(deployment: Deployment) -> Result<()> {
         http_metrics,
         metrics_routes,
         discovery,
-        (torrents, usenet),
+        acquisition,
         database,
         scheduler,
     )

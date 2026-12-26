@@ -143,6 +143,7 @@ CREATE TABLE acquisitions (
 );
 
 CREATE TABLE acquisition_titles (
+    requested_by TEXT,
     title_id TEXT PRIMARY KEY NOT NULL REFERENCES wanted_media(title_id) ON DELETE CASCADE,
     acquisition_id TEXT NOT NULL REFERENCES acquisitions(id) ON DELETE CASCADE
 );

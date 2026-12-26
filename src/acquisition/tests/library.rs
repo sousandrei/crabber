@@ -61,12 +61,25 @@ async fn existing_episode_splits_a_pack_without_claiming_an_existing_file() -> a
     .await?;
     let request = request(&titles);
     assert!(
-        db.request_media("group", &serde_json::to_string(&request)?, &titles)
-            .await?
+        db.select_media(
+            &[crate::database::acquisition::Pending {
+                id: "group".into(),
+                spec: serde_json::to_string(&request)?,
+                titles: titles.to_vec()
+            }],
+            Some("viewer")
+        )
+        .await?
     );
     manager.reconcile("group").await?;
     let group = manager.status("group").await?.unwrap();
     assert_eq!(group.episodes.len(), 2);
+    for title in &titles {
+        assert_eq!(
+            db.selection(*title).await?.unwrap().requested_by.as_deref(),
+            Some("viewer")
+        );
+    }
     let child = &group.episodes[&1];
     manager.reconcile(child).await?;
     assert!(db.current_transfer(child).await?.is_none());

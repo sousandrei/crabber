@@ -7,6 +7,7 @@ mod library;
 pub(crate) mod nzb;
 pub(crate) mod recovery;
 mod removal;
+mod selection;
 mod settings;
 #[cfg(test)]
 mod tests;

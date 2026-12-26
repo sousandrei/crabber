@@ -7,12 +7,12 @@ use std::sync::Arc;
 
 pub(super) struct Service;
 
-fn database(ctx: &RequestContext) -> Result<&Arc<Database>, ConnectError> {
+pub(super) fn database(ctx: &RequestContext) -> Result<&Arc<Database>, ConnectError> {
     ctx.extensions()
         .get::<Arc<Database>>()
         .ok_or_else(|| ConnectError::unavailable("Jellyfin unavailable"))
 }
-fn identity(ctx: &RequestContext) -> Result<&Identity, ConnectError> {
+pub(super) fn identity(ctx: &RequestContext) -> Result<&Identity, ConnectError> {
     ctx.extensions()
         .get::<Identity>()
         .ok_or_else(|| ConnectError::unauthenticated("Sign in first"))

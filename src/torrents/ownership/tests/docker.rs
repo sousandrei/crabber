@@ -42,7 +42,7 @@ async fn docker_torrent_lifecycle() -> anyhow::Result<()> {
     )
     .await?;
     source.media = Some(paths.local.clone());
-    let transfer_id = crate::acquisition::tests::acquire(
+    let (transfer_id, selection) = crate::acquisition::tests::acquire(
         &db,
         &mut runner,
         source,
@@ -81,7 +81,8 @@ async fn docker_torrent_lifecycle() -> anyhow::Result<()> {
     // Stop before confirmation so only a new scheduler can execute cleanup.
     stop.send(()).unwrap();
     worker.await?;
-    manager.remove(&job.id, &ids).await?;
+    crate::acquisition::tests::rpc::remove(&selection, &job.id, &ids).await?;
+    drop(selection);
     drop(manager);
     db.close().await;
 

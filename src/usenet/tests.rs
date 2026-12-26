@@ -133,7 +133,7 @@ async fn run_live(db: Arc<Database>, id: MediaId) -> anyhow::Result<()> {
     let nzb = std::fs::read(std::env::var("SAB_TEST_NZB")?)?;
     let (source, _) =
         crate::acquisition::tests::source("nzbgeek", nzb, "Fixture.S01E01.1080p.WEB-DL").await?;
-    let job = crate::acquisition::tests::acquire(
+    let (job, selection) = crate::acquisition::tests::acquire(
         &db,
         &mut scheduler,
         source,
@@ -181,7 +181,7 @@ async fn run_live(db: Arc<Database>, id: MediaId) -> anyhow::Result<()> {
     let extra = folder.join("keep.txt");
     std::fs::write(&extra, b"keep")?;
     assert_eq!(manager.removal_preview(&job).await?, [id]);
-    manager.remove(&job, &[id]).await?;
+    crate::acquisition::tests::rpc::remove(&selection, &job, &[id]).await?;
     tokio::time::timeout(std::time::Duration::from_secs(30), async {
         while db.nzb_job(&job).await.unwrap().is_some() {
             tokio::time::sleep(std::time::Duration::from_millis(100)).await;

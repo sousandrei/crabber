@@ -1,10 +1,21 @@
 use super::Database;
 use crate::media::MediaId;
 
+pub(crate) struct Pending {
+    pub id: String,
+    pub spec: String,
+    pub titles: Vec<MediaId>,
+}
+
 pub(crate) struct Record {
     pub request: String,
     pub progress: String,
     pub count: i64,
+}
+
+pub(crate) struct Selection {
+    pub acquisition_id: String,
+    pub requested_by: Option<String>,
 }
 
 pub(crate) struct Transfer {
@@ -15,9 +26,14 @@ pub(crate) struct Transfer {
 
 impl Database {
     pub(crate) async fn request_for(&self, title: MediaId) -> sqlx::Result<Option<String>> {
+        Ok(self.selection(title).await?.map(|s| s.acquisition_id))
+    }
+
+    pub(crate) async fn selection(&self, title: MediaId) -> sqlx::Result<Option<Selection>> {
         let key = title.to_string();
-        sqlx::query_scalar!(
-            "SELECT acquisition_id FROM acquisition_titles WHERE title_id=?",
+        sqlx::query_as!(
+            Selection,
+            "SELECT acquisition_id, requested_by FROM acquisition_titles WHERE title_id=?",
             key
         )
         .fetch_optional(&self.pool)
@@ -76,13 +92,45 @@ impl Database {
         Ok(())
     }
 
+    #[cfg(test)]
     pub(crate) async fn request_media(
         &self,
         id: &str,
         spec: &str,
         titles: &[MediaId],
     ) -> sqlx::Result<bool> {
+        self.select_media(
+            &[Pending {
+                id: id.into(),
+                spec: spec.into(),
+                titles: titles.to_vec(),
+            }],
+            None,
+        )
+        .await
+    }
+
+    pub(crate) async fn select_media(
+        &self,
+        entries: &[Pending],
+        user: Option<&str>,
+    ) -> sqlx::Result<bool> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        for entry in entries {
+            if !Self::insert_selection(&mut tx, entry, user).await? {
+                return Ok(false);
+            }
+        }
+        tx.commit().await?;
+        Ok(true)
+    }
+
+    async fn insert_selection(
+        tx: &mut sqlx::SqliteConnection,
+        entry: &Pending,
+        user: Option<&str>,
+    ) -> sqlx::Result<bool> {
+        let Pending { id, spec, titles } = entry;
         sqlx::query!(
             "INSERT INTO acquisitions(id, request, progress) VALUES (?,?,'{}')",
             id,
@@ -96,11 +144,12 @@ impl Database {
                 .execute(&mut *tx)
                 .await?;
             let saved = sqlx::query!(
-                "INSERT OR IGNORE INTO acquisition_titles(title_id, acquisition_id)
-            SELECT ?,? WHERE NOT EXISTS(SELECT 1 FROM nzb_titles WHERE title_id=?)
+                "INSERT OR IGNORE INTO acquisition_titles(title_id, acquisition_id, requested_by)
+            SELECT ?,?,? WHERE NOT EXISTS(SELECT 1 FROM nzb_titles WHERE title_id=?)
             AND NOT EXISTS(SELECT 1 FROM torrent_files WHERE title_id=?)",
                 key,
                 id,
+                user,
                 key,
                 key
             )
@@ -110,7 +159,6 @@ impl Database {
                 return Ok(false);
             }
         }
-        tx.commit().await?;
         Ok(true)
     }
 

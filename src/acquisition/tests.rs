@@ -1,4 +1,5 @@
 mod library;
+pub(crate) mod rpc;
 use super::*;
 use axum::{Router, http::Uri, routing::get};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -144,12 +145,12 @@ pub(crate) async fn acquire(
     ids: &[MediaId],
     torrent: Option<torrents::Manager>,
     nzb: Option<usenet::Manager>,
-) -> anyhow::Result<String> {
+) -> anyhow::Result<(String, rpc::Client)> {
     let metrics = crabber_http::Metrics::register(&mut crate::metrics::registry());
     let manager =
         Manager::register(db.clone(), settings, &metrics, scheduler, torrent, nzb).await?;
     let request = request(ids);
-    let id = manager.request(&request).await?;
+    let (id, client) = rpc::download(&manager, scheduler, &metrics, ids).await?;
     manager.reconcile(&id).await?;
     assert_eq!(
         manager.status(&id).await?.unwrap().quality,
@@ -159,7 +160,7 @@ pub(crate) async fn acquire(
         manager.request(&request).await,
         Err(Error::Invalid)
     ));
-    Ok(db.current_transfer(&id).await?.unwrap().id)
+    Ok((db.current_transfer(&id).await?.unwrap().id, client))
 }
 
 #[tokio::test]

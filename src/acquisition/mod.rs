@@ -111,8 +111,8 @@ pub struct Manager {
     db: Arc<Database>,
     pub indexers: Arc<Indexers>,
     jobs: Jobs,
-    torrents: Option<torrents::Manager>,
-    usenet: Option<usenet::Manager>,
+    pub(crate) torrents: Option<torrents::Manager>,
+    pub(crate) usenet: Option<usenet::Manager>,
     media: Option<String>,
     codecs: Vec<String>,
     audio: Vec<String>,
@@ -166,23 +166,39 @@ impl Manager {
     /// # Errors
     /// Invalid coverage, duplicate selection or scheduling failure.
     pub async fn request(&self, request: &Request) -> Result<String, Error> {
-        if !request.valid() {
+        self.request_batch(std::slice::from_ref(request), None)
+            .await?
+            .pop()
+            .ok_or(Error::Invalid)
+    }
+
+    pub(crate) async fn request_batch(
+        &self,
+        requests: &[Request],
+        user: Option<&str>,
+    ) -> Result<Vec<String>, Error> {
+        if requests.iter().any(|r| !r.valid()) {
             return Err(Error::Invalid);
         }
         if self.protocols().is_empty() {
             return Err(Error::Client);
         }
-        let id = uuid::Uuid::now_v7().to_string();
-        let titles: Vec<_> = request.titles.iter().map(|t| t.0).collect();
-        if !self
-            .db
-            .request_media(&id, &serde_json::to_string(request)?, &titles)
-            .await?
-        {
+        let mut entries = Vec::new();
+        for request in requests {
+            entries.push(crate::database::acquisition::Pending {
+                id: uuid::Uuid::now_v7().to_string(),
+                spec: serde_json::to_string(request)?,
+                titles: request.titles.iter().map(|t| t.0).collect(),
+            });
+        }
+        if !self.db.select_media(&entries, user).await? {
             return Err(Error::Invalid);
         }
-        self.jobs.enqueue(&id).await?;
-        Ok(id)
+        // Restart recovery requeues committed intent even if scheduling is interrupted.
+        for entry in &entries {
+            self.jobs.enqueue(&entry.id).await?;
+        }
+        Ok(entries.into_iter().map(|entry| entry.id).collect())
     }
 
     /// Cancel only pending searches. Managed transfers use their whole-job confirmation flow.

@@ -1,16 +1,16 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT acquisition_id FROM acquisition_titles WHERE title_id=?",
+  "query": "SELECT title_id FROM acquisition_titles WHERE acquisition_id=? ORDER BY title_id",
   "describe": {
     "columns": [
       {
-        "name": "acquisition_id",
+        "name": "title_id",
         "ordinal": 0,
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "acquisition_titles",
-            "name": "acquisition_id"
+            "name": "title_id"
           }
         }
       }
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "82129d2aaa624bd9147c1f7113f67feba40a1e48ed893441174701ef11f8f256"
+  "hash": "13ac5b84ecda7cec6fd1d4c52d5e37a0e15270ae2f4e19419d23b6f63ed6c548"
 }

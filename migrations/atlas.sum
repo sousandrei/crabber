@@ -1,4 +1,4 @@
-h1:FLrjMlJxr4WqpLABkqkTi4ZlVRC/0AmVCoRNWL217pc=
+h1:CanjRgQ2x+Z+ZWmcjlifIUmE6rpczXwnGSov29HHnoI=
 20261225205347_create_shared_settings.sql h1:gexUR1ArT0y1qFEXA4cTcMFQdHOh0yawq3/aRiJOrP4=
 20261225210510_create_scheduled_jobs.sql h1:H6HbrM9d5vB/j9o+F5g0PziRM/jxgeD2wOaKLK/8ucM=
 20261225224409_create_media_catalog.sql h1:oxt9Cv+K3qG05aUjyTbeB8hguGWqo3BoNKO3+uds9+I=
@@ -12,3 +12,4 @@ h1:FLrjMlJxr4WqpLABkqkTi4ZlVRC/0AmVCoRNWL217pc=
 20261226115237_acquisitions.sql h1:ktMB3euK2fuAMtev7ShqrdxsT6RcDvlzgpOJYCaYRiE=
 20261226140851_jellyfin.sql h1:U+ogflvslAQXTiMfLCtfOzvKdSWuuNA6KwDIAtOuSZc=
 20261226143520_jellyfin_service_account.sql h1:/4BCy6aoLQKRQQjMGbqJvu3n0cUsaB+OEe8Zk9DeQCw=
+20261226145448_selection_requester.sql h1:lxXxjnTZZ7tNrpbHTQa5nwrl/tgFsjsOmcFhreLWTN4=

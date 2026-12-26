@@ -13,11 +13,11 @@ use crate::{
 
 pub(super) struct Service;
 
-fn mode(adult: bool) -> Mode {
+pub(super) fn mode(adult: bool) -> Mode {
     if adult { Mode::Adult } else { Mode::General }
 }
 
-fn discovery(ctx: &RequestContext) -> Result<&Discovery, ConnectError> {
+pub(super) fn discovery(ctx: &RequestContext) -> Result<&Discovery, ConnectError> {
     ctx.extensions()
         .get::<Discovery>()
         .ok_or_else(|| ConnectError::unavailable("Discovery is not running"))

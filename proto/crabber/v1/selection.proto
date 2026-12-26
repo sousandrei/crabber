@@ -1,0 +1,79 @@
+syntax = "proto3";
+
+package crabber.v1;
+
+// Shared across all signed-in users.
+service SelectionService {
+  // Select a title or the known members of a collection. Safe to repeat.
+  rpc Download(DownloadRequest) returns (DownloadResponse);
+  // Inspect wanted units, requester and whole-job removal scope.
+  rpc GetSelection(GetSelectionRequest) returns (GetSelectionResponse);
+  // Withdraw a pending search before a transfer is managed.
+  rpc Cancel(CancelRequest) returns (CancelResponse);
+  // Clear intent and schedule removal of exactly the confirmed transfer.
+  rpc Delete(DeleteRequest) returns (DeleteResponse);
+}
+
+enum QualityPreset {
+  QUALITY_PRESET_UNSPECIFIED = 0;
+  QUALITY_PRESET_HD = 1;
+  QUALITY_PRESET_FULL_HD = 2;
+  QUALITY_PRESET_UHD = 3;
+  QUALITY_PRESET_MAX = 4;
+}
+
+enum Fallback {
+  FALLBACK_UNSPECIFIED = 0;
+  FALLBACK_STRICT = 1;
+  FALLBACK_ACCEPT_LOWER = 2;
+  FALLBACK_UPGRADE = 3;
+}
+
+message DownloadRequest {
+  // Crabber catalog UUID. No client-supplied paths or release URLs.
+  string id = 1;
+  bool adult = 2;
+  // Defaults to 1080p and accepting lower quality.
+  QualityPreset quality = 3;
+  Fallback fallback = 4;
+  // Omit to prefer the original language.
+  optional string language = 5;
+}
+
+message DownloadResponse {
+  // Newly scheduled searches only. Already selected titles retain their requester.
+  repeated string acquisition_ids = 1;
+}
+
+message GetSelectionRequest {
+  string id = 1;
+  bool adult = 2;
+}
+
+message GetSelectionResponse {
+  repeated SelectedMedia selected = 1;
+}
+
+message SelectedMedia {
+  string media_id = 1;
+  string acquisition_id = 2;
+  optional string requested_by = 3;
+  optional string download_id = 4;
+  // All units affected by cancelling this search or deleting this download.
+  repeated string affected_media_ids = 5;
+  optional uint64 required_bytes = 6;
+  optional uint64 available_bytes = 7;
+}
+
+message CancelRequest {
+  string acquisition_id = 1;
+}
+
+message CancelResponse {}
+
+message DeleteRequest {
+  string download_id = 1;
+  repeated string confirmed_media_ids = 2;
+}
+
+message DeleteResponse {}

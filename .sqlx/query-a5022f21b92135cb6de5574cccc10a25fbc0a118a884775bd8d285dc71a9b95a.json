@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR IGNORE INTO acquisition_titles(title_id, acquisition_id, requested_by)\n            SELECT ?,?,? WHERE NOT EXISTS(SELECT 1 FROM nzb_titles WHERE title_id=?)\n            AND NOT EXISTS(SELECT 1 FROM torrent_files WHERE title_id=?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "a5022f21b92135cb6de5574cccc10a25fbc0a118a884775bd8d285dc71a9b95a"
+}

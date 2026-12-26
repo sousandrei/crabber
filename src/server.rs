@@ -29,10 +29,7 @@ pub(crate) async fn run(
     http_metrics: HttpMetrics,
     routes: Router,
     discovery: crate::discovery::Discovery,
-    (torrents, usenet): (
-        Option<crate::torrents::Manager>,
-        Option<crate::usenet::Manager>,
-    ),
+    acquisition: std::sync::Arc<crate::acquisition::Manager>,
     database: std::sync::Arc<Database>,
     scheduler: crate::scheduler::Scheduler,
 ) -> Result<()> {
@@ -51,14 +48,15 @@ pub(crate) async fn run(
     let readiness = Readiness::default();
     let (stop_streams, shutdown_streams) = tokio::sync::watch::channel(());
     let mut rpc = crate::rpc::routes(shutdown_streams);
-    if let Some(manager) = usenet {
+    if let Some(manager) = acquisition.usenet.clone() {
         rpc = rpc.layer(axum::Extension(manager));
     }
-    if let Some(manager) = torrents {
+    if let Some(manager) = acquisition.torrents.clone() {
         rpc = rpc.layer(axum::Extension(manager));
     }
 
     let rpc = rpc
+        .layer(axum::Extension(acquisition))
         .layer(axum::middleware::from_fn_with_state(
             database.clone(),
             crate::library::authorize,

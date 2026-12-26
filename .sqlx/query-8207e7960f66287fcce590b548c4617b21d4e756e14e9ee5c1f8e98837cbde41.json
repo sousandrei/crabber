@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT acquisition_id, requested_by FROM acquisition_titles WHERE title_id=?",
+  "describe": {
+    "columns": [
+      {
+        "name": "acquisition_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "acquisition_titles",
+            "name": "acquisition_id"
+          }
+        }
+      },
+      {
+        "name": "requested_by",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "acquisition_titles",
+            "name": "requested_by"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "8207e7960f66287fcce590b548c4617b21d4e756e14e9ee5c1f8e98837cbde41"
+}
