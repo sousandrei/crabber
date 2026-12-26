@@ -81,3 +81,26 @@ function Validation() {
 }
 
 export const States: StoryObj = { render: () => <Validation /> };
+export const Labels: StoryObj = {
+  render: () => (
+    <Board title="Field labels">
+      {["A · Floating", "B · Inline", "C · Placeholder"].map((name, index) => (
+        <Row title={name} key={name}>
+          <div className={styles.labels} data-style={index}>
+            {["", "alex"].map((value) => (
+              <TextInput
+                key={value}
+                label="Jellyfin username"
+                icon={UserRound}
+                placeholder={index === 2 ? "Jellyfin username" : " "}
+                defaultValue={value}
+                autoComplete="off"
+              />
+            ))}
+          </div>
+        </Row>
+      ))}
+      <p>Each pair shows an empty field and a filled one. Try typing, then move focus away.</p>
+    </Board>
+  ),
+};

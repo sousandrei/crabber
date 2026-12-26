@@ -47,3 +47,69 @@
     flex: auto;
   }
 }
+.labels {
+  display: grid;
+  width: calc(100% - 11rem);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.labels > div {
+  position: relative;
+  gap: 0;
+}
+.labels label {
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: 46px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-weight: 450;
+  font-size: 1rem;
+  pointer-events: none;
+}
+.labels[data-style="0"] input {
+  padding-block: 23px 5px;
+}
+.labels[data-style="0"] > :where(:focus-within, :has(input:not(:placeholder-shown))) label {
+  transform: translateY(-23px);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.labels[data-style="1"] svg + input {
+  padding-inline-start: calc(46px + 9rem);
+}
+.labels[data-style="1"] label {
+  font-size: 0.875rem;
+  font-weight: 550;
+  padding-inline-end: 12px;
+  border-inline-end: 1px solid var(--line);
+}
+.labels[data-style="2"] label {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.labels > div:focus-within label {
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .labels label {
+    transition:
+      transform 160ms ease-out,
+      font-size 160ms,
+      color 160ms;
+  }
+}
+@media (max-width: 860px) {
+  .labels {
+    width: 100%;
+  }
+}
+@media (max-width: 620px) {
+  .labels {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}
