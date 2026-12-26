@@ -218,3 +218,56 @@ async fn starts_only_after_checking_and_only_with_the_confirmed_selection() {
         ));
     }
 }
+
+#[tokio::test]
+async fn a_delayed_recovery_cannot_target_changed_or_inactive_transfers() {
+    let calls = Arc::new(AtomicUsize::default());
+    let counter = calls.clone();
+    let app = Router::new()
+        .route(
+            "/proxy/api/v2/torrents/info",
+            get(async || {
+                serde_json::json!([{"hash":HASH,"state":"stalledDL","amount_left":40,
+                "save_path":"/data/shows","download_path":"/data/incomplete","auto_tmm":false}])
+                .to_string()
+            }),
+        )
+        .route(
+            "/proxy/api/v2/torrents/reannounce",
+            post(move |body: String| async move {
+                assert_eq!(body, format!("hashes={HASH}"));
+                counter.fetch_add(1, Ordering::Relaxed);
+                StatusCode::NO_CONTENT
+            }),
+        );
+    let client = serve(app, Credentials::ApiKey("fixture".into())).await;
+    let moved = Destination {
+        incomplete: "/other",
+        ..destination()
+    };
+    assert!(
+        client
+            .reannounce_if_unchanged("all", destination(), 40)
+            .await
+            .is_err()
+    );
+    assert!(
+        !client
+            .reannounce_if_unchanged(HASH, moved, 40)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !client
+            .reannounce_if_unchanged(HASH, destination(), 50)
+            .await
+            .unwrap()
+    );
+    assert!(
+        client
+            .reannounce_if_unchanged(HASH, destination(), 40)
+            .await
+            .unwrap()
+    );
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+}

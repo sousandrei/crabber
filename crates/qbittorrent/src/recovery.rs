@@ -1,0 +1,68 @@
+use serde::Deserialize;
+
+use crate::{Client, Destination, Error, Torrent};
+
+impl Torrent {
+    #[must_use]
+    pub fn fetching_metadata(&self) -> bool {
+        matches!(self.state.as_str(), "metaDL" | "forcedMetaDL")
+    }
+
+    #[must_use]
+    pub fn active_download(&self) -> bool {
+        self.fetching_metadata()
+            || matches!(
+                self.state.as_str(),
+                "downloading" | "forcedDL" | "stalledDL"
+            )
+    }
+}
+
+#[derive(Deserialize)]
+struct Current {
+    #[serde(flatten)]
+    torrent: Torrent,
+    amount_left: u64,
+}
+
+impl Client {
+    /// Ask trackers for peers only if a fresh read confirms the observed transfer.
+    /// A pause, move, removal or change in remaining bytes invalidates the attempt.
+    ///
+    /// # Errors
+    /// Reports invalid selectors, failed requests and malformed replies.
+    pub async fn reannounce_if_unchanged(
+        &self,
+        hash: &str,
+        destination: Destination<'_>,
+        remaining: u64,
+    ) -> Result<bool, Error> {
+        let Some(current) = self.lookup_one::<Current>(hash).await? else {
+            return Ok(false);
+        };
+        let torrent = current.torrent;
+        if torrent.hash != hash
+            || !torrent.matches_destination(&destination)
+            || !torrent.active_download()
+            || current.amount_left != remaining
+            || (remaining == 0 && !torrent.fetching_metadata())
+        {
+            return Ok(false);
+        }
+
+        let headers = self.auth.headers(&self.http, None).await?;
+        let reply = self
+            .http
+            .post_form(
+                "api/v2/torrents/reannounce",
+                &[("hashes", hash)],
+                headers,
+                128,
+            )
+            .await?;
+        if !reply.body.is_empty() && reply.body != b"Ok." {
+            return Err(Error::Unconfirmed);
+        }
+        Ok(true)
+    }
+}

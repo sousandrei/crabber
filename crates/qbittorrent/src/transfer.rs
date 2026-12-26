@@ -110,17 +110,27 @@ impl Client {
     /// # Errors
     /// Rejects invalid hashes and unexpected or unsuccessful responses.
     pub async fn lookup(&self, hash: &str) -> Result<Option<Torrent>, Error> {
+        let torrent = self.lookup_one::<Torrent>(hash).await?;
+        if torrent.as_ref().is_some_and(|t| t.hash != hash) {
+            return Err(Error::InvalidResponse);
+        }
+        Ok(torrent)
+    }
+
+    pub(super) async fn lookup_one<T: serde::de::DeserializeOwned>(
+        &self,
+        hash: &str,
+    ) -> Result<Option<T>, Error> {
         if hash.len() != 40 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err(Error::InvalidSource);
         }
         let body = self
             .query("api/v2/torrents/info", &[("hashes", hash)], 1024 * 1024)
             .await?;
-        let mut list: Vec<Torrent> =
-            serde_json::from_slice(&body).map_err(|_| Error::InvalidResponse)?;
+        let mut list: Vec<T> = serde_json::from_slice(&body).map_err(|_| Error::InvalidResponse)?;
         match list.as_slice() {
             [] => Ok(None),
-            [torrent] if torrent.hash == hash => Ok(list.pop()),
+            [_] => Ok(list.pop()),
             _ => Err(Error::InvalidResponse),
         }
     }
