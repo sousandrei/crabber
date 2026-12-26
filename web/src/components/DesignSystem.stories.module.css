@@ -1,0 +1,36 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  column-gap: 28px;
+}
+.sample {
+  min-width: 0;
+  padding: 24px 0 30px;
+  border-top: 1px solid var(--line);
+}
+.sample h2 {
+  margin: 0 0 14px;
+  font-size: 0.925rem;
+  color: var(--muted);
+  font-weight: 550;
+}
+.sample > div {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-height: 54px;
+}
+.sample > div > div,
+.sample > div > [role="switch"],
+.sample > div > [role="checkbox"],
+.sample > div > [aria-hidden] {
+  width: 100%;
+}
+.sample > div > div {
+  min-width: 0;
+}
+.sample small {
+  overflow-wrap: anywhere;
+}
