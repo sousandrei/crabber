@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT other.id FROM torrent_jobs other\n            JOIN torrent_files f ON other.hash=f.hash\n            JOIN torrent_files owned ON owned.hash=? AND owned.path=f.path COLLATE NOCASE\n            WHERE other.completed=? COLLATE NOCASE AND other.id<>? LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent_jobs",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "86648c4204ddb57bf676f6d3850c226b08a3be4585bd8d6241cf1af648b745bd"
+}

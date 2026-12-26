@@ -32,6 +32,30 @@ pub(super) struct Tracker {
 }
 
 impl Tracker {
+    pub async fn completed(&self, view: View) -> Vec<String> {
+        self.state
+            .lock()
+            .await
+            .transfers
+            .values()
+            .filter(|t| {
+                t.matches(view)
+                    && t.progress
+                        .as_ref()
+                        .is_some_and(|p| p.torrent.state.ends_with("UP"))
+            })
+            .map(|t| t.job.hash.clone())
+            .collect()
+    }
+
+    pub async fn forget(&self, hash: &str, id: &str) {
+        let mut state = self.state.lock().await;
+        if state.transfers.get(hash).is_some_and(|t| t.job.id == id) {
+            state.transfers.remove(hash);
+            self.changes.send_replace(());
+        }
+    }
+
     pub fn register(
         db: Arc<Database>,
         scheduler: &mut Scheduler,
@@ -75,6 +99,9 @@ impl Tracker {
             .filter_map(|file| file.title)
             .collect();
         let mut state = self.state.lock().await;
+        if self.db.removal_pending(&job.id).await? {
+            return Ok(());
+        }
         if state
             .transfers
             .get(&job.hash)

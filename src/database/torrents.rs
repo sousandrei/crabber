@@ -18,6 +18,7 @@ pub(crate) struct Job {
 }
 
 pub(crate) struct File {
+    pub stamp: Option<String>,
     pub path: String,
     pub bytes: i64,
     // Keep skipped files for verification, without claiming their contents.
@@ -58,6 +59,13 @@ impl Database {
             .execute(&mut *tx)
             .await?;
         }
+        sqlx::query!(
+            "INSERT OR IGNORE INTO wanted_media SELECT title_id FROM torrent_files
+            WHERE hash=? AND title_id IS NOT NULL",
+            job.hash
+        )
+        .execute(&mut *tx)
+        .await?;
         tx.commit().await?;
         Ok(true)
     }
@@ -81,7 +89,7 @@ impl Database {
 
     pub(crate) async fn torrent_files(&self, id: &str) -> sqlx::Result<Vec<File>> {
         let rows = sqlx::query!(
-            "SELECT f.file_index,f.path,f.bytes,f.title_id FROM torrent_files f
+            "SELECT f.file_index,f.path,f.bytes,f.title_id,f.stamp FROM torrent_files f
              JOIN torrent_jobs j ON j.hash=f.hash WHERE j.id=? ORDER BY f.file_index",
             id
         )
@@ -99,6 +107,7 @@ impl Database {
                     .transpose()
                     .map_err(|_| sqlx::Error::Protocol("invalid torrent title ID".into()))?;
                 Ok(File {
+                    stamp: row.stamp,
                     path: row.path,
                     bytes: row.bytes,
                     title,

@@ -1,4 +1,6 @@
 use std::sync::Arc;
+mod removal;
+mod storage;
 #[cfg(test)]
 mod tests;
 
@@ -14,6 +16,7 @@ use crate::{
 
 pub(super) const TAG: &str = "crabber";
 const KIND: &str = "torrent_ownership";
+const AUDIT: &str = "audit";
 
 #[derive(Clone)]
 pub struct Manager {
@@ -34,7 +37,9 @@ impl Manager {
         let progress =
             Tracker::register(db.clone(), scheduler, client.clone(), scheduler.jobs(KIND));
         let tracker = progress.clone();
+        let checks = scheduler.jobs(KIND);
         let jobs = scheduler.register(KIND, move |hash| {
+            let checks = checks.clone();
             let tracker = tracker.clone();
             let db = database.clone();
             let client = configured.clone();
@@ -43,9 +48,15 @@ impl Manager {
                     if hash.is_empty() {
                         warn_about_file_removal(&client).await;
                         clean_tags(&db, &client).await?;
-                    } else {
-                        reconcile(&db, &client, &hash).await?;
-                        if let Some(job) = db.torrent(&hash).await? {
+                    } else if hash == AUDIT {
+                        audit(&db, &checks).await?;
+                    } else if let Some(job) = db.torrent(&hash).await? {
+                        if db.removal_pending(&job.id).await? {
+                            tracker.forget(&hash, &job.id).await;
+                            removal::cleanup(&db, &client, &job).await?;
+                        } else if !reconcile(&db, &client, &hash).await? {
+                            tracker.forget(&hash, &job.id).await;
+                        } else if let Some(job) = db.torrent(&hash).await? {
                             tracker.track(job, false).await?;
                         }
                     }
@@ -59,7 +70,7 @@ impl Manager {
         };
         for hash in db.torrent_hashes().await? {
             if let Some(job) = db.torrent(&hash).await? {
-                if job.stage == Stage::Managed {
+                if job.stage == Stage::Managed && !db.removal_pending(&job.id).await? {
                     progress.track(job, true).await?;
                 } else {
                     jobs.enqueue(&hash).await?;
@@ -67,6 +78,12 @@ impl Manager {
             }
         }
         jobs.enqueue("").await?;
+        jobs.ensure_recurring(
+            AUDIT,
+            time::OffsetDateTime::now_utc() + time::Duration::DAY,
+            std::num::NonZeroU32::new(86400).unwrap(),
+        )
+        .await?;
         Ok(Some(Self {
             db,
             client,
@@ -80,7 +97,11 @@ impl Manager {
     /// # Errors
     /// Reports failures to schedule the initial refresh.
     pub async fn observe(&self, view: View) -> sqlx::Result<Viewer> {
-        self.progress.open(view).await
+        let viewer = self.progress.open(view).await?;
+        for hash in self.progress.completed(view).await {
+            self.jobs.enqueue(&hash).await?;
+        }
+        Ok(viewer)
     }
 
     /// Bring forward a scheduled retry for an active stalled job.
@@ -152,6 +173,7 @@ impl Plan {
             .enumerate()
             .map(|(index, file)| {
                 Ok::<_, Error>(File {
+                    stamp: None,
                     path: file.path.clone(),
                     bytes: i64::try_from(file.length)
                         .map_err(|_| qbittorrent::Error::InvalidSelection)?,
@@ -190,17 +212,38 @@ async fn clean_tags(db: &Database, client: &Client) -> Result<(), Error> {
     Ok(())
 }
 
-async fn reconcile(db: &Database, client: &Client, hash: &str) -> Result<(), Error> {
+// Completed torrents no longer participate in progress polling. Reuse scoped checks
+// to catch changes made while nobody is viewing a completed download.
+async fn audit(db: &Database, checks: &Jobs) -> Result<(), Error> {
+    checks.enqueue("").await?;
+    for hash in db.torrent_hashes().await? {
+        if db
+            .torrent(&hash)
+            .await?
+            .is_some_and(|job| job.stage == Stage::Managed)
+        {
+            checks.enqueue(&hash).await?;
+        }
+    }
+    Ok(())
+}
+
+async fn reconcile(db: &Database, client: &Client, hash: &str) -> Result<bool, Error> {
     let Some(mut job) = db.torrent(hash).await? else {
-        return Ok(());
+        return Ok(false);
     };
     let Some(remote) = client.lookup(hash).await? else {
         // Only a successful hash lookup can release a failed reservation.
         // Confirmed transfers retain ownership of any files left on disk.
         if job.stage == Stage::Pending {
             db.cancel_pending_torrent(&job.id).await?;
+        } else {
+            let files = db.torrent_files(&job.id).await?;
+            if storage::absent(&job, &files, false).await? && client.lookup(hash).await?.is_none() {
+                db.finish_torrent(&job.id, false).await?;
+            }
         }
-        return Ok(());
+        return Ok(false);
     };
     if !remote.matches_destination(&destination(&job)) {
         return Err(qbittorrent::Error::Changed.into());
@@ -208,7 +251,7 @@ async fn reconcile(db: &Database, client: &Client, hash: &str) -> Result<(), Err
 
     if job.stage == Stage::Pending {
         if !db.advance_torrent(&job, Stage::Stopped).await? {
-            return Ok(());
+            return Ok(false);
         }
         job.stage = Stage::Stopped;
     }
@@ -216,7 +259,8 @@ async fn reconcile(db: &Database, client: &Client, hash: &str) -> Result<(), Err
         client.set_tag(hash, TAG, true).await?;
     }
     if job.stage == Stage::Managed {
-        return Ok(());
+        removal::refresh_manifest(db, client, &job, remote.state.ends_with("UP")).await?;
+        return Ok(true);
     }
     if matches!(remote.state.as_str(), "checkingResumeData" | "checkingDL") {
         return Err(Error::Pending);
@@ -224,13 +268,16 @@ async fn reconcile(db: &Database, client: &Client, hash: &str) -> Result<(), Err
 
     if remote.state == "stoppedDL" {
         let selection = restore(db, &job).await?;
+        if db.removal_pending(&job.id).await? {
+            return Ok(false);
+        }
         let stopped = client.restore_stopped(selection, destination(&job));
         if let Start::Checking(_) = stopped.start().await? {
             return Err(Error::Pending);
         }
     }
     db.advance_torrent(&job, Stage::Managed).await?;
-    Ok(())
+    Ok(true)
 }
 
 async fn restore(db: &Database, job: &Job) -> Result<qbittorrent::Selection, Error> {

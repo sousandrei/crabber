@@ -26,6 +26,7 @@ impl Database {
         sqlx::query!(
             "INSERT INTO torrent_recovery(job_id, remaining, idle_seconds, recovered_at, retry_at, attempts)
              SELECT id, ?, ?, ?, ?, ? FROM torrent_jobs WHERE id = ? AND stage = 'managed'
+             AND NOT EXISTS (SELECT 1 FROM torrent_removals WHERE job_id=torrent_jobs.id)
              ON CONFLICT(job_id) DO UPDATE SET remaining = excluded.remaining,
              idle_seconds = excluded.idle_seconds, recovered_at = excluded.recovered_at,
              retry_at = excluded.retry_at, attempts = excluded.attempts",

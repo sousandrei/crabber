@@ -1,0 +1,126 @@
+use super::{
+    Database,
+    torrents::{File, Job},
+};
+use crate::media::MediaId;
+
+impl Database {
+    pub(crate) async fn removal_pending(&self, id: &str) -> sqlx::Result<bool> {
+        Ok(
+            sqlx::query_scalar!("SELECT job_id FROM torrent_removals WHERE job_id=?", id)
+                .fetch_optional(&self.pool)
+                .await?
+                .is_some(),
+        )
+    }
+
+    pub(crate) async fn begin_removal(
+        &self,
+        id: &str,
+        confirmed: &[MediaId],
+    ) -> sqlx::Result<Option<String>> {
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        let Some(hash) = sqlx::query_scalar!(
+            "SELECT hash FROM torrent_jobs WHERE id=? AND stage != 'pending'",
+            id
+        )
+        .fetch_optional(&mut *tx)
+        .await?
+        else {
+            return Ok(None);
+        };
+        let titles = sqlx::query_scalar!(
+            r#"SELECT title_id AS "title_id!" FROM torrent_files
+            WHERE hash=? AND title_id IS NOT NULL ORDER BY title_id"#,
+            hash
+        )
+        .fetch_all(&mut *tx)
+        .await?;
+        let mut requested: Vec<_> = confirmed.iter().map(ToString::to_string).collect();
+        requested.sort_unstable();
+        if requested.is_empty() || titles != requested {
+            return Ok(None);
+        }
+
+        let new = sqlx::query!(
+            "INSERT INTO torrent_removals(job_id) VALUES (?) ON CONFLICT DO NOTHING",
+            id
+        )
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+        if new == 1 {
+            sqlx::query!(
+                "DELETE FROM wanted_media WHERE title_id IN
+                (SELECT title_id FROM torrent_files WHERE hash=?)",
+                hash
+            )
+            .execute(&mut *tx)
+            .await?;
+            sqlx::query!("DELETE FROM torrent_recovery WHERE job_id=?", id)
+                .execute(&mut *tx)
+                .await?;
+        }
+        tx.commit().await?;
+        Ok(Some(hash))
+    }
+
+    pub(crate) async fn finish_torrent(&self, id: &str, removing: bool) -> sqlx::Result<()> {
+        // An external disappearance keeps the selection and cannot acknowledge a concurrent Delete.
+        sqlx::query!(
+            "DELETE FROM torrent_jobs WHERE id=? AND
+             EXISTS (SELECT 1 FROM torrent_removals WHERE job_id=torrent_jobs.id) = ?",
+            id,
+            removing
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub(crate) async fn wanted_without_transfer(&self, title: MediaId) -> sqlx::Result<bool> {
+        let id = title.to_string();
+        Ok(sqlx::query_scalar!(
+            "SELECT title_id FROM wanted_media WHERE title_id=?
+            AND NOT EXISTS (SELECT 1 FROM torrent_files WHERE title_id=wanted_media.title_id)",
+            id
+        )
+        .fetch_optional(&self.pool)
+        .await?
+        .is_some())
+    }
+
+    pub(crate) async fn update_manifest(&self, job: &Job, files: &[File]) -> sqlx::Result<()> {
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        for (index, file) in files.iter().enumerate() {
+            let index = i64::try_from(index)
+                .map_err(|_| sqlx::Error::Protocol("invalid file index".into()))?;
+            sqlx::query!(
+                "UPDATE torrent_files SET path=?, stamp=? WHERE file_index=?
+                AND hash=(SELECT hash FROM torrent_jobs WHERE id=?)",
+                file.path,
+                file.stamp,
+                index,
+                job.id
+            )
+            .execute(&mut *tx)
+            .await?;
+        }
+        tx.commit().await
+    }
+
+    pub(crate) async fn shared_output(&self, job: &Job) -> sqlx::Result<bool> {
+        Ok(sqlx::query_scalar!(
+            "SELECT other.id FROM torrent_jobs other
+            JOIN torrent_files f ON other.hash=f.hash
+            JOIN torrent_files owned ON owned.hash=? AND owned.path=f.path COLLATE NOCASE
+            WHERE other.completed=? COLLATE NOCASE AND other.id<>? LIMIT 1",
+            job.hash,
+            job.completed,
+            job.id
+        )
+        .fetch_optional(&self.pool)
+        .await?
+        .is_some())
+    }
+}

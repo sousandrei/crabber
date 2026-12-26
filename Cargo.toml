@@ -62,7 +62,8 @@ http-body = "1.1.0"
 connectrpc = { version = "0.10.0", default-features = false, features = ["axum", "json", "client"] }
 buffa = { version = "0.9", features = ["json"] }
 
-# SQLite and backups
+# Storage
+file-id = { version = "0.2.3", features = ["serde"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate", "time"] }
 rusqlite = { version = "0.43", default-features = false, features = ["backup"] }
 tempfile = "3"

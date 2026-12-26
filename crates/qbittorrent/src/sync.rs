@@ -34,6 +34,8 @@ struct ServerState {
 
 #[derive(Deserialize)]
 struct Patch {
+    name: Option<String>,
+    content_path: Option<String>,
     state: Option<String>,
     save_path: Option<String>,
     download_path: Option<String>,
@@ -66,6 +68,13 @@ impl Client {
 }
 
 impl Changes {
+    #[must_use]
+    pub fn path_changed(&self, hash: &str) -> bool {
+        self.torrents
+            .get(hash)
+            .is_some_and(|p| p.name.is_some() || p.content_path.is_some())
+    }
+
     /// qBittorrent reports space for its default path, which can differ from a job's path.
     #[must_use]
     pub fn disk_full(&self, previous: bool) -> bool {

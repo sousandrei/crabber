@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE torrent_files SET path=?, stamp=? WHERE file_index=?\n                AND hash=(SELECT hash FROM torrent_jobs WHERE id=?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "d6deaf46afbc961e4ada33915c1d45f86fe011619b6aff4b973e8cd033ce9dd6"
+}

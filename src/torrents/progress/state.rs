@@ -107,8 +107,14 @@ impl State {
             let next = changes
                 .resolve(hash, previous)?
                 .filter(|p| p.torrent.matches_destination(&destination(&transfer.job)));
-            if next.as_ref().is_some_and(|p| !p.torrent.has_tag(TAG))
-                && previous.is_none_or(|p| p.torrent.has_tag(TAG))
+            if next.is_none()
+                || changes.path_changed(hash)
+                || (next
+                    .as_ref()
+                    .is_some_and(|p| p.torrent.state.ends_with("UP"))
+                    && previous.is_none_or(|p| !p.torrent.state.ends_with("UP")))
+                || (next.as_ref().is_some_and(|p| !p.torrent.has_tag(TAG))
+                    && previous.is_none_or(|p| p.torrent.has_tag(TAG)))
             {
                 repair.push(hash.clone());
             }

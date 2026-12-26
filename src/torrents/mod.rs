@@ -27,6 +27,12 @@ pub enum Wanted<'a> {
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error("confirm all titles in the current managed download")]
+    Confirmation,
+    #[error("cannot establish exclusive ownership of the output files")]
+    UnsafeOutput,
+    #[error("cannot verify managed storage")]
+    Storage(#[from] std::io::Error),
     #[error("expected one unambiguous movie file")]
     Movie,
     #[error("the requested episode set is empty")]

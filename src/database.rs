@@ -2,6 +2,7 @@ pub(crate) mod backup;
 mod catalog;
 pub(crate) mod jobs;
 pub(crate) mod recovery;
+mod removal;
 mod settings;
 #[cfg(test)]
 mod tests;
@@ -57,10 +58,17 @@ impl Database {
                 .context("cannot back up database before migration")?;
         }
 
+        let initialize_selection = existing && !sqlx::query_scalar!(
+            r#"SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE name='wanted_media') AS "exists!: bool""#
+        ).fetch_one(&pool).await?;
         MIGRATIONS
             .run(&pool)
             .await
             .context("cannot migrate database")?;
+        if initialize_selection {
+            sqlx::query!("INSERT OR IGNORE INTO wanted_media SELECT title_id FROM torrent_files WHERE title_id IS NOT NULL")
+                .execute(&pool).await?;
+        }
         Ok(Self {
             path: path.to_owned(),
             pool,

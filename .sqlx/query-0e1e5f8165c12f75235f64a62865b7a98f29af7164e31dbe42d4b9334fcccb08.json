@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT job_id FROM torrent_removals WHERE job_id=?",
+  "describe": {
+    "columns": [
+      {
+        "name": "job_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent_removals",
+            "name": "job_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0e1e5f8165c12f75235f64a62865b7a98f29af7164e31dbe42d4b9334fcccb08"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR IGNORE INTO wanted_media SELECT title_id FROM torrent_files WHERE title_id IS NOT NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "fb6b667b90363103bce2bf14a9e7b122e2347892bbbc46b66406b4ad74afc6ba"
+}

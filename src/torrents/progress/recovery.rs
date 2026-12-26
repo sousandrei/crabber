@@ -70,6 +70,9 @@ impl Tracker {
         let Some(job) = self.db.torrent(hash).await? else {
             return Ok(());
         };
+        if self.db.removal_pending(&job.id).await? {
+            return Ok(());
+        }
         let state = self.state.lock().await;
         let Some(transfer) = state.transfers.get(hash) else {
             return Ok(());

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM torrent_jobs WHERE id=? AND\n             EXISTS (SELECT 1 FROM torrent_removals WHERE job_id=torrent_jobs.id) = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "5d9d36a66e66a31a46a0fa645110b3e1a9722436aa5d1371a8fd11a3364f1727"
+}

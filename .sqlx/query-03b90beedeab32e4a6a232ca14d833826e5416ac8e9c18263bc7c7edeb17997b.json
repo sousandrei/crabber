@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM torrent_recovery WHERE job_id=?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "03b90beedeab32e4a6a232ca14d833826e5416ac8e9c18263bc7c7edeb17997b"
+}

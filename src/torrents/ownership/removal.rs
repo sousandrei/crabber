@@ -1,0 +1,122 @@
+use super::{Client, Database, Error, File, Job, Manager, Metadata, destination, storage};
+use crate::media::MediaId;
+
+impl Manager {
+    /// All selected titles in the pack, excluding skipped files.
+    ///
+    /// # Errors
+    /// Reports failures reading the saved manifest.
+    pub async fn removal_preview(&self, job_id: &str) -> Result<Vec<MediaId>, Error> {
+        Ok(self
+            .db
+            .torrent_files(job_id)
+            .await?
+            .into_iter()
+            .filter_map(|file| file.title)
+            .collect())
+    }
+
+    /// Clear the entire confirmed selection and queue cleanup, including after a restart.
+    ///
+    /// # Errors
+    /// Rejects partial packs, stale job IDs and unconfirmed submissions.
+    pub async fn remove(&self, job_id: &str, confirmed: &[MediaId]) -> Result<(), Error> {
+        let hash = self
+            .db
+            .begin_removal(job_id, confirmed)
+            .await?
+            .ok_or(Error::Confirmation)?;
+        self.progress.forget(&hash, job_id).await;
+        self.jobs
+            .schedule(&hash, time::OffsetDateTime::now_utc(), None)
+            .await?;
+        Ok(())
+    }
+
+    /// Check torrent coverage. Library availability is checked separately by Jellyfin.
+    ///
+    /// # Errors
+    /// Reports failures reading the shared selection.
+    pub async fn wanted_without_transfer(&self, title: MediaId) -> Result<bool, Error> {
+        Ok(self.db.wanted_without_transfer(title).await?)
+    }
+
+    /// Reconcile one transfer when an external change is observed.
+    ///
+    /// # Errors
+    /// Reports failures scheduling the ownership check.
+    pub async fn refresh(&self, hash: &str) -> Result<(), Error> {
+        if self.db.torrent(hash).await?.is_some() {
+            self.jobs.enqueue(hash).await?;
+        }
+        Ok(())
+    }
+}
+
+pub(super) async fn refresh_manifest(
+    db: &Database,
+    client: &Client,
+    job: &Job,
+    complete: bool,
+) -> Result<(), Error> {
+    let manifest = client.manifest(&job.hash).await?;
+    let mut files = db.torrent_files(&job.id).await?;
+    if files.len() != manifest.files().len() {
+        return Err(Error::UnsafeOutput);
+    }
+
+    let mut changed = false;
+    for (saved, current) in files.iter_mut().zip(manifest.files()) {
+        if u64::try_from(saved.bytes).ok() != Some(current.length) {
+            return Err(Error::UnsafeOutput);
+        }
+        if saved.path != current.path {
+            saved.path.clone_from(&current.path);
+            changed = true;
+        }
+        if complete && saved.title.is_some() {
+            let previous = saved.stamp.clone();
+            storage::capture(job, saved).await?;
+            changed |= previous != saved.stamp;
+        }
+    }
+    if changed {
+        db.update_manifest(job, &files).await?;
+    }
+    Ok(())
+}
+
+pub(super) async fn cleanup(db: &Database, client: &Client, job: &Job) -> Result<(), Error> {
+    // Completion or a rename can race the user's confirmation.
+    if let Some(remote) = client.lookup(&job.hash).await? {
+        if !remote.matches_destination(&destination(job)) {
+            return Err(Error::UnsafeOutput);
+        }
+        refresh_manifest(db, client, job, remote.state.ends_with("UP")).await?;
+    }
+    if db.shared_output(job).await? {
+        return Err(Error::UnsafeOutput);
+    }
+    let files = db.torrent_files(&job.id).await?;
+    storage::preflight(job, &files).await?;
+    let expected = metadata(job, &files)?;
+    client.remove(&expected, destination(job)).await?;
+
+    if storage::absent(job, &files, true).await? {
+        db.finish_torrent(&job.id, true).await?;
+    }
+    Ok(())
+}
+
+fn metadata(job: &Job, files: &[File]) -> Result<Metadata, Error> {
+    let files = files
+        .iter()
+        .map(|file| {
+            Ok(qbittorrent::File {
+                path: file.path.clone(),
+                length: u64::try_from(file.bytes).map_err(|_| Error::UnsafeOutput)?,
+            })
+        })
+        .collect::<Result<Vec<_>, Error>>()?;
+    Ok(Metadata::restore(job.hash.clone(), files)?)
+}

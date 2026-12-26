@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT title_id AS \"title_id!\" FROM torrent_files\n            WHERE hash=? AND title_id IS NOT NULL ORDER BY title_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "title_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent_files",
+            "name": "title_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "1803aa7f6c88888f3d03cf8256454180fd58a5e0c0cae5106fd582f1efd943ba"
+}

@@ -1,4 +1,5 @@
 mod recovery;
+mod removal;
 
 mod stream;
 
@@ -64,7 +65,13 @@ async fn lost_add_response_is_recovered_by_the_scheduler_without_a_second_add() 
     let (stop, rx) = tokio::sync::oneshot::channel();
     let worker = tokio::spawn(runner.run(rx));
     tokio::time::timeout(std::time::Duration::from_secs(5), async {
-        while !db.upcoming_jobs(1).await.unwrap().is_empty() {
+        while db
+            .upcoming_jobs(1)
+            .await
+            .unwrap()
+            .iter()
+            .any(|job| job.scope != AUDIT)
+        {
             tokio::task::yield_now().await;
         }
     })
