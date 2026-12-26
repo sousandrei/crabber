@@ -5,9 +5,9 @@
   height: 44px;
   padding: 0;
   color: var(--ink);
-  background: var(--icon-surface, light-dark(#ffffff88, #ffffff0d));
-  border: 1px solid var(--icon-border, var(--line));
-  border-radius: var(--icon-radius, 50%);
+  background: light-dark(#ffffff88, #ffffff0d);
+  border: 1px solid var(--line);
+  border-radius: 50%;
   cursor: pointer;
 }
 .button[data-disabled] {

@@ -10,39 +10,42 @@ const meta = { title: "Controls/Icon Button", component: IconButton } satisfies 
 >;
 export default meta;
 
-function Comparison() {
+const actions = [
+  { label: "Previous titles", icon: ChevronLeft },
+  { label: "Next titles", icon: ChevronRight },
+  { label: "Search", icon: Search },
+  { label: "More options", icon: Ellipsis },
+  { label: "Close", icon: X },
+];
+
+function Examples() {
   const [action, setAction] = useState("Select an icon to preview its action.");
   return (
     <Board title="Icon buttons">
-      {["A · Circle", "B · Soft square", "C · Borderless"].map((name, index) => (
-        <Row key={name} title={name}>
-          <div className={styles.sample} data-option={index}>
-            <IconButton
-              label="Previous titles"
-              icon={ChevronLeft}
-              onClick={() => setAction("Previous titles")}
-            />
-            <IconButton
-              label="Next titles"
-              icon={ChevronRight}
-              onClick={() => setAction("Next titles")}
-            />
-            <IconButton label="Search" icon={Search} onClick={() => setAction("Search")} />
-            <IconButton
-              label="More options"
-              icon={Ellipsis}
-              onClick={() => setAction("More options")}
-            />
-            <IconButton label="Close" icon={X} onClick={() => setAction("Close")} />
-          </div>
-        </Row>
-      ))}
+      {[false, true].map((disabled) => {
+        const title = disabled ? "Disabled" : "Actions";
+        return (
+          <Row key={title} title={title}>
+            <div className={styles.sample}>
+              {actions.map(({ label, icon }) => (
+                <IconButton
+                  key={label}
+                  label={label}
+                  icon={icon}
+                  disabled={disabled}
+                  onClick={() => setAction(label)}
+                />
+              ))}
+            </div>
+          </Row>
+        );
+      })}
       <p aria-live="polite">{action}</p>
     </Board>
   );
 }
 
-export const Compare: StoryObj = { render: () => <Comparison /> };
+export const Overview: StoryObj = { render: () => <Examples /> };
 
 function Shelf() {
   const [page, setPage] = useState(1);
