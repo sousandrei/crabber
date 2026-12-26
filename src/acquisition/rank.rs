@@ -8,6 +8,15 @@ static YEAR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b(?:19|20)\d{2}\b"
 static TV: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\bs(\d{1,3})(?:e(\d{1,4}))?\b").unwrap());
 
+static SERIES_SUFFIX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(?:(?:19|20)\d{2} )?(?:s\d{1,3}(?:e\d{1,4})?|complete)\b").unwrap()
+});
+static MOVIE_SUFFIX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(?:(?:19|20)\d{2}|720p|1080p|2160p|4k|bluray|web|webdl|webrip|hdtv)\b").unwrap()
+});
+static EPISODE_RANGE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\bs\d{1,3}e\d{1,4} (?:e?\d{1,4}|s\d{1,3}e\d{1,4})\b").unwrap());
+
 fn words(name: &str) -> Vec<String> {
     name.split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
@@ -38,8 +47,19 @@ fn identity(request: &Request, release: &Release, normalized: &str) -> bool {
     let suffix = normalized
         .strip_prefix(&title)
         .filter(|s| s.starts_with(' '));
-    if !matched && suffix.is_none() {
-        return false;
+    if !matched {
+        // A shared prefix is insufficient for sequels and spin-offs.
+        let Some(rest) = suffix.map(str::trim_start) else {
+            return false;
+        };
+        let boundary = if q.season.is_some() {
+            &SERIES_SUFFIX
+        } else {
+            &MOVIE_SUFFIX
+        };
+        if !boundary.is_match(rest) {
+            return false;
+        }
     }
     if let Some(year) = q.year {
         let found = YEAR
@@ -101,6 +121,9 @@ fn score(
         .any(|s| has(s))
         || release.seeders == Some(0)
     {
+        return None;
+    }
+    if protocol == Protocol::Usenet && EPISODE_RANGE.is_match(&normalized) {
         return None;
     }
     let coverage = match (req.query.season, TV.captures(&normalized)) {
@@ -229,6 +252,8 @@ mod tests {
         for name in [
             "Fixture.S01E01.1080p.HDCAM",
             "Fixture.S01E02.1080p",
+            "Fixture.S01E01-E02.1080p",
+            "Fixture.Spinoff.S01E01.1080p",
             "Fixture.S01E01.2160p",
             "Fixture.S01.1080p",
         ] {
