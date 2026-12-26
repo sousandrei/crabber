@@ -83,21 +83,27 @@ impl Fixture {
         ])?;
         let port = fixture.port;
         let version = std::env::var("QBIT_TEST_VERSION").unwrap_or_else(|_| "5.2.0".into());
-        docker(&[
-            "run",
-            "-d",
-            "--name",
-            name,
-            "--network",
-            name,
-            "-p",
-            &format!("127.0.0.1:{port}:{port}"),
-            "-e",
-            &format!("WEBUI_PORT={port}"),
-            "-v",
-            &format!("{}:/data", shared.display()),
-            &format!("lscr.io/linuxserver/qbittorrent:{version}"),
-        ])?;
+        let mut args = vec!["run", "-d", "--name", name, "--network", name];
+
+        // Linux bind mounts enforce numeric host ownership inside the container.
+        #[cfg(target_os = "linux")]
+        let (uid, gid) = {
+            use std::os::unix::fs::MetadataExt;
+            let owner = fixture.media.path().metadata()?;
+            (
+                format!("PUID={}", owner.uid()),
+                format!("PGID={}", owner.gid()),
+            )
+        };
+        #[cfg(target_os = "linux")]
+        args.extend(["-e", &uid, "-e", &gid]);
+
+        let publish = format!("127.0.0.1:{port}:{port}");
+        let web = format!("WEBUI_PORT={port}");
+        let mount = format!("{}:/data", shared.display());
+        let image = format!("lscr.io/linuxserver/qbittorrent:{version}");
+        args.extend(["-p", &publish, "-e", &web, "-v", &mount, &image]);
+        docker(&args)?;
         Ok(fixture)
     }
 
