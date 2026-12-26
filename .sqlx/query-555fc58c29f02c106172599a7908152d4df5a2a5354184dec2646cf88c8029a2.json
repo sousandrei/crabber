@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT title_id FROM jellyfin_items WHERE item_id=?",
+  "describe": {
+    "columns": [
+      {
+        "name": "title_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "jellyfin_items",
+            "name": "title_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "555fc58c29f02c106172599a7908152d4df5a2a5354184dec2646cf88c8029a2"
+}

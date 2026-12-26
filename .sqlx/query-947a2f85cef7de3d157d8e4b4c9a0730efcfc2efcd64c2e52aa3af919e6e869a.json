@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO scheduled_jobs(kind,scope,scheduled_at,next_run) VALUES ('jellyfin',?,unixepoch(),unixepoch())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "947a2f85cef7de3d157d8e4b4c9a0730efcfc2efcd64c2e52aa3af919e6e869a"
+}

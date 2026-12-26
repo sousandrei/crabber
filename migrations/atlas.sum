@@ -1,4 +1,4 @@
-h1:AFjWQ/6mAVw7awf7Y2fhMAqr/Pe477ZSVfSFZ4lQ+f4=
+h1:EhLp7iIHoxpxVYMUspx5JPZ4xgTRb1DM9h+IVz6+Gfs=
 20261225205347_create_shared_settings.sql h1:gexUR1ArT0y1qFEXA4cTcMFQdHOh0yawq3/aRiJOrP4=
 20261225210510_create_scheduled_jobs.sql h1:H6HbrM9d5vB/j9o+F5g0PziRM/jxgeD2wOaKLK/8ucM=
 20261225224409_create_media_catalog.sql h1:oxt9Cv+K3qG05aUjyTbeB8hguGWqo3BoNKO3+uds9+I=
@@ -10,3 +10,4 @@ h1:AFjWQ/6mAVw7awf7Y2fhMAqr/Pe477ZSVfSFZ4lQ+f4=
 20261226022551_torrent_removal.sql h1:v6JKLcXz1LAAArTGxf5sdHtzWXSol67DPRbFFwV1JmA=
 20261226112947_nzb_jobs.sql h1:wfa+XWhLLlMdW5O2WEy9/YGvQl6saeAJqHybLJu2/qw=
 20261226115237_acquisitions.sql h1:ktMB3euK2fuAMtev7ShqrdxsT6RcDvlzgpOJYCaYRiE=
+20261226140851_jellyfin.sql h1:U+ogflvslAQXTiMfLCtfOzvKdSWuuNA6KwDIAtOuSZc=

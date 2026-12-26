@@ -148,3 +148,16 @@ CREATE TABLE acquisition_titles (
 );
 
 CREATE INDEX wanted_by_acquisition ON acquisition_titles(acquisition_id);
+
+CREATE TABLE jellyfin_server (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    server_id TEXT NOT NULL,
+    encrypted_key BLOB
+);
+
+CREATE TABLE jellyfin_items (
+    title_id TEXT PRIMARY KEY NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+    item_id TEXT NOT NULL
+);
+
+CREATE INDEX jellyfin_by_item ON jellyfin_items(item_id);

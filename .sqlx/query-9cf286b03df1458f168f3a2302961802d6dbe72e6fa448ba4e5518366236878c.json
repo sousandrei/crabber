@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO jellyfin_items(title_id,item_id) VALUES(?,?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "9cf286b03df1458f168f3a2302961802d6dbe72e6fa448ba4e5518366236878c"
+}
