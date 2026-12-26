@@ -71,3 +71,42 @@ caps: {modes: {tv-search: [q, season, ep]}}
     assert_eq!(hits[0].size, 3 << 29);
     assert!(catalog(&fixture("id: [broken")).is_err());
 }
+
+#[test]
+fn structured_responses_extract_only_valid_rows_and_scoped_links() {
+    for (kind, rows, link, page) in [
+        (
+            "json",
+            "data.items",
+            "{selector: file.href}",
+            r#"{"data":{"items":[{"name":"Sample","size":123,"file":{"href":"file"}},{"name":"Foreign","size":100,"file":{"href":"//other.test/x"}}]}}"#,
+        ),
+        (
+            "xml",
+            "rss > channel > item",
+            "{selector: enclosure, attribute: url}",
+            r#"<rss><channel><item><name>Sample</name><size>123</size><enclosure url="file"/></item><item><name>Foreign</name><size>100</size><enclosure url="//other.test/x"/></item></channel></rss>"#,
+        ),
+    ] {
+        let rules: Value = serde_yaml_ng::from_str(&format!(
+            "
+paths:
+  - path: /
+    response: {{type: {kind}}}
+rows: {{selector: '{rows}'}}
+fields:
+  title: {{selector: name}}
+  size: {{selector: size}}
+  download: {link}
+"
+        ))
+        .unwrap();
+        let fields = response::Fields::compile(&rules, &template::Vars::new()).unwrap();
+        let base = Url::parse("https://example.test/").unwrap();
+        let hits = fields.extract(page, &base).unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].link, "https://example.test/file");
+        assert_eq!(hits[0].size, 123);
+        assert!(fields.extract("broken", &base).is_err());
+    }
+}

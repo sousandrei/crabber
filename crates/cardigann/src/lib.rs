@@ -1,6 +1,7 @@
 //! Read community definitions as data. Never execute scripts or follow arbitrary hosts.
 mod filters;
 mod html;
+mod response;
 mod template;
 #[cfg(test)]
 mod tests;

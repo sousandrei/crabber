@@ -1,80 +1,13 @@
-use super::filters::Filter;
+use super::response::Fields;
 use super::template::{self, Vars};
 use super::{Blocker, Error, Hit, Url, Value};
-use scraper::{ElementRef, Html, Selector};
 
 #[derive(Clone)]
 pub(super) struct Search {
     vars: Vars,
     path: String,
     params: Vec<(String, String)>,
-    rows: Selector,
-    title: Field,
-    size: Field,
-    link: Field,
-    seeders: Option<Field>,
-}
-
-#[derive(Clone)]
-struct Field {
-    selector: Selector,
-    attribute: Option<String>,
-    filters: Vec<Filter>,
-}
-
-impl Field {
-    fn parse(v: &Value) -> Option<Self> {
-        let filters = if v["filters"].is_null() {
-            Vec::new()
-        } else {
-            let steps = v["filters"].as_sequence()?;
-            if steps.len() > 32 {
-                return None;
-            }
-            steps.iter().map(Filter::parse).collect::<Option<_>>()?
-        };
-        Some(Self {
-            selector: Selector::parse(v["selector"].as_str()?).ok()?,
-            attribute: v["attribute"].as_str().map(str::to_owned),
-            filters,
-        })
-    }
-
-    fn read(&self, row: ElementRef<'_>) -> Option<String> {
-        let node = row.select(&self.selector).next()?;
-        let text = if let Some(attr) = &self.attribute {
-            node.attr(attr)?.to_owned()
-        } else {
-            node.text().collect::<String>().trim().to_owned()
-        };
-        self.filters
-            .iter()
-            .try_fold(text, |value, filter| filter.apply(value))
-    }
-}
-
-fn bytes(s: &str) -> Option<u64> {
-    let normalized = s.to_ascii_lowercase().replace([',', ' '], "");
-    let at = normalized
-        .find(char::is_alphabetic)
-        .unwrap_or(normalized.len());
-    let (number, unit) = normalized.split_at(at);
-    let factor = match unit {
-        "" | "b" => 1,
-        "kb" | "kib" => 1 << 10,
-        "mb" | "mib" => 1 << 20,
-        "gb" | "gib" => 1 << 30,
-        "tb" | "tib" => 1 << 40,
-        _ => return None,
-    };
-    let (n, f) = number.split_once('.').unwrap_or((number, ""));
-    let scale = 10_u128.checked_pow(f.len().try_into().ok()?)?;
-    let amount = n
-        .parse::<u128>()
-        .ok()?
-        .checked_mul(factor)?
-        .checked_add(f.parse::<u128>().unwrap_or_default().checked_mul(factor)? / scale)?;
-    u64::try_from(amount).ok().filter(|v| *v != 0)
+    fields: Fields,
 }
 
 impl Search {
@@ -114,25 +47,12 @@ impl Search {
         if !scoped {
             return Err(Blocker::Request);
         }
-        if v["paths"][0]["response"]["type"]
-            .as_str()
-            .is_some_and(|s| !s.eq_ignore_ascii_case("html"))
-        {
-            return Err(Blocker::Response);
-        }
-        let fields = &v["fields"];
+        let fields = Fields::compile(v, &vars)?;
         Ok(Self {
             vars,
             path,
             params,
-            rows: Selector::parse(v["rows"]["selector"].as_str().ok_or(Blocker::Rows)?)
-                .map_err(|_| Blocker::Rows)?,
-            title: Field::parse(&fields["title"]).ok_or(Blocker::Title)?,
-            size: Field::parse(&fields["size"]).ok_or(Blocker::Size)?,
-            link: Field::parse(&fields["download"])
-                .or_else(|| Field::parse(&fields["magnet"]))
-                .ok_or(Blocker::Download)?,
-            seeders: Field::parse(&fields["seeders"]),
+            fields,
         })
     }
 
@@ -157,33 +77,7 @@ impl Search {
     }
 
     pub fn extract(&self, page: &str, base: &Url) -> Result<Vec<Hit>, Error> {
-        let html = Html::parse_document(page);
-        let mut rows = html.select(&self.rows).peekable();
-        let empty = rows.peek().is_none();
-        let hits: Vec<_> = rows
-            .filter_map(|row| {
-                let title = self.title.read(row)?;
-                let link = base.join(&self.link.read(row)?).ok()?;
-                if link.scheme() != "magnet" && link.origin() != base.origin() {
-                    return None;
-                }
-                let size = bytes(&self.size.read(row)?)?;
-                let seeders = self
-                    .seeders
-                    .as_ref()
-                    .and_then(|f| f.read(row)?.parse().ok());
-                Some(Hit {
-                    title,
-                    link: link.into(),
-                    size,
-                    seeders,
-                })
-            })
-            .collect();
-        if hits.is_empty() && !empty {
-            return Err(Error::Invalid);
-        }
-        Ok(hits)
+        self.fields.extract(page, base)
     }
 }
 

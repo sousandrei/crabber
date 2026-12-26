@@ -1,0 +1,256 @@
+use super::{Blocker, Error, Hit, Url, Value, filters::Filter, template};
+use scraper::{ElementRef, Html, Selector};
+use serde_json::Value as Json;
+
+#[derive(Clone)]
+enum Rows {
+    Html(Selector),
+    Json(String),
+    Xml(Vec<String>),
+}
+
+#[derive(Clone)]
+pub(super) struct Fields {
+    rows: Rows,
+    title: Field,
+    size: Field,
+    links: Vec<Field>,
+    seeders: Option<Field>,
+}
+
+#[derive(Clone, Copy)]
+enum Row<'a> {
+    Html(ElementRef<'a>),
+    Json(&'a Json),
+    Xml(roxmltree::Node<'a, 'a>),
+}
+
+fn json_path<'a>(mut data: &'a Json, path: &str) -> Option<&'a Json> {
+    for part in path
+        .trim_start_matches('$')
+        .split(['.', '[', ']'])
+        .filter(|s| !s.is_empty())
+    {
+        data = if data.is_array() {
+            data.get(part.parse::<usize>().ok()?)?
+        } else {
+            data.get(part)?
+        };
+    }
+    Some(data)
+}
+
+#[derive(Clone)]
+struct Field {
+    key: String,
+    css: Option<Selector>,
+    attribute: Option<String>,
+    constant: Option<String>,
+    filters: Vec<Filter>,
+}
+
+impl Field {
+    fn parse(v: &Value, rows: &Rows, vars: &template::Vars) -> Option<Self> {
+        let constant = template::scalar(&v["text"]).and_then(|s| template::render(&s, vars, false));
+        let key = if constant.is_some() {
+            ""
+        } else {
+            v["selector"].as_str()?
+        };
+        let css = if matches!(rows, Rows::Html(_)) && constant.is_none() {
+            Some(Selector::parse(key).ok()?)
+        } else {
+            None
+        };
+
+        let mut filters = Vec::new();
+        if !v["filters"].is_null() {
+            let steps = v["filters"].as_sequence()?;
+            if steps.len() > 32 {
+                return None;
+            }
+            for step in steps {
+                let mut step = step.clone();
+                if let Some(args) = step["args"].as_sequence_mut() {
+                    for arg in args {
+                        if let Some(text) = arg.as_str().filter(|s| s.contains("{{")) {
+                            *arg = Value::String(template::render(text, vars, false)?);
+                        }
+                    }
+                }
+                filters.push(Filter::parse(&step)?);
+            }
+        }
+        Some(Self {
+            key: key.to_owned(),
+            css,
+            attribute: v["attribute"].as_str().map(str::to_owned),
+            constant,
+            filters,
+        })
+    }
+
+    fn read(&self, row: Row<'_>) -> Option<String> {
+        let text = if let Some(value) = &self.constant {
+            value.clone()
+        } else {
+            match row {
+                Row::Html(row) => {
+                    let node = row.select(self.css.as_ref()?).next()?;
+                    if let Some(attr) = &self.attribute {
+                        node.attr(attr)?.to_owned()
+                    } else {
+                        node.text().collect::<String>().trim().to_owned()
+                    }
+                }
+                Row::Json(row) => match json_path(row, &self.key)? {
+                    Json::String(v) => v.clone(),
+                    Json::Number(v) => v.to_string(),
+                    _ => return None,
+                },
+                Row::Xml(row) => {
+                    let node = row
+                        .descendants()
+                        .find(|node| node.is_element() && node.tag_name().name() == self.key)?;
+                    if let Some(attr) = &self.attribute {
+                        node.attribute(attr.as_str())?.to_owned()
+                    } else {
+                        node.text()?.trim().to_owned()
+                    }
+                }
+            }
+        };
+        self.filters
+            .iter()
+            .try_fold(text, |value, filter| filter.apply(value))
+    }
+}
+
+impl Fields {
+    pub fn compile(v: &Value, vars: &template::Vars) -> Result<Self, Blocker> {
+        let rows = v["rows"]["selector"].as_str().ok_or(Blocker::Rows)?;
+        let kind = v["paths"][0]["response"]["type"].as_str().unwrap_or("html");
+        let rows = match kind.to_ascii_lowercase().as_str() {
+            "html" => Rows::Html(Selector::parse(rows).map_err(|_| Blocker::Rows)?),
+            "json" => Rows::Json(rows.to_owned()),
+            "xml" => Rows::Xml(rows.split('>').map(|v| v.trim().to_owned()).collect()),
+            _ => return Err(Blocker::Response),
+        };
+        let field = |name: &str| Field::parse(&v["fields"][name], &rows, vars);
+        let links: Vec<_> = ["download", "magnet"]
+            .into_iter()
+            .filter_map(field)
+            .collect();
+        if links.is_empty() {
+            return Err(Blocker::Download);
+        }
+        Ok(Self {
+            title: field("title").ok_or(Blocker::Title)?,
+            size: field("size").ok_or(Blocker::Size)?,
+            links,
+            seeders: field("seeders"),
+            rows,
+        })
+    }
+
+    fn hit(&self, row: Row<'_>, base: &Url) -> Option<Hit> {
+        let link = self
+            .links
+            .iter()
+            .find_map(|f| safe_link(base, &f.read(row)?))?;
+        Some(Hit {
+            title: self.title.read(row)?,
+            link,
+            size: bytes(&self.size.read(row)?)?,
+            seeders: self
+                .seeders
+                .as_ref()
+                .and_then(|f| f.read(row)?.parse().ok()),
+        })
+    }
+
+    pub fn extract(&self, page: &str, base: &Url) -> Result<Vec<Hit>, Error> {
+        let mut hits = Vec::new();
+        let mut seen = false;
+        let mut visit = |row: Row<'_>| {
+            seen = true;
+            if let Some(hit) = self.hit(row, base) {
+                hits.push(hit);
+            }
+        };
+        match &self.rows {
+            Rows::Html(selector) => {
+                let html = Html::parse_document(page);
+                for row in html.select(selector) {
+                    visit(Row::Html(row));
+                }
+            }
+            Rows::Json(path) => {
+                let data = serde_json::from_str(page).map_err(|_| Error::Invalid)?;
+                let rows = json_path(&data, path)
+                    .and_then(Json::as_array)
+                    .ok_or(Error::Invalid)?;
+                for row in rows {
+                    visit(Row::Json(row));
+                }
+            }
+            Rows::Xml(path) => {
+                let doc = roxmltree::Document::parse(page).map_err(|_| Error::Invalid)?;
+                for node in doc.descendants().filter(roxmltree::Node::is_element) {
+                    if node
+                        .ancestors()
+                        .map(|n| n.tag_name().name())
+                        .take(path.len())
+                        .eq(path.iter().rev().map(String::as_str))
+                    {
+                        visit(Row::Xml(node));
+                    }
+                }
+            }
+        }
+        if seen && hits.is_empty() {
+            return Err(Error::Invalid);
+        }
+        Ok(hits)
+    }
+}
+
+pub(super) fn safe_link(base: &Url, value: &str) -> Option<String> {
+    if value.trim().is_empty() {
+        return None;
+    }
+    let link = base.join(value).ok()?;
+    if link.scheme() == "magnet" {
+        return link.as_str().starts_with("magnet:?").then(|| link.into());
+    }
+    (link.origin() == base.origin()
+        && link.path().starts_with(base.path())
+        && link.username().is_empty()
+        && link.password().is_none()
+        && link.fragment().is_none())
+    .then(|| link.into())
+}
+
+fn bytes(s: &str) -> Option<u64> {
+    let normalized = s.to_ascii_lowercase().replace([',', ' '], "");
+    let at = normalized
+        .find(char::is_alphabetic)
+        .unwrap_or(normalized.len());
+    let (number, unit) = normalized.split_at(at);
+    let factor = match unit {
+        "" | "b" => 1,
+        "kb" | "kib" => 1 << 10,
+        "mb" | "mib" => 1 << 20,
+        "gb" | "gib" => 1 << 30,
+        "tb" | "tib" => 1 << 40,
+        _ => return None,
+    };
+    let (n, f) = number.split_once('.').unwrap_or((number, ""));
+    let scale = 10_u128.checked_pow(f.len().try_into().ok()?)?;
+    let amount = n
+        .parse::<u128>()
+        .ok()?
+        .checked_mul(factor)?
+        .checked_add(f.parse::<u128>().unwrap_or_default().checked_mul(factor)? / scale)?;
+    u64::try_from(amount).ok().filter(|v| *v != 0)
+}
