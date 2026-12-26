@@ -18,6 +18,8 @@ message WatchDownloadsResponse {
   repeated Download downloads = 1;
   // Progress is unknown until the download client recovers.
   bool unavailable = 2;
+  // The client's default download path reports no free space.
+  bool client_disk_full = 3;
 }
 
 message Download {
@@ -37,4 +39,8 @@ message DownloadProgress {
   uint64 remaining_bytes = 4;
   uint64 bytes_per_second = 5;
   uint64 eta_seconds = 6;
+  // The transfer still owns its files while waiting for an alternative.
+  bool needs_replacement = 7;
+  // Unix seconds. Absent before recovery or when the client has paused work.
+  optional int64 next_retry_at = 8;
 }

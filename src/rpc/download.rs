@@ -61,6 +61,8 @@ fn response(snapshot: &Snapshot) -> api::WatchDownloadsResponse {
                 remaining_bytes: p.remaining,
                 bytes_per_second: p.speed,
                 eta_seconds: p.eta,
+                needs_replacement: p.needs_replacement,
+                next_retry_at: p.next_retry_at,
                 ..Default::default()
             });
 
@@ -76,6 +78,7 @@ fn response(snapshot: &Snapshot) -> api::WatchDownloadsResponse {
     api::WatchDownloadsResponse {
         downloads,
         unavailable: snapshot.unavailable,
+        client_disk_full: snapshot.disk_full,
         ..Default::default()
     }
 }
