@@ -12,6 +12,7 @@ import { DropdownMenu } from "./DropdownMenu/DropdownMenu";
 import { Accordion } from "./Expansion/Accordion";
 import { Disclosure } from "./Expansion/Disclosure";
 import { IconButton } from "./IconButton/IconButton";
+import { PasswordInput } from "./Input/PasswordInput";
 import { SearchInput } from "./Input/SearchInput";
 import { TextInput } from "./Input/TextInput";
 import { AlertDialog } from "./Overlay/AlertDialog";
@@ -48,6 +49,9 @@ function Inputs() {
     <>
       <Sample name="Text Input">
         <TextInput icon={UserRound} label="Jellyfin username" />
+      </Sample>
+      <Sample name="Password Input">
+        <PasswordInput label="Jellyfin password" />
       </Sample>
       <Sample name="Search Input">
         <SearchInput label="Search" placeholder="Search titles" onSearch={search} />
