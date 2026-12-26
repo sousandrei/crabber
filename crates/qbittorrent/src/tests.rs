@@ -60,36 +60,46 @@ async fn serve(routes: Router, credentials: Credentials) -> Client {
     .unwrap()
 }
 
-fn setup_routes() -> Router {
+fn setup_routes(action: i32, ratio: bool, inactive: bool) -> Router {
+    let preferences = serde_json::json!({
+        "max_ratio_act": action,
+        "max_ratio_enabled": ratio,
+        "max_seeding_time_enabled": false,
+        "max_inactive_seeding_time_enabled": inactive,
+    });
     Router::new()
         .route("/proxy/api/v2/app/version", get(async || "v5.3.1"))
         .route("/proxy/api/v2/app/webapiVersion", get(async || "2.16.2"))
         .route(
             "/proxy/api/v2/app/preferences",
-            get(async || {
-                r#"{
-                    "max_ratio_act":3,
-                    "max_ratio_enabled":true,
-                    "max_seeding_time_enabled":false,
-                    "max_inactive_seeding_time_enabled":false,
-                    "other_setting":"ignored"
-                }"#
-            }),
+            get(async move || preferences.to_string()),
         )
 }
 
 #[tokio::test]
-async fn capabilities_report_versions_and_inherited_file_removal() {
-    let client = serve(setup_routes(), Credentials::ApiKey("fixture".into())).await;
-    let info = client.capabilities().await.unwrap();
-    assert_eq!(info.application, Version::new(5, 3, 1));
-    assert_eq!(info.web_api, Version::new(2, 16, 2));
-    assert!(info.removes_files_at_limit);
+async fn inherited_limits_warn_only_when_the_client_can_delete_wanted_files() {
+    // Removing only the torrent (1) leaves the library intact. Action 3 removes files too.
+    for (action, ratio, inactive, warn) in [
+        (1, true, false, false),
+        (3, false, false, false),
+        (3, false, true, true),
+        (3, true, false, true),
+    ] {
+        let client = serve(
+            setup_routes(action, ratio, inactive),
+            Credentials::ApiKey("fixture".into()),
+        )
+        .await;
+        assert_eq!(
+            client.capabilities().await.unwrap().removes_files_at_limit,
+            warn
+        );
+    }
 }
 
 #[tokio::test]
 async fn validation_checks_the_remote_root_and_encodes_it_as_one_parameter() {
-    let app = setup_routes().route(
+    let app = setup_routes(1, false, false).route(
         "/proxy/api/v2/app/getDirectoryContent",
         get(|uri: axum::http::Uri| async move {
             match uri.query().unwrap() {

@@ -105,23 +105,3 @@ pub(super) fn version(body: &[u8]) -> Result<Version, Error> {
         .trim();
     Version::parse(text.strip_prefix('v').unwrap_or(text)).map_err(|_| Error::InvalidResponse)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_enabled_limits_that_delete_data_warn() {
-        let mut limits = ShareLimits {
-            action: 3,
-            ratio: false,
-            seeding_time: false,
-            inactive_time: false,
-        };
-        assert!(!limits.removes_files());
-        limits.inactive_time = true;
-        assert!(limits.removes_files());
-        limits.action = 1;
-        assert!(!limits.removes_files());
-    }
-}
