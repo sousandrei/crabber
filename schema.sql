@@ -105,3 +105,22 @@ CREATE TABLE torrent_recovery (
     retry_at INTEGER CHECK (retry_at >= 0),
     attempts INTEGER NOT NULL CHECK (attempts >= 0)
 );
+
+CREATE TABLE nzb_jobs (
+    id TEXT PRIMARY KEY NOT NULL,
+    client_id TEXT UNIQUE,
+    state TEXT NOT NULL,
+    removing INTEGER NOT NULL DEFAULT 0 CHECK (removing IN (0,1))
+);
+
+CREATE TABLE nzb_titles (
+    job_id TEXT NOT NULL REFERENCES nzb_jobs(id) ON DELETE CASCADE,
+    title_id TEXT NOT NULL UNIQUE REFERENCES titles(id),
+    season INTEGER,
+    episode INTEGER,
+    output TEXT UNIQUE,
+    stamp TEXT,
+    PRIMARY KEY (job_id, title_id),
+    CHECK ((season IS NULL) = (episode IS NULL)),
+    CHECK ((output IS NULL) = (stamp IS NULL))
+);
