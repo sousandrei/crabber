@@ -212,3 +212,48 @@ async fn byte_limit_applies_to_streams_without_a_content_length() {
         Err(Error::TooLarge)
     ));
 }
+
+#[tokio::test]
+async fn login_form_encodes_fields_and_headers_stay_on_origin() {
+    let base = serve(
+        Router::new()
+            .route(
+                "/v1/login",
+                post(|headers: header::HeaderMap, body: String| async move {
+                    assert_eq!(
+                        headers[header::ORIGIN],
+                        format!("http://{}", headers[header::HOST].to_str().unwrap())
+                    );
+                    assert_eq!(body, "field=a%26b+%2B");
+                    [(header::SET_COOKIE, "session=test")]
+                }),
+            )
+            .route(
+                "/v1/check",
+                get(|headers: header::HeaderMap| async move {
+                    assert_eq!(headers[header::COOKIE], "session=test");
+                    "ok"
+                }),
+            ),
+    )
+    .await;
+    let metrics = Metrics::register(&mut Registry::default());
+    let client = Client::new("test", &base, limits(), &metrics).unwrap();
+    let response = client
+        .login_form("login", &[("field", "a&b +")])
+        .await
+        .unwrap();
+    let mut headers = header::HeaderMap::new();
+    headers.insert(header::COOKIE, response[header::SET_COOKIE].clone());
+
+    assert!(matches!(
+        client
+            .get_with_headers("https://example.org/", headers.clone(), 10)
+            .await,
+        Err(Error::InvalidUrl)
+    ));
+    assert_eq!(
+        client.get_with_headers("check", headers, 10).await.unwrap(),
+        b"ok"
+    );
+}

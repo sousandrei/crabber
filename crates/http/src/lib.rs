@@ -16,6 +16,7 @@ use tokio::time::{Instant, timeout_at};
 pub use error::Error;
 use gate::Gate;
 pub use metrics::Metrics;
+pub use reqwest::header;
 
 #[derive(Clone)]
 pub struct Client(Arc<Source>);
@@ -122,9 +123,47 @@ impl Client {
     /// # Errors
     /// Fails for invalid URLs, HTTP failures or bodies larger than the limit.
     pub async fn get_bytes(&self, path: &str, limit: usize) -> Result<Vec<u8>, Error> {
-        let request = self.0.http.get(self.url(path)?).build()?;
+        self.get_with_headers(path, header::HeaderMap::new(), limit)
+            .await
+    }
+
+    /// Fetch a bounded response with caller-supplied headers on this source only.
+    ///
+    /// # Errors
+    /// Fails for invalid URLs, HTTP failures or bodies larger than the limit.
+    pub async fn get_with_headers(
+        &self,
+        path: &str,
+        headers: header::HeaderMap,
+        limit: usize,
+    ) -> Result<Vec<u8>, Error> {
+        let request = self.0.http.get(self.url(path)?).headers(headers).build()?;
         self.send(request, |response| bounded(response, limit))
             .await
+    }
+
+    /// Submit a login form once and return the response headers for session handling.
+    ///
+    /// # Errors
+    /// Returns URL, form encoding, transport or HTTP status errors.
+    pub async fn login_form(
+        &self,
+        path: &str,
+        form: &impl Serialize,
+    ) -> Result<header::HeaderMap, Error> {
+        let request = self
+            .0
+            .http
+            .post(self.url(path)?)
+            .header(header::ORIGIN, self.0.base.origin().ascii_serialization())
+            .form(form)
+            .build()?;
+
+        self.send(
+            request,
+            |response| async move { Ok(response.headers().clone()) },
+        )
+        .await
     }
 
     fn url(&self, path: &str) -> Result<Url, Error> {
