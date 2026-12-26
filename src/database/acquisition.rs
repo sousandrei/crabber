@@ -83,6 +83,22 @@ impl Database {
         Ok(())
     }
 
+    // Run before starting workers. Both clients persist ownership before submission.
+    // Preserve uncertain submissions and replacements until the client reconciles.
+    pub(crate) async fn repair_reservations(&self) -> sqlx::Result<()> {
+        sqlx::query!(
+            "UPDATE acquisitions SET reserved=0 WHERE reserved>0 AND NOT EXISTS (
+                SELECT 1 FROM acquisition_titles a
+                LEFT JOIN torrent_files t USING(title_id)
+                LEFT JOIN nzb_titles n USING(title_id)
+                WHERE a.acquisition_id=acquisitions.id AND (t.hash IS NOT NULL OR n.job_id IS NOT NULL)
+            )"
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
     pub(crate) async fn release_space(&self, id: &str) -> sqlx::Result<()> {
         sqlx::query!(
             "UPDATE acquisitions SET reserved=0

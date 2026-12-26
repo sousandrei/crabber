@@ -55,6 +55,8 @@ impl Manager {
     }
 
     async fn check_finished(&self, job: &Job, titles: Vec<Title>) -> Result<(), Error> {
+        // Completion and the last progress report can straddle a crash.
+        self.db.progress_bytes(&job.id, 0).await?;
         if job.state != "Completed" {
             self.feed
                 .publish(&job.id, &titles, Some(progress::status(&job.state, None)));

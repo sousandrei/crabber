@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE acquisitions SET reserved=0 WHERE reserved>0 AND NOT EXISTS (\n                SELECT 1 FROM acquisition_titles a\n                LEFT JOIN torrent_files t USING(title_id)\n                LEFT JOIN nzb_titles n USING(title_id)\n                WHERE a.acquisition_id=acquisitions.id AND (t.hash IS NOT NULL OR n.job_id IS NOT NULL)\n            )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "c0d33caecffb36cc74ee364ec0de9c5963de19ea7188d56fb4adbd64652f96b6"
+}

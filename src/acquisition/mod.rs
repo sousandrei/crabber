@@ -172,6 +172,7 @@ impl Manager {
                 Ok(())
             }
         });
+        manager.db.repair_reservations().await?;
         for id in manager.db.requests().await? {
             manager.jobs.enqueue(&id).await?;
         }
