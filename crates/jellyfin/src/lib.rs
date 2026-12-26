@@ -127,29 +127,6 @@ impl Server {
     }
 
     /// # Errors
-    /// Rejects a changed server, an invalid key or insufficient library access.
-    pub async fn connect(
-        &self,
-        expected: &str,
-        key: &str,
-    ) -> Result<(Client, Vec<Library>), Error> {
-        if self.identity().await? != expected {
-            return Err(Error::Identity);
-        }
-        let client = Client {
-            server: self.clone(),
-            id: expected.into(),
-            headers: auth("crabber-background", Some(key))?,
-        };
-        let info: Identity = client.get("System/Info", &()).await?;
-        if info.id != expected {
-            return Err(Error::Identity);
-        }
-        let libraries = client.libraries().await?;
-        Ok((client, libraries))
-    }
-
-    /// # Errors
     /// Rejects changed server identities and failed authentication.
     pub async fn login(&self, expected: &str, user: &str, password: &str) -> Result<Login, Error> {
         self.authenticate(expected, user, password, &Uuid::now_v7().to_string())
@@ -238,37 +215,5 @@ impl Client {
     /// Fails if the server cannot end this session.
     pub async fn logout(&self) -> Result<(), Error> {
         self.post("Sessions/Logout", &json!({})).await
-    }
-}
-
-impl Login {
-    /// Create a uniquely named background credential. Never reuse another application's key.
-    /// # Errors
-    /// Requires an administrator and a successful key lookup.
-    pub async fn provision(&self) -> Result<String, Error> {
-        #[derive(Deserialize)]
-        struct Keys {
-            #[serde(rename = "Items")]
-            items: Vec<Key>,
-        }
-        #[derive(Deserialize)]
-        #[serde(rename_all = "PascalCase")]
-        struct Key {
-            app_name: String,
-            access_token: String,
-        }
-        if !self.administrator {
-            return Err(Error::Credentials);
-        }
-        let name = format!("Crabber-{}", Uuid::now_v7());
-        self.client
-            .post(&format!("Auth/Keys?app={name}"), &json!({}))
-            .await?;
-        let keys: Keys = self.client.get("Auth/Keys", &()).await?;
-        keys.items
-            .into_iter()
-            .find(|k| k.app_name == name)
-            .map(|k| k.access_token)
-            .ok_or(Error::Credentials)
     }
 }

@@ -90,6 +90,7 @@ pub(crate) async fn run(
     tokio::select! {
         result = &mut server => return result.context("HTTP server failed"),
         () = &mut jobs => anyhow::bail!("job scheduler stopped unexpectedly"),
+        () = crate::library::listen(&database) => anyhow::bail!("library listener stopped unexpectedly"),
         () = signal => {}
     }
 

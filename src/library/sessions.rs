@@ -1,5 +1,5 @@
-use super::{Database, Library, secret};
-use anyhow::{Result, ensure};
+use super::Database;
+use anyhow::Result;
 use axum::{
     extract::{Request, State},
     http::{StatusCode, header},
@@ -34,7 +34,6 @@ impl Database {
         password: &str,
     ) -> Result<Identity> {
         let library = self.library.get().ok_or(jellyfin::Error::Unavailable)?;
-        let _guard = library.connecting.lock().await;
         let saved = self.jellyfin_connection().await?;
         let id = if let Some(row) = &saved {
             row.server_id.clone()
@@ -42,10 +41,8 @@ impl Database {
             library.server.identity().await?
         };
         let login = Arc::new(library.server.login(&id, username, password).await?);
-        if library.client.get().is_none()
-            && let Err(error) = library
-                .setup(self, &id, &login, saved.and_then(|s| s.encrypted_key))
-                .await
+        if saved.is_none_or(|s| s.encrypted_account.is_none())
+            && let Err(error) = library.setup(self, &id, &login).await
         {
             let _ = login.client.logout().await;
             return Err(error);
@@ -66,13 +63,11 @@ impl Database {
         );
         let db = self.clone();
         let key = session.clone();
-        let user = login.clone();
         tokio::spawn(async move {
             let deadline = Instant::now() + Duration::from_hours(24);
             tokio::select! {
                 _=stopped.changed()=>{},
                 ()=tokio::time::sleep_until(deadline)=>db.sign_out(&key).await,
-                ()=super::events::listen(&db,&user.client),if user.administrator=>{},
             }
         });
         Ok(Identity { session, login })
@@ -86,34 +81,6 @@ impl Database {
                 let _ = session.login.client.logout().await;
             }
         }
-    }
-}
-
-impl Library {
-    async fn setup(
-        &self,
-        db: &Database,
-        id: &str,
-        login: &jellyfin::Login,
-        saved: Option<Vec<u8>>,
-    ) -> Result<()> {
-        let aad = format!("jellyfin:{id}");
-        let mut encrypted = None;
-        let key = if let Some(key) = &self.key {
-            key.clone()
-        } else if let Some(blob) = saved {
-            secret::open::<String>(&self.keyfile, &aad, blob)?
-        } else {
-            ensure!(login.administrator, jellyfin::Error::Credentials);
-            login.client.libraries().await?;
-            let key = login.provision().await?;
-            encrypted = Some(secret::seal(&self.keyfile, &aad, &key)?);
-            key
-        };
-        let (client, _) = self.server.connect(id, &key).await?;
-        db.pin_jellyfin(id, encrypted.as_deref()).await?;
-        self.client.get_or_init(|| client);
-        Ok(())
     }
 }
 

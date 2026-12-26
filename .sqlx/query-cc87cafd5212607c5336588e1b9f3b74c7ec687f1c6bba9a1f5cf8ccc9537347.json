@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO jellyfin_server(id,server_id,encrypted_account) VALUES (1,?,?)\n            ON CONFLICT(id) DO UPDATE SET encrypted_account=excluded.encrypted_account\n            WHERE jellyfin_server.server_id=excluded.server_id AND jellyfin_server.encrypted_account IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "cc87cafd5212607c5336588e1b9f3b74c7ec687f1c6bba9a1f5cf8ccc9537347"
+}

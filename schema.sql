@@ -152,7 +152,7 @@ CREATE INDEX wanted_by_acquisition ON acquisition_titles(acquisition_id);
 CREATE TABLE jellyfin_server (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     server_id TEXT NOT NULL,
-    encrypted_key BLOB
+    encrypted_account BLOB
 );
 
 CREATE TABLE jellyfin_items (

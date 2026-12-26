@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT server_id, encrypted_key FROM jellyfin_server WHERE id=1",
+  "query": "SELECT server_id, encrypted_account FROM jellyfin_server WHERE id=1",
   "describe": {
     "columns": [
       {
@@ -15,13 +15,13 @@
         }
       },
       {
-        "name": "encrypted_key",
+        "name": "encrypted_account",
         "ordinal": 1,
         "type_info": "Blob",
         "origin": {
           "Table": {
             "table": "jellyfin_server",
-            "name": "encrypted_key"
+            "name": "encrypted_account"
           }
         }
       }
@@ -34,5 +34,5 @@
       true
     ]
   },
-  "hash": "58f5e635b6b584dc56da01b9af61a0d673333769377b2bdafd694856b02d6ce1"
+  "hash": "182e987a60e54c7335a4a9b1af41cdaca33dd68e88d59f17e6ba85f6699836a4"
 }

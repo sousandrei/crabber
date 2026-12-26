@@ -4,26 +4,26 @@ use sqlx::SqliteConnection;
 
 pub(crate) struct Connection {
     pub server_id: String,
-    pub encrypted_key: Option<Vec<u8>>,
+    pub encrypted_account: Option<Vec<u8>>,
 }
 
 impl Database {
     pub(crate) async fn jellyfin_connection(&self) -> sqlx::Result<Option<Connection>> {
         sqlx::query_as!(
             Connection,
-            "SELECT server_id, encrypted_key FROM jellyfin_server WHERE id=1"
+            "SELECT server_id, encrypted_account FROM jellyfin_server WHERE id=1"
         )
         .fetch_optional(&self.pool)
         .await
     }
 
-    pub(crate) async fn pin_jellyfin(&self, id: &str, key: Option<&[u8]>) -> sqlx::Result<()> {
+    pub(crate) async fn pin_jellyfin(&self, id: &str, account: &[u8]) -> sqlx::Result<()> {
         let result = sqlx::query!(
-            "INSERT INTO jellyfin_server(id,server_id,encrypted_key) VALUES (1,?,?)
-            ON CONFLICT(id) DO UPDATE SET encrypted_key=coalesce(excluded.encrypted_key,jellyfin_server.encrypted_key)
-            WHERE jellyfin_server.server_id=excluded.server_id",
+            "INSERT INTO jellyfin_server(id,server_id,encrypted_account) VALUES (1,?,?)
+            ON CONFLICT(id) DO UPDATE SET encrypted_account=excluded.encrypted_account
+            WHERE jellyfin_server.server_id=excluded.server_id AND jellyfin_server.encrypted_account IS NULL",
             id,
-            key
+            account
         )
         .execute(&self.pool)
         .await?;

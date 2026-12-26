@@ -67,3 +67,88 @@ async fn verified_changes_survive_cleanup_and_preserve_the_jellyfin_path() -> Re
     assert!(reopened.nzb_job("one").await?.is_none());
     Ok(())
 }
+
+use axum::{
+    Router,
+    routing::{get, post},
+};
+use serde_json::json;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+pub(crate) async fn account_fixture(db: &Database, logins: Arc<AtomicUsize>) -> Result<Router> {
+    let id = "d91ea3078164489f9ee88c8df74ca004";
+    let account = super::account::Account {
+        id: id.into(),
+        name: "crabber-fixture".into(),
+        password: "fixture-secret".into(),
+    };
+    let encrypted = crate::secret::seal(&db.credential_file(), "jellyfin-account:test", &account)?;
+    db.pin_jellyfin("test", &encrypted).await?;
+
+    let user = json!({"Id":id,"Policy":{"IsAdministrator":false,"IsHidden":true,"IsDisabled":false,"EnableAllFolders":false,"EnabledFolders":["movies"],"EnableContentDeletion":false}});
+    let info = user.to_string();
+    Ok(Router::new()
+        .route(
+            "/jf/System/Info/Public",
+            get(|| async { r#"{"Id":"test"}"# }),
+        )
+        .route("/jf/Users/Me", get(move || async move { info }))
+        .route(
+            "/jf/Users/AuthenticateByName",
+            post(move |body: String| {
+                let login = logins.fetch_add(1, Ordering::SeqCst);
+                let user = user.clone();
+                async move {
+                    let body: serde_json::Value = serde_json::from_str(&body).unwrap();
+                    assert_eq!(body["Username"], "crabber-fixture");
+                    assert_eq!(body["Pw"], "fixture-secret");
+                    json!({"ServerId":"test","User":user,"AccessToken":format!("token-{login}")})
+                        .to_string()
+                }
+            }),
+        ))
+}
+
+#[tokio::test]
+async fn simultaneous_expired_requests_share_one_service_login_after_restart() -> Result<()> {
+    use axum::http::{HeaderMap, StatusCode};
+    let temp = tempfile::tempdir()?;
+    let path = temp.path().join("db");
+    let original = Database::open(&path).await?;
+    let logins = Arc::new(AtomicUsize::new(0));
+    let routes = account_fixture(&original, logins.clone()).await?.route(
+        "/jf/Items",
+        get(|headers: HeaderMap| async move {
+            if headers["authorization"]
+                .to_str()
+                .unwrap()
+                .contains("token-0")
+            {
+                (StatusCode::UNAUTHORIZED, "")
+            } else {
+                (StatusCode::OK, r#"{"Items":[],"TotalRecordCount":0}"#)
+            }
+        }),
+    );
+    original.close().await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let url = format!("http://{}/jf", listener.local_addr()?);
+    tokio::spawn(axum::serve(listener, routes).into_future());
+
+    let db = Arc::new(Database::open(&path).await?);
+    let mut registry = crate::metrics::registry();
+    let mut scheduler = Scheduler::new(db.clone(), SchedulerMetrics::register(&mut registry));
+    let metrics = crabber_http::Metrics::register(&mut registry);
+    let settings = serde_json::from_value(json!({"url":url}))?;
+    Library::register(&db, Some(settings), None, &metrics, &mut scheduler).await?;
+    let library = db.library.get().unwrap();
+    let query = || {
+        library.request(&db, |client| async move {
+            client.candidates("Movie", "Test").await
+        })
+    };
+    let (a, b) = tokio::try_join!(query(), query())?;
+    assert!(a.is_empty() && b.is_empty());
+    assert_eq!(logins.load(Ordering::SeqCst), 2);
+    Ok(())
+}

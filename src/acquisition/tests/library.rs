@@ -19,11 +19,8 @@ async fn existing_episode_splits_a_pack_without_claiming_an_existing_file() -> a
     let item = "64828a57069d4864936acb8b0af5140e";
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let url = format!("http://{}/jf", listener.local_addr()?);
-    let info = || async { r#"{"Id":"test"}"# };
-    let routes = Router::new()
-        .route("/jf/System/Info/Public", get(info))
-        .route("/jf/System/Info", get(info))
-        .route("/jf/Library/VirtualFolders", get(|| async { "[]" }))
+    let routes = crate::library::tests::account_fixture(&db, Arc::default())
+        .await?
         .route(
             "/jf/Items",
             get(move || async move {
@@ -34,9 +31,8 @@ async fn existing_episode_splits_a_pack_without_claiming_an_existing_file() -> a
         );
     tokio::spawn(axum::serve(listener, routes).into_future());
 
-    let settings = serde_json::from_value(
-        json!({"url":url,"key":"fixture","public_url":"https://player.test/base"}),
-    )?;
+    let settings =
+        serde_json::from_value(json!({"url":url,"public_url":"https://player.test/base"}))?;
     Library::register(&db, Some(settings), None, &metrics, &mut scheduler).await?;
     let library = db.library.get().unwrap();
     let titles = [MediaId::generate(), MediaId::generate()];

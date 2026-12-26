@@ -2,38 +2,64 @@ use super::{Database, matching};
 use crate::media::TitleId;
 use anyhow::Result;
 use std::{collections::BTreeSet, time::Duration};
+use tokio::time::{Instant, sleep};
 
-pub(super) async fn listen(db: &Database, client: &jellyfin::Client) {
+/// The server owns this future. Dropping it during shutdown closes the socket.
+pub(crate) async fn listen(db: &Database) {
     let Some(library) = db.library.get() else {
-        return;
+        return std::future::pending().await;
     };
-    // One active subscription per server even with multiple signed-in administrators.
-    let _active = library.listener.lock().await;
     let mut delay = 1;
+    let mut next_poll = Instant::now();
     loop {
-        if let Ok(mut events) = client.events().await {
-            if let Ok(ids) = db.tracked_items().await {
-                for batch in ids.chunks(100) {
-                    if recheck(db, batch).await.is_err() {
-                        tracing::warn!("Jellyfin recovery check unavailable");
+        if let Ok(session) = library.background(db).await {
+            if let Ok(mut events) = session.client.events().await {
+                recover(db).await;
+                loop {
+                    tokio::select! {
+                        ()=library.reconnect.notified()=>break,
+                        change=events.next_change()=>{
+                            let Ok(change)=change else{break};
+                            delay=1;
+                            let mut ids=change.items_added;
+                            ids.extend(change.items_updated);
+                            ids.extend(change.items_removed);
+                            check_batches(db,&ids).await;
+                        }
                     }
                 }
             }
 
-            while let Ok(changes) = events.next_change().await {
-                delay = 1;
-                let mut ids = changes.items_added;
-                ids.extend(changes.items_updated);
-                ids.extend(changes.items_removed);
-                for batch in ids.chunks(100) {
-                    if recheck(db, batch).await.is_err() {
-                        tracing::warn!("Jellyfin change could not be verified");
-                    }
-                }
+            // Some servers close an expired socket without an HTTP status.
+            if matches!(
+                session.client.check_account(&session.id).await,
+                Err(jellyfin::Error::Credentials | jellyfin::Error::Identity)
+            ) {
+                library.invalidate(&session).await;
+            }
+            if Instant::now() >= next_poll {
+                recover(db).await;
+                next_poll = Instant::now() + Duration::from_mins(1);
             }
         }
-        tokio::time::sleep(Duration::from_secs(delay)).await;
-        delay = (delay * 2).min(60);
+        tokio::select! {
+            ()=library.reconnect.notified()=>delay=1,
+            ()=sleep(Duration::from_secs(delay))=>delay=(delay*2).min(60),
+        }
+    }
+}
+
+async fn recover(db: &Database) {
+    if let Ok(ids) = db.tracked_items().await {
+        check_batches(db, &ids).await;
+    }
+}
+
+async fn check_batches(db: &Database, ids: &[String]) {
+    for batch in ids.chunks(100) {
+        if recheck(db, batch).await.is_err() {
+            tracing::warn!("Jellyfin library changes could not be verified");
+        }
     }
 }
 
@@ -41,8 +67,9 @@ pub(super) async fn recheck(db: &Database, ids: &[String]) -> Result<()> {
     let Some(library) = db.library.get() else {
         return Ok(());
     };
-    // A user-scoped event is only a hint. Check against the shared background view.
-    let current = library.background(db).await?.by_ids(ids).await?;
+    let current = library
+        .request(db, |client| async move { client.by_ids(ids).await })
+        .await?;
     for entry in &current {
         if !matches!(entry.kind.as_str(), "Movie" | "Episode") {
             continue;

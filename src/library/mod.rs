@@ -1,25 +1,25 @@
 //! Jellyfin is authoritative for availability, never for file ownership.
+mod account;
 mod events;
+pub(crate) use events::listen;
 mod matching;
 mod sessions;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 pub(crate) use sessions::{Identity, authorize};
 
 use crate::{
     Database,
     media::{MediaId, TitleId},
     scheduler::Scheduler,
-    secret,
 };
-use anyhow::{Context, Result, ensure};
-use jellyfin::{Client, Server};
+use anyhow::{Result, ensure};
+use jellyfin::Server;
 use serde::Deserialize;
 use std::{
     path::{Path, PathBuf},
-    sync::{Arc, OnceLock},
+    sync::Arc,
 };
-use tokio::sync::Mutex;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -28,7 +28,6 @@ pub(crate) struct Settings {
     public_url: Option<String>,
     // CRABBER_JELLYFIN_PUBLIC_URL is split into nested keys by config.
     public: Option<Public>,
-    key: Option<String>,
     keyfile: Option<PathBuf>,
     paths: Option<Mapping>,
 }
@@ -48,15 +47,13 @@ struct Mapping {
 
 pub(crate) struct Library {
     server: Server,
-    key: Option<String>,
     keyfile: PathBuf,
     paths: Option<Mapping>,
     pub(crate) nzb: Option<PathBuf>,
-    client: OnceLock<Client>,
-    connecting: Mutex<()>,
+    service: account::Service,
     sessions: sessions::Sessions,
     changed: Arc<tokio::sync::Notify>,
-    listener: Mutex<()>,
+    reconnect: tokio::sync::Notify,
 }
 
 impl Library {
@@ -76,8 +73,12 @@ impl Library {
                 };
                 let (title, path, change): (MediaId, String, jellyfin::Update) =
                     serde_json::from_str(&scope)?;
-                let client = library.background(&db).await?;
-                client.updated(&path, change).await?;
+                library
+                    .request(&db, |client| {
+                        let path = &path;
+                        async move { client.updated(path, change).await }
+                    })
+                    .await?;
                 // This notification only requests a scan. Check what Jellyfin actually sees.
                 let verified = matches!(change, jellyfin::Update::Created).then_some(path.as_str());
                 library.lookup(&db, TitleId::Media(title), verified).await?;
@@ -92,13 +93,7 @@ impl Library {
             );
             return Ok(());
         };
-        ensure!(
-            settings
-                .key
-                .as_ref()
-                .is_none_or(|key| !key.trim().is_empty()),
-            "empty Jellyfin key"
-        );
+
         if let Some(paths) = &settings.paths {
             ensure!(
                 paths.local.is_absolute() && absolute(&paths.remote),
@@ -109,54 +104,18 @@ impl Library {
         let server = Server::new(&settings.url, public.as_deref(), metrics)?;
         let library = Self {
             server,
-            key: settings.key,
             keyfile: settings.keyfile.unwrap_or_else(|| db.credential_file()),
             paths: settings.paths,
             nzb,
-            client: OnceLock::new(),
-            connecting: Mutex::new(()),
+            service: account::Service::default(),
             sessions: sessions::Sessions::default(),
             changed: scheduler.notifier(),
-            listener: Mutex::new(()),
+            reconnect: tokio::sync::Notify::new(),
         };
-        if library.background(db).await.is_err() {
-            tracing::warn!("Jellyfin unavailable or awaiting administrator sign-in");
-        }
+
         db.library
             .set(library)
             .map_err(|_| anyhow::anyhow!("duplicate Jellyfin registration"))
-    }
-
-    async fn background(&self, db: &Database) -> Result<&Client> {
-        if let Some(client) = self.client.get() {
-            return Ok(client);
-        }
-        let _guard = self.connecting.lock().await;
-        if let Some(client) = self.client.get() {
-            return Ok(client);
-        }
-
-        let saved = db.jellyfin_connection().await?;
-        if self.key.is_none() && saved.as_ref().is_none_or(|s| s.encrypted_key.is_none()) {
-            anyhow::bail!("Jellyfin needs setup");
-        }
-        let id = if let Some(row) = &saved {
-            row.server_id.clone()
-        } else {
-            self.server.identity().await?
-        };
-        let key = if let Some(key) = &self.key {
-            key.clone()
-        } else {
-            let bytes = saved
-                .and_then(|row| row.encrypted_key)
-                .context("Jellyfin needs setup")?;
-            secret::open::<String>(&self.keyfile, &format!("jellyfin:{id}"), bytes)?
-        };
-
-        let (client, _) = self.server.connect(&id, &key).await?;
-        db.pin_jellyfin(&id, None).await?;
-        Ok(self.client.get_or_init(|| client))
     }
 
     pub(crate) fn map(&self, path: &Path) -> Option<String> {

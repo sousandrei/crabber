@@ -56,12 +56,26 @@ impl Library {
         let Some(kind) = kind(title.item) else {
             return Ok(None);
         };
-        let client = self.background(db).await?;
+        let title = &title;
+        self.request(db, |client| async move {
+            Self::find_item(db, &client, title, kind, managed).await
+        })
+        .await
+    }
+
+    async fn find_item(
+        db: &Database,
+        client: &jellyfin::Client,
+        title: &Title,
+        kind: &str,
+        managed: Option<&str>,
+    ) -> Result<Option<String>> {
+        let id = title.item.id();
         if let Some(known) = db.jellyfin_item(id).await? {
             let entries = client.by_ids(std::slice::from_ref(&known)).await?;
             if entries
                 .iter()
-                .any(|e| e.id == known && playable(e, kind) && shared(&title, e) != Some(false))
+                .any(|e| e.id == known && playable(e, kind) && shared(title, e) != Some(false))
             {
                 return Ok(Some(client.watch(&known)));
             }
@@ -90,7 +104,7 @@ impl Library {
                 if !playable(&entry, kind) {
                     continue;
                 }
-                match shared(&title, &entry) {
+                match shared(title, &entry) {
                     Some(true) => {
                         db.match_jellyfin(id, &entry.id).await?;
                         return Ok(Some(client.watch(&entry.id)));
