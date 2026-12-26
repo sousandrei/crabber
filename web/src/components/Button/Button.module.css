@@ -21,11 +21,7 @@
     transform 140ms;
 }
 .button[data-variant="secondary"] {
-  min-height: 36px;
   padding: 0 16px;
-  border-radius: 100px;
-  font-size: 0.875rem;
-
   background: light-dark(#fff9, #fff1);
   color: var(--ink);
   border-color: var(--line);
@@ -61,9 +57,6 @@
   gap: 8px;
   padding-block: 10px;
 }
-.button[data-variant="secondary"] .label {
-  padding-block: 6px;
-}
 .button svg {
   flex-shrink: 0;
   width: 1.15em;
@@ -72,9 +65,9 @@
 .button[aria-busy="true"] .label {
   opacity: 0;
 }
-@media (pointer: coarse) {
-  .button[data-variant="secondary"] {
-    min-height: 44px;
+@media (max-width: 380px) {
+  .button[data-variant] {
+    padding-inline: 14px;
   }
 }
 @media (hover: hover) {
