@@ -48,7 +48,7 @@ name: Members
 type: private
 language: en
 links: [https://members.test/]
-login: {method: cookie}
+login: {method: cookie, captcha: {type: challenge}}
 caps: {modes: {tv-search: [q, season, ep]}}
 ",
     ))

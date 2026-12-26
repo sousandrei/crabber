@@ -34,6 +34,11 @@ pub enum Kind {
 pub struct Source {
     pub kind: Kind,
     pub key: Option<String>,
+    pub username: Option<String>,
+    pub password: Option<String>,
+    pub cookie: Option<String>,
+    #[serde(default)]
+    pub flaresolverr: bool,
     pub url: Option<String>,
     pub priority: Option<i32>,
     pub rate: Option<u32>,
@@ -50,6 +55,7 @@ pub(crate) struct Settings {
     pub sources: BTreeMap<String, Source>,
     pub keyfile: Option<PathBuf>,
     pub community: bool,
+    pub flaresolverr: Option<String>,
     pub media: Option<String>,
     pub codecs: Vec<String>,
     pub audio: Vec<String>,
@@ -122,6 +128,7 @@ pub struct Indexers {
     changes: Mutex<()>,
     jobs: crate::scheduler::Jobs,
     archive: crabber_http::Client,
+    flaresolverr: Option<String>,
 }
 
 impl Indexers {
@@ -163,6 +170,7 @@ impl Indexers {
                 &definitions,
                 budget.clone(),
                 metrics,
+                settings.flaresolverr.as_deref(),
             )?;
             active.insert(id.clone(), Arc::new(provider));
         }
@@ -188,6 +196,7 @@ impl Indexers {
             changes: Mutex::default(),
             jobs: scheduler.jobs("indexer_catalog"),
             archive,
+            flaresolverr: settings.flaresolverr,
         });
         let worker = service.clone();
         let jobs = scheduler.register("indexer_catalog", move |_| {
@@ -237,6 +246,7 @@ impl Indexers {
                     &definitions,
                     self.budget.clone(),
                     &self.metrics,
+                    self.flaresolverr.as_deref(),
                 )?;
                 changed.insert(id.clone(), Arc::new(provider));
             }
@@ -270,14 +280,25 @@ impl Indexers {
 
     /// # Errors
     /// Validate before saving. Unsuccessful edits leave the previous source active.
-    pub async fn save(&self, id: &str, config: Source) -> Result<Vec<u32>, Error> {
+    pub async fn save(&self, id: &str, mut config: Source) -> Result<Vec<u32>, Error> {
         let _guard = self.changes.lock().await;
+        // Preserve the approved origin if a later archive changes its homepage.
+        if config.kind == Kind::Cardigann && config.url.is_none() {
+            config.url = self
+                .registry
+                .read()
+                .await
+                .definitions
+                .get(id)
+                .map(|d| d.homepage.clone());
+        }
         let provider = Provider::new(
             id.into(),
             config.clone(),
             &self.registry.read().await.definitions,
             self.budget.clone(),
             &self.metrics,
+            self.flaresolverr.as_deref(),
         )?;
         let categories = provider.test().await?;
         if config.kind == Kind::Cardigann {

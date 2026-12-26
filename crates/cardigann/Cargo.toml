@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 crabber-http.workspace = true
+tokio = { workspace = true, features = ["sync"] }
 
 regex.workspace = true
 roxmltree = "0.21.1"

@@ -2,6 +2,9 @@
 mod filters;
 mod html;
 mod response;
+mod session;
+pub use session::Credentials;
+use session::{Login, Session};
 mod template;
 #[cfg(test)]
 mod tests;
@@ -14,12 +17,14 @@ use std::{
 };
 use url::Url;
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, Copy, thiserror::Error)]
 pub enum Error {
     #[error("invalid indexer catalog")]
     Invalid,
     #[error("unsupported definition")]
     Unsupported,
+    #[error("invalid indexer credentials")]
+    Credentials,
     #[error("source unavailable")]
     Unavailable,
 }
@@ -48,10 +53,20 @@ pub struct Definition {
     pub access: String,
     pub login_method: Option<String>,
     pub modes: Vec<String>,
+    login: Result<Login, Blocker>,
     search: Result<html::Search, Blocker>,
 }
 
 impl Definition {
+    /// Parse one definition without contacting the source.
+    /// # Errors
+    /// Malformed YAML or missing catalog metadata.
+    pub fn from_yaml(data: &str) -> Result<Self, Error> {
+        let value = serde_yaml_ng::from_str::<Value>(data.trim_start_matches('\u{feff}'))
+            .map_err(|_| Error::Invalid)?;
+        Self::parse(&value).ok_or(Error::Invalid)
+    }
+
     fn parse(value: &Value) -> Option<Self> {
         let id = value["id"].as_str()?;
         let url = Url::parse(value["links"][0].as_str()?).ok()?;
@@ -86,7 +101,8 @@ impl Definition {
             .filter_map(Value::as_str)
             .map(str::to_owned)
             .collect();
-        let search = if access != "public" || !value["login"].is_null() {
+        let login = Login::parse(value);
+        let search = if login.is_err() {
             Err(Blocker::Authentication)
         } else if value["encoding"]
             .as_str()
@@ -103,6 +119,7 @@ impl Definition {
         Some(Self {
             access: access.to_owned(),
             login_method,
+            login,
             modes,
             id: id.to_owned(),
             name: value["name"].as_str()?.to_owned(),
@@ -151,9 +168,7 @@ pub fn catalog(bytes: &[u8]) -> Result<Catalog, Error> {
         if total > 32 << 20 || data.len() > 524_288 {
             return Err(Error::Invalid);
         }
-        let value = serde_yaml_ng::from_str::<Value>(data.trim_start_matches('\u{feff}'))
-            .map_err(|_| Error::Invalid)?;
-        let def = Definition::parse(&value).ok_or(Error::Invalid)?;
+        let def = Definition::from_yaml(&data)?;
         if definitions.insert(def.id.clone(), def).is_some() {
             return Err(Error::Invalid);
         }
@@ -175,6 +190,8 @@ pub struct Client {
     base: Url,
     http: crabber_http::Client,
     search: html::Search,
+    session: Session,
+    solver: Option<crabber_http::Client>,
 }
 
 impl Client {
@@ -186,6 +203,8 @@ impl Client {
         mut limits: Limits,
         metrics: &Metrics,
         budget: Budget,
+        credentials: Credentials,
+        solver: Option<crabber_http::Client>,
     ) -> Result<Self, Error> {
         let search = definition.search.clone().map_err(|_| Error::Unsupported)?;
         limits.spacing = limits.spacing.max(definition.delay);
@@ -198,7 +217,18 @@ impl Client {
             Some(budget),
         )
         .map_err(|_| Error::Invalid)?;
-        Ok(Self { base, http, search })
+        let login = definition.login.clone().map_err(|_| Error::Unsupported)?;
+        if solver.is_some() && matches!(login, Login::Api(..)) {
+            return Err(Error::Unsupported);
+        }
+        let session = Session::new(login, credentials)?;
+        Ok(Self {
+            base,
+            http,
+            search,
+            session,
+            solver,
+        })
     }
 
     /// # Errors
@@ -210,12 +240,16 @@ impl Client {
     /// # Errors
     /// Unreachable source or invalid HTML.
     pub async fn search(&self, keywords: &str) -> Result<Vec<Hit>, Error> {
-        let bytes = self
-            .http
-            .get_bytes(&self.url(keywords)?, 8 << 20)
-            .await
-            .map_err(|_| Error::Unavailable)?;
+        let bytes = self.page(&self.url(keywords)?).await?;
         self.parse(&bytes)
+    }
+
+    async fn page(&self, url: &str) -> Result<Vec<u8>, Error> {
+        if let Some(solver) = &self.solver {
+            self.session.solved(&self.http, solver, url).await
+        } else {
+            self.session.get(&self.http, url, 8 << 20).await
+        }
     }
 
     /// # Errors
@@ -230,9 +264,6 @@ impl Client {
     /// # Errors
     /// Rejects downloads outside the configured source.
     pub async fn download(&self, url: &str) -> Result<Vec<u8>, Error> {
-        self.http
-            .get_bytes(url, 16 << 20)
-            .await
-            .map_err(|_| Error::Unavailable)
+        self.session.get(&self.http, url, 16 << 20).await
     }
 }

@@ -9,7 +9,7 @@ use znab::{Capabilities, Error, Protocol, Query, Release};
 
 enum Backend {
     Api(znab::Client),
-    Community(Box<cardigann::Client>, Option<crabber_http::Client>),
+    Community(Box<cardigann::Client>),
 }
 
 type Answer = Result<Arc<Vec<Release>>, Error>;
@@ -31,6 +31,7 @@ impl Provider {
         catalog: &cardigann::Catalog,
         budget: Budget,
         metrics: &Metrics,
+        shared_solver: Option<&str>,
     ) -> Result<Self, Error> {
         let timeout = config.timeout.unwrap_or(10);
         let rate = config.rate.unwrap_or(10);
@@ -50,31 +51,42 @@ impl Provider {
                     spacing: limits.spacing.max(def.delay),
                     ..limits
                 };
-                let client = cardigann::Client::new(
-                    def,
-                    endpoint.unwrap_or(&def.homepage),
-                    limits,
-                    metrics,
-                    budget.clone(),
-                )
-                .map_err(|_| Error::Unsupported)?;
-                let solver = config
-                    .solver
-                    .as_ref()
+                let solver_url = if config.flaresolverr {
+                    Some(shared_solver.ok_or(Error::Invalid)?)
+                } else {
+                    config.solver.as_deref()
+                };
+                let solver = solver_url
                     .map(|base| {
                         crabber_http::Client::with_budget(
                             "flaresolverr",
                             &format!("{}/", base.trim_end_matches('/')),
                             limits,
                             metrics,
-                            Some(budget),
+                            Some(budget.clone()),
                         )
                     })
                     .transpose()?;
-                (
-                    Protocol::Torrent,
-                    Backend::Community(Box::new(client), solver),
+                let credentials = cardigann::Credentials {
+                    key: config.key.clone(),
+                    cookie: config.cookie.clone(),
+                    username: config.username.clone(),
+                    password: config.password.clone(),
+                };
+                if endpoint.is_none() && def.login_method.is_some() {
+                    return Err(Error::Invalid);
+                }
+                let client = cardigann::Client::new(
+                    def,
+                    endpoint.unwrap_or(&def.homepage),
+                    limits,
+                    metrics,
+                    budget,
+                    credentials,
+                    solver,
                 )
+                .map_err(community_error)?;
+                (Protocol::Torrent, Backend::Community(Box::new(client)))
             }
             kind => {
                 let url = if kind == Kind::Nzbgeek {
@@ -144,26 +156,11 @@ impl Provider {
                 let caps = self.capabilities(client).await?;
                 client.search(&caps, query).await
             }
-            Backend::Community(client, solver) => {
-                let keywords = query.keywords();
-                let hits = if let Some(solver) = solver {
-                    let url = client.url(&keywords).map_err(|_| Error::Invalid)?;
-                    let data: serde_json::Value = solver
-                        .post_json("v1", &serde_json::json!({"cmd":"request.get","url":url}))
-                        .await?;
-                    if data["solution"]["status"] != 200 {
-                        return Err(Error::Unavailable);
-                    }
-                    client.parse(
-                        data["solution"]["response"]
-                            .as_str()
-                            .ok_or(Error::Invalid)?
-                            .as_bytes(),
-                    )
-                } else {
-                    client.search(&keywords).await
-                }
-                .map_err(|_| Error::Unavailable)?;
+            Backend::Community(client) => {
+                let hits = client
+                    .search(&query.keywords())
+                    .await
+                    .map_err(community_error)?;
                 Ok(hits
                     .into_iter()
                     .map(|h| Release {
@@ -201,7 +198,16 @@ impl Provider {
     pub async fn download(&self, link: &str) -> Result<Vec<u8>, Error> {
         match &self.backend {
             Backend::Api(c) => c.download(link).await,
-            Backend::Community(c, _) => c.download(link).await.map_err(|_| Error::Unavailable),
+            Backend::Community(c) => c.download(link).await.map_err(community_error),
         }
+    }
+}
+
+fn community_error(error: cardigann::Error) -> Error {
+    match error {
+        cardigann::Error::Credentials => Error::Credentials,
+        cardigann::Error::Unsupported => Error::Unsupported,
+        cardigann::Error::Invalid => Error::Invalid,
+        cardigann::Error::Unavailable => Error::Unavailable,
     }
 }

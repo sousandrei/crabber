@@ -11,3 +11,150 @@ fn encrypted_settings_are_bound_to_the_source() -> anyhow::Result<()> {
     assert_eq!(secret::open(&key, "one", blob)?.key, source.key);
     Ok(())
 }
+
+use axum::{
+    Router,
+    http::{HeaderMap, StatusCode},
+    routing::{get, post},
+};
+use serde_json::{Value, json};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+const PAGE: &str = "<article><a href='/item'>Fixture.S01</a><span>3 GiB</span></article>";
+
+fn fixture(url: &str, login: &str, auth: Value, solver: Option<&str>) -> anyhow::Result<Provider> {
+    let def = cardigann::Definition::from_yaml(&format!(
+        r"
+id: fixture
+name: Fixture
+type: private
+language: en
+links: [{url}]
+{login}
+search:
+  paths: [{{path: /search}}]
+  inputs: {{q: '{{{{ .Keywords }}}}'}}
+  rows: {{selector: article}}
+  fields:
+    title: {{selector: a}}
+    size: {{selector: span}}
+    download: {{selector: a, attribute: href}}
+"
+    ))?;
+    let mut config = auth;
+    config["kind"] = json!("cardigann");
+    config["url"] = json!(url);
+    let metrics = Metrics::register(&mut crate::metrics::registry());
+    Ok(Provider::new(
+        "fixture".into(),
+        serde_json::from_value(config)?,
+        &BTreeMap::from([("fixture".into(), def)]),
+        Budget::new(NonZeroU16::MIN, Duration::ZERO),
+        &metrics,
+        solver,
+    )?)
+}
+
+async fn serve(routes: Router) -> anyhow::Result<String> {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let url = format!("http://{}/", listener.local_addr()?);
+    tokio::spawn(axum::serve(listener, routes).into_future());
+    Ok(url)
+}
+
+fn query(title: &str) -> Query {
+    Query {
+        title: title.into(),
+        ..Query::default()
+    }
+}
+
+#[tokio::test]
+async fn login_cookie_is_reused_and_refreshed_once_on_expiry() -> anyhow::Result<()> {
+    let logins = Arc::new(AtomicUsize::new(0));
+    let calls = logins.clone();
+    let searches = AtomicUsize::new(0);
+    let searches = Arc::new(searches);
+    let routes = Router::new()
+        .route(
+            "/login",
+            post(move |body: String| {
+                assert!(body.contains("user=demo") && body.contains("pass=fixture"));
+                let n = calls.fetch_add(1, Ordering::SeqCst);
+                async move { [("set-cookie", format!("sid={n}; HttpOnly; Path=/"))] }
+            }),
+        )
+        .route(
+            "/search",
+            get(move |headers: HeaderMap| {
+                let n = searches.fetch_add(1, Ordering::SeqCst);
+                async move {
+                    assert_eq!(headers["cookie"], if n < 3 { "sid=0" } else { "sid=1" });
+                    if n == 2 {
+                        (StatusCode::UNAUTHORIZED, "")
+                    } else {
+                        (StatusCode::OK, PAGE)
+                    }
+                }
+            }),
+        );
+    let url = serve(routes).await?;
+    let provider = fixture(
+        &url,
+        r"
+login:
+  method: post
+  path: login
+  inputs: {user: '{{ .Config.username }}', pass: '{{ .Config.password }}'}
+",
+        json!({"username":"demo","password":"fixture"}),
+        None,
+    )?;
+    for title in ["one", "two", "three"] {
+        assert_eq!(provider.search(query(title)).await?.len(), 1);
+    }
+    assert_eq!(logins.load(Ordering::SeqCst), 2);
+    Ok(())
+}
+
+#[tokio::test]
+async fn shared_solver_preserves_separate_cookies_and_direct_sources_stay_direct()
+-> anyhow::Result<()> {
+    let solve = |raw: String| async move {
+        let body: Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(body["cmd"], "request.get");
+        let url = url::Url::parse(body["url"].as_str().unwrap()).unwrap();
+        let term = url.query_pairs().next().unwrap().1.into_owned();
+        let account = term.split('-').next().unwrap();
+        let cookies = body["cookies"].as_array().unwrap();
+        assert_eq!(cookies[0]["value"], account);
+        if term.ends_with("-again") {
+            assert_eq!(cookies[1]["value"], account);
+        } else {
+            assert_eq!(cookies.len(), 1);
+        }
+        json!({"solution":{"status":200,"response":PAGE,"cookies":[{"name":"session","value":account}]}}).to_string()
+    };
+    let solver = serve(Router::new().route("/v1", post(solve))).await?;
+    let url = serve(Router::new().route(
+        "/search",
+        get(|headers: HeaderMap| async move {
+            assert_eq!(headers["cookie"], "id=direct");
+            PAGE
+        }),
+    ))
+    .await?;
+    let login = "login: {method: cookie}";
+    for name in ["alice", "bob", "direct"] {
+        let provider = fixture(
+            &url,
+            login,
+            json!({"cookie":format!("id={name}"),"flaresolverr":name!="direct"}),
+            Some(&solver),
+        )?;
+        for term in [name.to_owned(), format!("{name}-again")] {
+            assert_eq!(provider.search(query(&term)).await?.len(), 1);
+        }
+    }
+    Ok(())
+}
