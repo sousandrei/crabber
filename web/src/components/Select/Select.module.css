@@ -1,0 +1,74 @@
+.trigger {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  text-align: start;
+  column-gap: 14px;
+  font: inherit;
+  background: light-dark(#fffcf599, #fff1);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 5px 16px;
+  min-height: 54px;
+  width: 100%;
+  cursor: pointer;
+}
+.label,
+.value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.icon {
+  display: flex;
+  grid-column: 2;
+  grid-row: 1 / 3;
+  color: var(--muted);
+}
+.trigger[data-disabled] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+@media (hover: hover) {
+  .trigger:where(:not([data-disabled])):hover {
+    border-color: color-mix(in srgb, var(--ink) 45%, transparent);
+  }
+}
+.trigger:is([data-popup-open], :focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-color: transparent;
+}
+.trigger[data-popup-open] :is(.icon, .label) {
+  color: var(--accent);
+}
+.trigger[data-popup-open] .icon {
+  transform: rotate(180deg);
+}
+.list {
+  width: var(--anchor-width);
+  max-width: var(--available-width);
+  max-height: var(--available-height);
+  padding: 5px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+}
+.check {
+  margin-inline-start: auto;
+  display: flex;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .trigger {
+    transition: border-color 150ms;
+  }
+  .icon {
+    transition: transform 180ms ease-out;
+  }
+}

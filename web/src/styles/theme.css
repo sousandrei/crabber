@@ -3,8 +3,6 @@
 
 body {
   margin: 0;
-}
-.canvas {
   color-scheme: light dark;
   --paper: light-dark(#faefdf, #171416);
   --ink: light-dark(#261b17, #fff5eb);
@@ -20,6 +18,10 @@ body {
     1rem / 1.5 "Instrument Sans Variable",
     sans-serif;
   color: var(--ink);
+  --popup: light-dark(#fff9f0, #2c2524);
+  --danger: light-dark(#a21630, #ffadb7);
+}
+.canvas {
   background:
     radial-gradient(ellipse at 86% 0%, light-dark(#ffbd762e, #e98b331c), transparent 60%),
     radial-gradient(ellipse at 8% 0%, light-dark(#ff795525, #d5473029), transparent 65%),
@@ -28,9 +30,9 @@ body {
   min-height: 100dvh;
   box-sizing: border-box;
 }
-.canvas[data-theme="light"] {
+body:has(.canvas[data-theme="light"]) {
   color-scheme: light;
 }
-.canvas[data-theme="dark"] {
+body:has(.canvas[data-theme="dark"]) {
   color-scheme: dark;
 }
