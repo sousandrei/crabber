@@ -3,18 +3,13 @@ import { Link2, UserRound } from "lucide-react";
 import { useState } from "react";
 import { Board, Row } from "../../../.storybook/Board";
 import styles from "./Input.stories.module.css";
-import { SearchInput } from "./SearchInput";
 import { TextInput } from "./TextInput";
-
-export default { title: "Controls/Inputs" } satisfies Meta;
-
-const titles = ["Dune", "Dune: Part Two", "The Bear", "The Last of Us", "Severance", "The Studio"];
-
-function Examples() {
-  const [term, setTerm] = useState("");
-  const matches = titles.filter((title) => title.toLowerCase().includes(term.toLowerCase()));
-  return (
-    <Board title="Text input & search">
+export default { title: "Components/Text Input", component: TextInput } satisfies Meta<
+  typeof TextInput
+>;
+export const Overview: StoryObj = {
+  render: () => (
+    <Board title="Text input">
       <Row title="Account">
         <div className={styles.example}>
           <TextInput label="Jellyfin username" icon={UserRound} autoComplete="off" />
@@ -25,28 +20,9 @@ function Examples() {
           <TextInput label="Server name" defaultValue="Living room" />
         </div>
       </Row>
-      <Row title="Search">
-        <div className={styles.example}>
-          <SearchInput
-            label="Search movies and series"
-            placeholder="Search movies and series"
-            onSearch={setTerm}
-            shortcut
-          />
-          <div className={styles.results} role="status">
-            {term && (matches.join(" · ") || "No matching titles")}
-          </div>
-        </div>
-      </Row>
-      <p>
-        Try “Dune” or “The Bear” in the sample catalog. Press / to focus search, Enter to search
-        immediately or Escape to clear.
-      </p>
     </Board>
-  );
-}
-export const Overview: StoryObj = { render: () => <Examples /> };
-
+  ),
+};
 function Validation() {
   const [url, setUrl] = useState("jellyfin.local");
 

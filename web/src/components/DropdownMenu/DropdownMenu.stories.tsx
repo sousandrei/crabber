@@ -5,7 +5,7 @@ import { Board } from "../../../.storybook/Board";
 import { DropdownMenu } from "./DropdownMenu";
 import styles from "./DropdownMenu.stories.module.css";
 
-export default { title: "Controls/Dropdown Menu", component: DropdownMenu } satisfies Meta<
+export default { title: "Components/Dropdown Menu", component: DropdownMenu } satisfies Meta<
   typeof DropdownMenu
 >;
 

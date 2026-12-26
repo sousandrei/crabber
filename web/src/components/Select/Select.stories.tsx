@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Board, Row } from "../../../.storybook/Board";
 import { Select } from "./Select";
 
-export default { title: "Controls/Select", component: Select } satisfies Meta<typeof Select>;
+export default { title: "Components/Select", component: Select } satisfies Meta<typeof Select>;
 
 const qualities = ["720p", "1080p", "4K", "Max"].map((value) => ({ value, label: value }));
 const languages = [

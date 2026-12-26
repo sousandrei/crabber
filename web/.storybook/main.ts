@@ -1,6 +1,7 @@
 import type { StorybookConfig } from "storybook-react-rsbuild";
 
 export default {
+  storySorts: [{ order: ["Design System", "Components"], method: "alphabetical" }],
   framework: "storybook-react-rsbuild",
   stories: ["../src/**/*.stories.tsx"],
   staticDirs: ["../public"],
