@@ -20,6 +20,11 @@ tasks:
     cmds:
       - atlas migrate diff {{.CLI_ARGS}} --to file://schema.sql --dev-url "sqlite://file?mode=memory"
 
+  test:torrent:
+    desc: Exercise the torrent lifecycle in Docker (set QBIT_TEST_VERSION to override the image tag)
+    cmds:
+      - cargo test --locked docker_torrent_lifecycle -- --ignored --nocapture
+
   check:
     desc: Check formatting, lint, compile and test the workspace
     cmds:

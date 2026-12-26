@@ -1,6 +1,6 @@
+mod docker;
 mod recovery;
 mod removal;
-
 mod stream;
 
 use std::{collections::BTreeMap, sync::Mutex};
