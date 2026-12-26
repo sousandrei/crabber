@@ -5,6 +5,8 @@ package crabber.v1;
 service AccessService {
   // Authenticate against the configured Jellyfin server.
   rpc SignIn(SignInRequest) returns (SignInResponse);
+  // Restore identity and role from an existing bearer session.
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse);
   // Revoke the current Crabber session.
   rpc SignOut(SignOutRequest) returns (SignOutResponse);
   // Discover the configured server's media folders. Requires an administrator.
@@ -33,4 +35,10 @@ message ListLibrariesResponse {
 message Library {
   string name = 1;
   repeated string locations = 2;
+}
+
+message GetSessionRequest {}
+message GetSessionResponse {
+  string user_id = 1;
+  bool administrator = 2;
 }

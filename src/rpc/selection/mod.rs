@@ -47,7 +47,7 @@ impl SelectionService for Service {
         ctx: RequestContext,
         request: ServiceRequest<'_, api::SetRetentionRequest>,
     ) -> ServiceResult<impl Encodable<api::SetRetentionResponse> + Send + use<'a>> {
-        if !identity(&ctx)?.login.administrator {
+        if !identity(&ctx)?.administrator {
             return Err(ConnectError::permission_denied("Administrator required"));
         }
         let root = super::discovery::discovery(&ctx)?
@@ -84,7 +84,7 @@ impl SelectionService for Service {
         ctx: RequestContext,
         request: ServiceRequest<'_, api::DownloadRequest>,
     ) -> ServiceResult<impl Encodable<api::DownloadResponse> + Send + use<'a>> {
-        let user = &identity(&ctx)?.login.user_id;
+        let user = &identity(&ctx)?.user_id;
         let service = manager(&ctx)?;
         let (root, units) = plan::units(&ctx, request.id, request.adult).await?;
         let preferences = plan::preferences(&request)?;

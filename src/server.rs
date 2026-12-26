@@ -42,6 +42,15 @@ pub(crate) async fn run(
     database: std::sync::Arc<Database>,
     scheduler: crate::scheduler::Scheduler,
 ) -> Result<bool> {
+    #[cfg(feature = "dev-auth")]
+    let settings = Server {
+        host: if settings.host == "localhost" {
+            "127.0.0.1".into()
+        } else {
+            settings.host
+        },
+        ..settings
+    };
     let listener = TcpListener::bind((settings.host.as_str(), settings.port))
         .await
         .with_context(|| {

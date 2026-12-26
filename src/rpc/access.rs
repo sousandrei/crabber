@@ -18,26 +18,59 @@ pub(super) fn identity(ctx: &RequestContext) -> Result<&Identity, ConnectError> 
         .ok_or_else(|| ConnectError::unauthenticated("Sign in first"))
 }
 
+pub(super) fn administrator(ctx: &RequestContext) -> Result<&jellyfin::Login, ConnectError> {
+    let user = identity(ctx)?;
+    if !user.administrator {
+        return Err(ConnectError::permission_denied("Administrator required"));
+    }
+    user.login
+        .as_deref()
+        .ok_or_else(|| ConnectError::failed_precondition("This operation requires Jellyfin"))
+}
+
 impl AccessService for Service {
+    fn get_session<'a>(
+        &'a self,
+        ctx: RequestContext,
+        _: ServiceRequest<'_, api::GetSessionRequest>,
+    ) -> impl Future<
+        Output = ServiceResult<impl Encodable<api::GetSessionResponse> + Send + use<'a>>,
+    > + Send {
+        std::future::ready(identity(&ctx).and_then(|user| {
+            Response::ok(api::GetSessionResponse {
+                user_id: user.user_id.clone(),
+                administrator: user.administrator,
+                ..Default::default()
+            })
+        }))
+    }
+
     async fn sign_in<'a>(
         &'a self,
         ctx: RequestContext,
         request: ServiceRequest<'_, api::SignInRequest>,
     ) -> ServiceResult<impl Encodable<api::SignInResponse> + Send + use<'a>> {
-        let user = database(&ctx)?
-            .sign_in(request.username, request.password)
-            .await
-            .map_err(|error| match error.downcast_ref::<jellyfin::Error>() {
-                Some(jellyfin::Error::Credentials) => ConnectError::unauthenticated(
-                    "Jellyfin sign-in failed or administrator access required",
-                ),
-                _ => ConnectError::unavailable("Check Jellyfin server and credentials"),
-            })?;
-        super::setup::preconfigured(&ctx, &user.login).await;
+        let db = database(&ctx)?;
+        #[cfg(feature = "dev-auth")]
+        let sign_in = db.development_login(request.username, request.password);
+        #[cfg(not(feature = "dev-auth"))]
+        let sign_in = db.sign_in(request.username, request.password);
+        let user =
+            sign_in
+                .await
+                .map_err(|error| match error.downcast_ref::<jellyfin::Error>() {
+                    Some(jellyfin::Error::Credentials) => ConnectError::unauthenticated(
+                        "Jellyfin sign-in failed or administrator access required",
+                    ),
+                    _ => ConnectError::unavailable("Check Jellyfin server and credentials"),
+                })?;
+        if let Some(login) = &user.login {
+            super::setup::preconfigured(&ctx, login).await;
+        }
         Response::ok(api::SignInResponse {
             session: user.session,
-            user_id: user.login.user_id.clone(),
-            administrator: user.login.administrator,
+            user_id: user.user_id,
+            administrator: user.administrator,
             ..Default::default()
         })
     }
@@ -56,10 +89,7 @@ impl AccessService for Service {
         ctx: RequestContext,
         _: ServiceRequest<'_, api::ListLibrariesRequest>,
     ) -> ServiceResult<impl Encodable<api::ListLibrariesResponse> + Send + use<'a>> {
-        let login = &identity(&ctx)?.login;
-        if !login.administrator {
-            return Err(ConnectError::permission_denied("Administrator required"));
-        }
+        let login = administrator(&ctx)?;
         let libraries = login
             .client
             .libraries()

@@ -49,7 +49,9 @@ async fn viewer(metrics: &crabber_http::Metrics) -> anyhow::Result<crate::librar
     task.abort();
     Ok(crate::library::Identity {
         session: "local".into(),
-        login: Arc::new(login),
+        user_id: login.user_id.clone(),
+        administrator: login.administrator,
+        login: Some(Arc::new(login)),
     })
 }
 

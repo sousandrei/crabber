@@ -14,20 +14,37 @@ use tokio::{
 };
 
 #[derive(Default)]
-pub(super) struct Sessions(Mutex<HashMap<String, Session>>);
+pub(crate) struct Sessions(Mutex<HashMap<String, Session>>);
 
 struct Session {
-    login: Arc<jellyfin::Login>,
+    identity: Identity,
     stop: watch::Sender<()>,
 }
 
 #[derive(Clone)]
 pub(crate) struct Identity {
     pub(crate) session: String,
-    pub(crate) login: Arc<jellyfin::Login>,
+    pub(crate) user_id: String,
+    pub(crate) administrator: bool,
+    pub(crate) login: Option<Arc<jellyfin::Login>>,
 }
 
 impl Database {
+    #[cfg(feature = "dev-auth")]
+    pub(crate) async fn development_login(
+        self: &Arc<Self>,
+        username: &str,
+        password: &str,
+    ) -> Result<Identity> {
+        anyhow::ensure!(
+            matches!(username, "admin" | "viewer") && password == "pass",
+            jellyfin::Error::Credentials
+        );
+        self.session(username.to_owned(), username == "admin", None)
+            .await
+    }
+
+    #[cfg(any(not(feature = "dev-auth"), test))]
     pub(crate) async fn sign_in(
         self: &Arc<Self>,
         username: &str,
@@ -47,11 +64,16 @@ impl Database {
             let _ = login.client.logout().await;
             return Err(error);
         }
-        self.session(login).await
+        self.session(login.user_id.clone(), login.administrator, Some(login))
+            .await
     }
 
-    async fn session(self: &Arc<Self>, login: Arc<jellyfin::Login>) -> Result<Identity> {
-        let library = self.library.get().ok_or(jellyfin::Error::Unavailable)?;
+    async fn session(
+        self: &Arc<Self>,
+        user_id: String,
+        administrator: bool,
+        login: Option<Arc<jellyfin::Login>>,
+    ) -> Result<Identity> {
         let mut bytes = [0u8; 32];
         ring::rand::SystemRandom::new()
             .fill(&mut bytes)
@@ -59,31 +81,37 @@ impl Database {
         let session = uuid::Uuid::from_slice(&bytes[..16])?.simple().to_string()
             + &uuid::Uuid::from_slice(&bytes[16..])?.simple().to_string();
         let (stop, mut stopped) = watch::channel(());
-        library.sessions.0.lock().await.insert(
+        let identity = Identity {
+            session: session.clone(),
+            user_id,
+            administrator,
+            login,
+        };
+        self.sessions.0.lock().await.insert(
             session.clone(),
             Session {
-                login: login.clone(),
+                identity: identity.clone(),
                 stop,
             },
         );
-        let db = self.clone();
+        let db = Arc::downgrade(self);
         let key = session.clone();
         tokio::spawn(async move {
             let deadline = Instant::now() + Duration::from_hours(24);
             tokio::select! {
                 _=stopped.changed()=>{},
-                ()=tokio::time::sleep_until(deadline)=>db.sign_out(&key).await,
+                ()=tokio::time::sleep_until(deadline)=>if let Some(db)=db.upgrade(){db.sign_out(&key).await;},
             }
         });
-        Ok(Identity { session, login })
+        Ok(identity)
     }
 
     pub(crate) async fn sign_out(&self, key: &str) {
-        if let Some(library) = self.library.get() {
-            let session = library.sessions.0.lock().await.remove(key);
-            if let Some(session) = session {
-                let _ = session.stop.send(());
-                let _ = session.login.client.logout().await;
+        let session = self.sessions.0.lock().await.remove(key);
+        if let Some(session) = session {
+            let _ = session.stop.send(());
+            if let Some(login) = session.identity.login {
+                let _ = login.client.logout().await;
             }
         }
     }
@@ -116,7 +144,8 @@ impl Database {
         self.library
             .set(library)
             .map_err(|_| anyhow::anyhow!("already configured"))?;
-        self.session(login).await
+        self.session(login.user_id.clone(), login.administrator, Some(login))
+            .await
     }
 }
 
@@ -136,9 +165,9 @@ pub(crate) async fn authorize(
     {
         return next.run(req).await;
     }
-    let Some(library) = db.library.get() else {
+    if !cfg!(feature = "dev-auth") && db.library.get().is_none() {
         return StatusCode::PRECONDITION_FAILED.into_response();
-    };
+    }
     if !path.starts_with("/crabber.v1.AccessService/")
         && !path.starts_with("/crabber.v1.SetupService/")
         && req
@@ -156,19 +185,15 @@ pub(crate) async fn authorize(
     else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
-    let login = library
+    let login = db
         .sessions
         .0
         .lock()
         .await
         .get(token)
-        .map(|s| s.login.clone());
-    let Some(login) = login else {
+        .map(|s| s.identity.clone());
+    let Some(identity) = login else {
         return StatusCode::UNAUTHORIZED.into_response();
-    };
-    let identity = Identity {
-        session: token.into(),
-        login,
     };
     req.extensions_mut().insert(identity);
     next.run(req).await

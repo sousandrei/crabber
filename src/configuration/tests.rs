@@ -5,7 +5,7 @@ async fn deployment_overrides_do_not_replace_saved_settings() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("settings.db");
     let yaml = dir.path().join("config.yaml");
-    fs::write(&yaml, "server:\n  host: example.test\n  port: 4000")?;
+    fs::write(&yaml, "server:\n  host: 127.0.0.2\n  port: 4000")?;
 
     crate::database::Database::open(&path).await?.close().await;
     rusqlite::Connection::open(&path)?.execute_batch(
@@ -34,7 +34,7 @@ async fn deployment_overrides_do_not_replace_saved_settings() -> Result<()> {
         assert_eq!(
             settings.server.host,
             if file.is_some() {
-                "example.test"
+                "127.0.0.2"
             } else {
                 "localhost"
             }
@@ -77,7 +77,14 @@ fn no_file_uses_defaults_but_an_explicit_file_is_required() -> Result<()> {
     let env = Environment::default().source(Some(config::Map::new()));
     let settings = Deployment::from_sources(None, env.clone())?.resolve(vec![])?;
 
-    assert_eq!(settings.server.host, "0.0.0.0");
+    assert_eq!(
+        settings.server.host,
+        if cfg!(feature = "dev-auth") {
+            "127.0.0.1"
+        } else {
+            "0.0.0.0"
+        }
+    );
     assert_eq!(settings.server.port, 2722);
 
     let dir = tempfile::tempdir()?;

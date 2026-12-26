@@ -8,7 +8,7 @@ pub(crate) use playback::Target;
 mod sessions;
 #[cfg(test)]
 pub(crate) mod tests;
-pub(crate) use sessions::{Identity, authorize};
+pub(crate) use sessions::{Identity, Sessions, authorize};
 
 use crate::{
     Database,
@@ -53,7 +53,6 @@ pub(crate) struct Library {
     paths: Option<Mapping>,
     pub(crate) nzb: Option<PathBuf>,
     service: account::Service,
-    sessions: sessions::Sessions,
     changed: Arc<tokio::sync::Notify>,
     reconnect: tokio::sync::Notify,
 }
@@ -163,7 +162,6 @@ impl Library {
             paths: settings.paths,
             nzb,
             service: account::Service::default(),
-            sessions: sessions::Sessions::default(),
             changed,
             reconnect: tokio::sync::Notify::new(),
         })

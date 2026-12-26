@@ -2,7 +2,7 @@ mod settings;
 use buffa::MessageView as _;
 mod validate;
 use super::{
-    access::{database, identity},
+    access::{administrator, database},
     messages::crabber::v1 as api,
     services::crabber::v1::SetupService,
 };
@@ -46,7 +46,7 @@ impl State {
         let defaults = deployment.resolve(db.shared_settings().await?)?;
         let key = defaults.indexers.keyfile.unwrap_or_else(|| db.key_path());
         let saved = db.installation(&key).await?;
-        let complete = saved.is_some();
+        let complete = cfg!(feature = "dev-auth") || saved.is_some();
         let settings = deployment.effective(
             db.shared_settings().await?,
             &saved.unwrap_or_else(|| serde_json::json!({})),
@@ -215,7 +215,7 @@ impl SetupService for Service {
             .settings
             .to_owned_message()
             .map_err(|_| ConnectError::invalid_argument("Invalid settings"))?;
-        Response::ok(check(&ctx, &identity(&ctx)?.login, &input, false).await?)
+        Response::ok(check(&ctx, administrator(&ctx)?, &input, false).await?)
     }
 
     async fn complete_setup<'a>(
@@ -227,7 +227,7 @@ impl SetupService for Service {
             .settings
             .to_owned_message()
             .map_err(|_| ConnectError::invalid_argument("Invalid settings"))?;
-        check(&ctx, &identity(&ctx)?.login, &input, true).await?;
+        check(&ctx, administrator(&ctx)?, &input, true).await?;
         Response::ok(api::CompleteSetupResponse {
             reloading: state(&ctx)?.reloading.load(Ordering::Acquire),
             ..Default::default()
