@@ -1,5 +1,7 @@
+mod playback;
 use super::Database;
 use crate::configuration::Retention;
+pub(crate) use playback::Unit;
 use sqlx::SqliteConnection;
 
 impl Retention {
@@ -19,13 +21,15 @@ impl Retention {
         }
     }
 
-    fn unwatched_deadline(self, completed: i64) -> Option<i64> {
-        let days = match self {
-            Self::KeepEverything => return None,
-            Self::Balanced => 90,
-            Self::SaveSpace => 30,
+    fn deadline(self, completed: i64, watched: Option<i64>) -> Option<i64> {
+        let days = match (self, watched) {
+            (Self::KeepEverything, _) => return None,
+            (Self::Balanced, None) => 90,
+            (Self::SaveSpace, None) => 30,
+            (Self::Balanced, Some(_)) => 7,
+            (Self::SaveSpace, Some(_)) => 1,
         };
-        completed.checked_add(days * 86400)
+        watched.unwrap_or(completed).checked_add(days * 86400)
     }
 }
 
@@ -56,8 +60,11 @@ impl Database {
             .await?;
         for id in ids {
             self.recalculate(&mut tx, &id).await?;
+            Self::queue_retention(&mut tx, &id).await?;
         }
-        tx.commit().await
+        tx.commit().await?;
+        self.jobs_changed.notify_one();
+        Ok(())
     }
 
     pub(super) async fn record_completion(
@@ -78,6 +85,7 @@ impl Database {
         .await?;
         if result.rows_affected() > 0 {
             self.recalculate(tx, title).await?;
+            Self::queue_retention(tx, title).await?;
         }
         Ok(())
     }
@@ -102,13 +110,16 @@ impl Database {
     }
 
     async fn recalculate(&self, tx: &mut SqliteConnection, title: &str) -> sqlx::Result<()> {
-        let completed = sqlx::query_scalar!(
-            "SELECT completed_at FROM retention_units WHERE title_id=?",
+        let row = sqlx::query!(
+            "SELECT completed_at,watched_at FROM retention_units WHERE title_id=?",
             title
         )
         .fetch_one(&mut *tx)
         .await?;
-        let deadline = self.policy(tx, title).await?.unwatched_deadline(completed);
+        let deadline = self
+            .policy(tx, title)
+            .await?
+            .deadline(row.completed_at, row.watched_at);
         sqlx::query!(
             "UPDATE retention_units SET expires_at=? WHERE title_id=? AND expires_at IS NOT ?",
             deadline,
@@ -153,6 +164,7 @@ impl Database {
         title: &str,
         policy: Option<Retention>,
     ) -> sqlx::Result<()> {
+        let _guard = self.retention_changes.lock().await;
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         if let Some(policy) = policy {
             let key = policy.key();
@@ -175,7 +187,10 @@ impl Database {
         ).fetch_all(&mut *tx).await?;
         for id in affected {
             self.recalculate(&mut tx, &id).await?;
+            Self::queue_retention(&mut tx, &id).await?;
         }
-        tx.commit().await
+        tx.commit().await?;
+        self.jobs_changed.notify_one();
+        Ok(())
     }
 }

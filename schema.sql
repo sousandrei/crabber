@@ -187,6 +187,7 @@ CREATE TABLE retention_units (
     torrent_id TEXT REFERENCES torrent_jobs(id) ON DELETE CASCADE,
     nzb_id TEXT REFERENCES nzb_jobs(id) ON DELETE CASCADE,
     completed_at INTEGER NOT NULL DEFAULT (unixepoch()),
+    watched_at INTEGER,
     expires_at INTEGER,
     CHECK ((torrent_id IS NULL) <> (nzb_id IS NULL))
 );

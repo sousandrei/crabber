@@ -6,6 +6,7 @@ use crate::database::acquisition::SelectionChange;
 pub(crate) use plan::Preferences;
 mod playback;
 mod rank;
+mod retention;
 mod season;
 #[cfg(test)]
 pub(crate) mod tests;
@@ -118,6 +119,7 @@ pub struct Manager {
     db: Arc<Database>,
     pub indexers: Arc<Indexers>,
     jobs: Jobs,
+    expiry: Jobs,
     pub(crate) torrents: Option<torrents::Manager>,
     pub(crate) usenet: Option<usenet::Manager>,
     media: Option<String>,
@@ -154,6 +156,7 @@ impl Manager {
             codecs,
             audio,
             jobs: scheduler.jobs("acquisition"),
+            expiry: scheduler.jobs("retention"),
             dispatch: tokio::sync::Mutex::new(()),
         });
         let worker = manager.clone();
@@ -171,6 +174,11 @@ impl Manager {
                 additions.add_episode(&scope).await?;
                 Ok(())
             }
+        });
+        let cleanup = manager.clone();
+        scheduler.register("retention", move |job| {
+            let cleanup = cleanup.clone();
+            async move { cleanup.expire(&job).await }
         });
         let records = manager.db.clone();
         let sweep = scheduler.register("retention_repair", move |_| {

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO scheduled_jobs(kind,scope,scheduled_at,next_run)\n             SELECT 'retention',coalesce(torrent_id,nzb_id),unixepoch(),unixepoch()\n             FROM retention_units JOIN jellyfin_items USING(title_id)\n             WHERE item_id=? AND expires_at IS NOT NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "13e89228f327de8ba4c2137042fac0c72a39ad5c3077c14a1d0c9425218e31fb"
+}

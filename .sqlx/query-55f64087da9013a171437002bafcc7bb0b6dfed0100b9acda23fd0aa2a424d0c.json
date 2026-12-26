@@ -1,0 +1,98 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT r.title_id,a.requested_by,r.completed_at,r.expires_at,r.torrent_id,\n                f.bytes AS \"bytes?\",n.stamp AS \"stamp?\"\n               FROM retention_units r JOIN acquisition_titles a USING(title_id)\n               LEFT JOIN torrent_jobs t ON t.id=r.torrent_id\n               LEFT JOIN torrent_files f ON f.hash=t.hash AND f.title_id=r.title_id\n               LEFT JOIN nzb_titles n ON n.job_id=r.nzb_id AND n.title_id=r.title_id\n               WHERE r.torrent_id=?1 OR r.nzb_id=?1 ORDER BY r.title_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "title_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "retention_units",
+            "name": "title_id"
+          }
+        }
+      },
+      {
+        "name": "requested_by",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "acquisition_titles",
+            "name": "requested_by"
+          }
+        }
+      },
+      {
+        "name": "completed_at",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "retention_units",
+            "name": "completed_at"
+          }
+        }
+      },
+      {
+        "name": "expires_at",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "retention_units",
+            "name": "expires_at"
+          }
+        }
+      },
+      {
+        "name": "torrent_id",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "retention_units",
+            "name": "torrent_id"
+          }
+        }
+      },
+      {
+        "name": "bytes?",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "torrent_files",
+            "name": "bytes"
+          }
+        }
+      },
+      {
+        "name": "stamp?",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nzb_titles",
+            "name": "stamp"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "55f64087da9013a171437002bafcc7bb0b6dfed0100b9acda23fd0aa2a424d0c"
+}

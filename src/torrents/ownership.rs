@@ -31,6 +31,24 @@ pub struct Manager {
 }
 
 impl Manager {
+    pub(crate) async fn intact(&self, hash: &str, id: &str) -> Result<bool, Error> {
+        let Some(job) = self.db.torrent(hash).await? else {
+            return Ok(false);
+        };
+        if job.id != id || job.stage != Stage::Managed {
+            return Ok(false);
+        }
+        let local = self.roots.local(&job)?;
+        let mut files = self.db.torrent_files(id).await?;
+        for file in files.iter_mut().filter(|file| file.title.is_some()) {
+            if file.stamp.is_none() {
+                return Ok(false);
+            }
+            storage::capture(&local, file).await?;
+        }
+        Ok(true)
+    }
+
     pub(crate) async fn verified_path(
         &self,
         hash: &str,

@@ -11,6 +11,10 @@ pub struct Member {
 }
 
 impl Discovery {
+    pub(crate) fn authorize_cleanup(&self, mode: Mode) -> Result<(), Error> {
+        self.cache.authorize(mode)
+    }
+
     /// Resolve a public UUID without asking clients to guess the kind of title.
     ///
     /// # Errors

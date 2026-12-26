@@ -89,6 +89,12 @@ impl Manager {
         self.wake_request(&titles).await
     }
 
+    pub(crate) async fn intact(&self, id: &str) -> Result<bool, Error> {
+        let titles = self.db.nzb_titles(id).await?;
+        let (_, missing) = self.check_files(format!("crabber-{id}"), titles).await?;
+        Ok(!missing)
+    }
+
     async fn check_files(
         &self,
         name: String,

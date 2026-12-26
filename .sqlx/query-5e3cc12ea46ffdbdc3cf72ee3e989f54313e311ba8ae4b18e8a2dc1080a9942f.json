@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE retention_units SET watched_at=? WHERE title_id=? AND coalesce(torrent_id,nzb_id)=?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "5e3cc12ea46ffdbdc3cf72ee3e989f54313e311ba8ae4b18e8a2dc1080a9942f"
+}

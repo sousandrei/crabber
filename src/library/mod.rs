@@ -3,6 +3,8 @@ mod account;
 mod events;
 pub(crate) use events::listen;
 mod matching;
+mod playback;
+pub(crate) use playback::Target;
 mod sessions;
 #[cfg(test)]
 pub(crate) mod tests;

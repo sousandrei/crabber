@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO scheduled_jobs(kind,scope,scheduled_at,next_run)\n             SELECT 'retention',coalesce(torrent_id,nzb_id),unixepoch(),unixepoch()\n             FROM retention_units WHERE title_id=? AND expires_at IS NOT NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "05eb95a5b8d637e40e99b8f3ea90656afcc7703488508f2347bb49807157812d"
+}

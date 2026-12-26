@@ -14,6 +14,8 @@ service SelectionService {
   rpc SetRetention(SetRetentionRequest) returns (SetRetentionResponse);
   // Withdraw a pending search before a transfer is managed.
   rpc Cancel(CancelRequest) returns (CancelResponse);
+  // List fully watched, unprotected downloads for optional early removal.
+  rpc ReviewCleanup(ReviewCleanupRequest) returns (ReviewCleanupResponse);
   // Clear intent and schedule removal of exactly the confirmed transfer.
   rpc Delete(DeleteRequest) returns (DeleteResponse);
 }
@@ -87,6 +89,8 @@ message CancelResponse {}
 message DeleteRequest {
   string download_id = 1;
   repeated string confirmed_media_ids = 2;
+  // Recheck watch history, active sessions and overrides before early cleanup.
+  bool early_cleanup = 3;
 }
 
 message DeleteResponse {}
@@ -98,3 +102,17 @@ message SetRetentionRequest {
 }
 
 message SetRetentionResponse {}
+
+message ReviewCleanupRequest {
+  bool adult = 1;
+}
+
+message ReviewCleanupResponse {
+  repeated CleanupDownload downloads = 1;
+}
+
+message CleanupDownload {
+  string download_id = 1;
+  repeated string media_ids = 2;
+  uint64 estimated_bytes = 3;
+}

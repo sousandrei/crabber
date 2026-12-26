@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT coalesce(torrent_id,nzb_id) AS \"job!: String\"\n               FROM retention_units r JOIN titles t ON t.id=r.title_id\n               GROUP BY coalesce(torrent_id,nzb_id)\n               HAVING count(expires_at)=count(*) AND min(t.audience=?1)=1",
+  "describe": {
+    "columns": [
+      {
+        "name": "job!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "411b10f2798b9e193e68a1ce6dd832e99516b69c24ced1dea62f38eae30fc4f4"
+}

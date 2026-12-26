@@ -25,6 +25,11 @@ pub(crate) async fn listen(db: &Database) {
                             ids.extend(change.items_updated);
                             ids.extend(change.items_removed);
                             check_batches(db, &ids).await;
+                            for id in ids.into_iter().chain(change.playback_changed) {
+                                if db.playback_changed(&id).await.is_err(){
+                                    tracing::warn!("Could not schedule playback check");
+                                }
+                            }
                         }
                     }
                 }

@@ -183,6 +183,32 @@ impl SelectionService for Service {
         Response::ok(api::CancelResponse::default())
     }
 
+    async fn review_cleanup<'a>(
+        &'a self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, api::ReviewCleanupRequest>,
+    ) -> ServiceResult<impl Encodable<api::ReviewCleanupResponse> + Send + use<'a>> {
+        let service = manager(&ctx)?;
+        super::discovery::discovery(&ctx)?
+            .authorize_cleanup(super::discovery::mode(request.adult))?;
+        let downloads = service
+            .review_cleanup(request.adult)
+            .await
+            .map_err(storage)?
+            .into_iter()
+            .map(|job| api::CleanupDownload {
+                download_id: job.id,
+                media_ids: job.titles.iter().map(ToString::to_string).collect(),
+                estimated_bytes: job.bytes,
+                ..Default::default()
+            })
+            .collect();
+        Response::ok(api::ReviewCleanupResponse {
+            downloads,
+            ..Default::default()
+        })
+    }
+
     async fn delete<'a>(
         &'a self,
         ctx: RequestContext,
@@ -211,7 +237,15 @@ impl SelectionService for Service {
             .filter(|job| job.id == request.download_id)
             .ok_or_else(changed)?;
 
-        if job.hash.is_some() {
+        if request.early_cleanup {
+            if !service
+                .cleanup(&job.id, Some(&ids))
+                .await
+                .map_err(|_| changed())?
+            {
+                return Err(changed());
+            }
+        } else if job.hash.is_some() {
             service
                 .torrents
                 .as_ref()
