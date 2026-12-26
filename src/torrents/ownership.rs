@@ -31,7 +31,8 @@ impl Manager {
     ) -> Result<Option<Self>, Error> {
         let database = db.clone();
         let configured = client.clone();
-        let progress = Tracker::register(scheduler, client.clone(), scheduler.jobs(KIND));
+        let progress =
+            Tracker::register(db.clone(), scheduler, client.clone(), scheduler.jobs(KIND));
         let tracker = progress.clone();
         let jobs = scheduler.register(KIND, move |hash| {
             let tracker = tracker.clone();
@@ -45,7 +46,7 @@ impl Manager {
                     } else {
                         reconcile(&db, &client, &hash).await?;
                         if let Some(job) = db.torrent(&hash).await? {
-                            tracker.track(&db, job, false).await?;
+                            tracker.track(job, false).await?;
                         }
                     }
                 }
@@ -59,7 +60,7 @@ impl Manager {
         for hash in db.torrent_hashes().await? {
             if let Some(job) = db.torrent(&hash).await? {
                 if job.stage == Stage::Managed {
-                    progress.track(&db, job, true).await?;
+                    progress.track(job, true).await?;
                 } else {
                     jobs.enqueue(&hash).await?;
                 }
@@ -80,6 +81,14 @@ impl Manager {
     /// Reports failures to schedule the initial refresh.
     pub async fn observe(&self, view: View) -> sqlx::Result<Viewer> {
         self.progress.open(view).await
+    }
+
+    /// Bring forward a scheduled retry for an active stalled job.
+    ///
+    /// # Errors
+    /// Reports failures to persist the new deadline or queue recovery.
+    pub async fn retry_stalled(&self, job_id: &str) -> Result<bool, Error> {
+        Ok(self.progress.retry(job_id).await?)
     }
 
     /// Reserve the inspected release before asking the client to add it stopped.

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO torrent_recovery(job_id, remaining, idle_seconds, recovered_at, retry_at, attempts)\n             SELECT id, ?, ?, ?, ?, ? FROM torrent_jobs WHERE id = ? AND stage = 'managed'\n             ON CONFLICT(job_id) DO UPDATE SET remaining = excluded.remaining,\n             idle_seconds = excluded.idle_seconds, recovered_at = excluded.recovered_at,\n             retry_at = excluded.retry_at, attempts = excluded.attempts",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "b83cc2474ae8c10202b25f2a7f718a13544dfe6cdc0ca98cb9528654e179a21e"
+}

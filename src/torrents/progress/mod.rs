@@ -1,3 +1,5 @@
+mod clock;
+mod recovery;
 mod state;
 mod viewer;
 pub use viewer::{Snapshot, View, Viewer};
@@ -22,18 +24,28 @@ const KIND: &str = "torrent_progress";
 
 #[derive(Clone)]
 pub(super) struct Tracker {
+    db: Arc<Database>,
+    recovery: Jobs,
     state: Arc<Mutex<State>>,
     jobs: Jobs,
     changes: watch::Sender<()>,
 }
 
 impl Tracker {
-    pub fn register(scheduler: &mut Scheduler, client: Option<Client>, ownership: Jobs) -> Self {
+    pub fn register(
+        db: Arc<Database>,
+        scheduler: &mut Scheduler,
+        client: Option<Client>,
+        ownership: Jobs,
+    ) -> Self {
         let tracker = Self {
+            db,
+            recovery: scheduler.jobs(recovery::KIND),
             state: Arc::default(),
             jobs: scheduler.jobs(KIND),
             changes: watch::channel(()).0,
         };
+        tracker.register_recovery(scheduler, client.clone());
         let worker = tracker.clone();
         scheduler.register(KIND, move |_| {
             let tracker = worker.clone();
@@ -50,11 +62,13 @@ impl Tracker {
         tracker
     }
 
-    pub async fn track(&self, db: &Database, job: Job, startup: bool) -> sqlx::Result<()> {
+    pub async fn track(&self, job: Job, startup: bool) -> sqlx::Result<()> {
         if job.stage != Stage::Managed {
             return Ok(());
         }
-        let titles = db
+        let clock = clock::Clock::restore(self.db.torrent_checkpoint(&job.id).await?);
+        let titles = self
+            .db
             .torrent_files(&job.id)
             .await?
             .into_iter()
@@ -79,6 +93,7 @@ impl Tracker {
         state.transfers.insert(
             job.hash.clone(),
             Transfer {
+                clock,
                 job,
                 titles,
                 progress: None,
@@ -141,6 +156,9 @@ impl Tracker {
             Ok(repairs) => repairs,
             Err(error) => {
                 state.unavailable = true;
+                for transfer in state.transfers.values_mut() {
+                    transfer.clock.suspend();
+                }
                 self.changes.send_replace(());
                 state.rid = 0;
                 state.last = None;
@@ -148,8 +166,10 @@ impl Tracker {
             }
         };
         state.unavailable = false;
-        self.changes.send_replace(());
         let now = OffsetDateTime::now_utc();
+        self.observe_progress(&mut state, now.unix_timestamp())
+            .await?;
+        self.changes.send_replace(());
         state.last = Some(now);
 
         for hash in repairs {

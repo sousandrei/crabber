@@ -1,3 +1,5 @@
+mod recovery;
+
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use axum::{Router, routing::get};
@@ -20,6 +22,7 @@ fn state_with_transfer(title: MediaId) -> State {
     state.transfers.insert(
         job.hash.clone(),
         Transfer {
+            clock: clock::Clock::default(),
             job,
             titles: vec![title],
             progress: None,
@@ -39,6 +42,19 @@ fn baseline() -> serde_json::Value {
 
 fn delta(patch: &serde_json::Value) -> Changes {
     serde_json::from_value(json!({"rid":2,"torrents":{"a":patch}})).unwrap()
+}
+
+#[test]
+fn disk_warning_survives_sparse_sync_but_not_a_new_baseline() {
+    let mut state = State::default();
+    let full = json!({"rid":1, "full_update":true,"server_state":{"free_space_on_disk":0}});
+    state.apply(&serde_json::from_value(full).unwrap()).unwrap();
+    state.apply(&delta(&json!({"state":"error"}))).unwrap();
+    assert!(state.disk_full);
+    state
+        .apply(&serde_json::from_value(baseline()).unwrap())
+        .unwrap();
+    assert!(!state.disk_full);
 }
 
 #[test]
@@ -129,7 +145,12 @@ async fn outage_marks_progress_unknown_and_views_preserve_the_retry() -> anyhow:
         SchedulerMetrics::register(&mut crate::metrics::registry()),
     );
     let ownership = scheduler.jobs("test");
-    let tracker = Tracker::register(&mut scheduler, Some(client.clone()), ownership.clone());
+    let tracker = Tracker::register(
+        db.clone(),
+        &mut scheduler,
+        Some(client.clone()),
+        ownership.clone(),
+    );
     tracker.refresh(&client, &ownership).await?;
     assert_eq!(count.load(Ordering::SeqCst), 0);
 

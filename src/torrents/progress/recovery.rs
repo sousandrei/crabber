@@ -1,0 +1,115 @@
+use qbittorrent::Client;
+
+use super::{Error, State, Tracker, Transfer};
+use crate::{
+    Database, database::torrents::Stage, scheduler::Scheduler, torrents::ownership::destination,
+};
+
+pub(super) const KIND: &str = "torrent_recovery";
+
+impl Transfer {
+    async fn persist(&mut self, db: &Database) -> sqlx::Result<()> {
+        if self.clock.pending_write() {
+            if let Some(checkpoint) = self.clock.checkpoint() {
+                db.save_checkpoint(&self.job.id, &checkpoint).await?;
+            } else {
+                db.clear_checkpoint(&self.job.id).await?;
+            }
+            self.clock.mark_saved();
+        }
+        Ok(())
+    }
+}
+
+impl Tracker {
+    pub(in crate::torrents) async fn retry(&self, id: &str) -> sqlx::Result<bool> {
+        let mut state = self.state.lock().await;
+        let Some(transfer) = state.transfers.values_mut().find(|t| t.job.id == id) else {
+            return Ok(false);
+        };
+        if !transfer.clock.expedite() {
+            return Ok(false);
+        }
+        transfer.persist(&self.db).await?;
+        self.recovery.enqueue(&transfer.job.hash).await?;
+        self.changes.send_replace(());
+        Ok(true)
+    }
+
+    pub(super) fn register_recovery(&self, scheduler: &mut Scheduler, client: Option<Client>) {
+        let tracker = self.clone();
+        scheduler.register(KIND, move |hash| {
+            let tracker = tracker.clone();
+            let client = client.clone();
+            async move {
+                if let Some(client) = client {
+                    tracker.recover(&client, &hash).await?;
+                }
+                Ok(())
+            }
+        });
+    }
+
+    pub(super) async fn observe_progress(&self, state: &mut State, now: i64) -> sqlx::Result<()> {
+        // Even an empty incremental reply confirms continued inactivity.
+        for transfer in state.transfers.values_mut() {
+            let Some(p) = &transfer.progress else {
+                continue;
+            };
+            transfer.clock.observe(p, now);
+            let due = transfer.clock.due(p);
+            transfer.persist(&self.db).await?;
+            if due {
+                self.recovery.enqueue(&transfer.job.hash).await?;
+            }
+        }
+        Ok(())
+    }
+
+    async fn recover(&self, client: &Client, hash: &str) -> Result<(), Error> {
+        let Some(job) = self.db.torrent(hash).await? else {
+            return Ok(());
+        };
+        let state = self.state.lock().await;
+        let Some(transfer) = state.transfers.get(hash) else {
+            return Ok(());
+        };
+        let Some(p) = &transfer.progress else {
+            return Ok(());
+        };
+        if state.unavailable
+            || job.stage != Stage::Managed
+            || job.id != transfer.job.id
+            || !transfer.clock.due(p)
+        {
+            return Ok(());
+        }
+        let remaining = p.amount_left;
+        drop(state);
+
+        if !client
+            .reannounce_if_unchanged(hash, destination(&job), remaining)
+            .await?
+        {
+            return Ok(());
+        }
+
+        // Another sync can finish while the client request is in flight.
+        let mut state = self.state.lock().await;
+        if let Some(transfer) = state.transfers.get_mut(hash)
+            && transfer.job.id == job.id
+            && let Some(p) = &transfer.progress
+            && p.amount_left == remaining
+            && transfer.clock.due(p)
+        {
+            transfer.clock.recovered(p);
+            transfer.persist(&self.db).await?;
+            self.changes.send_replace(());
+            tracing::info!(
+                job_id = job.id,
+                "requested fresh peers for stalled transfer"
+            );
+        }
+        Ok(())
+    }
+}

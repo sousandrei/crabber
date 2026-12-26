@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT remaining, idle_seconds, recovered_at, retry_at, attempts\n             FROM torrent_recovery WHERE job_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "remaining",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "torrent_recovery",
+            "name": "remaining"
+          }
+        }
+      },
+      {
+        "name": "idle_seconds",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "torrent_recovery",
+            "name": "idle_seconds"
+          }
+        }
+      },
+      {
+        "name": "recovered_at",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "torrent_recovery",
+            "name": "recovered_at"
+          }
+        }
+      },
+      {
+        "name": "retry_at",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "torrent_recovery",
+            "name": "retry_at"
+          }
+        }
+      },
+      {
+        "name": "attempts",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "torrent_recovery",
+            "name": "attempts"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "5f65c190981e50b5e775833abad4baecf47282f5d4718469ca2eb1d47bbcf4db"
+}

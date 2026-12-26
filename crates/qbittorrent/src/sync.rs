@@ -23,6 +23,13 @@ pub struct Changes {
     torrents: HashMap<String, Patch>,
     #[serde(default)]
     torrents_removed: HashSet<String>,
+    #[serde(default)]
+    server_state: ServerState,
+}
+
+#[derive(Default, Deserialize)]
+struct ServerState {
+    free_space_on_disk: Option<i64>,
 }
 
 #[derive(Deserialize)]
@@ -59,6 +66,14 @@ impl Client {
 }
 
 impl Changes {
+    /// qBittorrent reports space for its default path, which can differ from a job's path.
+    #[must_use]
+    pub fn disk_full(&self, previous: bool) -> bool {
+        self.server_state
+            .free_space_on_disk
+            .map_or(!self.full_update && previous, |bytes| bytes == 0)
+    }
+
     /// Full updates also invalidate hashes omitted from the new baseline.
     #[must_use]
     pub fn affects(&self, hash: &str) -> bool {

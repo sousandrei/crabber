@@ -14,6 +14,7 @@ use crate::{
 };
 
 pub(super) struct Transfer {
+    pub clock: super::clock::Clock,
     pub job: Job,
     pub titles: Vec<MediaId>,
     pub progress: Option<Progress>,
@@ -25,7 +26,8 @@ impl Transfer {
             return Some(30);
         };
         match p.torrent.state.as_str() {
-            "stalledDL" => Some(60),
+            _ if p.torrent.fetching_metadata() => Some(30),
+            "error" | "missingFiles" | "stalledDL" => Some(60),
             "uploading" | "stalledUP" | "queuedUP" | "forcedUP" | "stoppedUP" => None,
             _ if p.amount_left == 0 && p.progress >= 1.0 => None,
             _ => Some(30),
@@ -46,6 +48,7 @@ pub(super) struct State {
     pub rid: u64,
     pub generation: u64,
     pub unavailable: bool,
+    pub disk_full: bool,
     pub last: Option<OffsetDateTime>,
     views: Vec<Weak<View>>,
 }
@@ -121,6 +124,7 @@ impl State {
             }
         }
         self.rid = changes.rid;
+        self.disk_full = changes.disk_full(self.disk_full);
         Ok(repair)
     }
 }

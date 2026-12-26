@@ -1,6 +1,7 @@
 pub(crate) mod backup;
 mod catalog;
 pub(crate) mod jobs;
+pub(crate) mod recovery;
 mod settings;
 #[cfg(test)]
 mod tests;

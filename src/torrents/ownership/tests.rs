@@ -1,3 +1,5 @@
+mod recovery;
+
 mod stream;
 
 use std::{collections::BTreeMap, sync::Mutex};

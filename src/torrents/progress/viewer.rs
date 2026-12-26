@@ -14,6 +14,7 @@ pub enum View {
 #[derive(PartialEq)]
 pub struct Snapshot {
     pub unavailable: bool,
+    pub disk_full: bool,
     pub downloads: Vec<Download>,
 }
 
@@ -32,6 +33,8 @@ pub struct Progress {
     pub remaining: u64,
     pub speed: u64,
     pub eta: u64,
+    pub needs_replacement: bool,
+    pub next_retry_at: Option<i64>,
 }
 
 /// Dropping the last handle for a view releases its faster polling interval.
@@ -81,13 +84,18 @@ impl State {
                 .progress
                 .as_ref()
                 .filter(|_| !self.unavailable)
-                .map(|p| Progress {
-                    state: p.torrent.state.clone(),
-                    fraction: p.progress,
-                    size: p.size,
-                    remaining: p.amount_left,
-                    speed: p.dlspeed,
-                    eta: p.eta,
+                .map(|p| {
+                    let (needs_replacement, next_retry_at) = transfer.clock.status(p);
+                    Progress {
+                        needs_replacement,
+                        next_retry_at,
+                        state: p.torrent.state.clone(),
+                        fraction: p.progress,
+                        size: p.size,
+                        remaining: p.amount_left,
+                        speed: p.dlspeed,
+                        eta: p.eta,
+                    }
                 });
             downloads.push(Download {
                 id: transfer.job.id.clone(),
@@ -99,6 +107,7 @@ impl State {
         downloads.sort_unstable_by(|a, b| a.id.cmp(&b.id));
         Snapshot {
             unavailable: self.unavailable,
+            disk_full: !self.unavailable && self.disk_full,
             downloads,
         }
     }
