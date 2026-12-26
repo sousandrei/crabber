@@ -93,7 +93,8 @@ impl Client {
             .get_with_headers(path, headers.clone(), 128)
             .await
             .map_err(Error::from);
-        if matches!(result, Err(Error::Unauthorized))
+        // qBittorrent 5.3 returns 403 for an expired session. Renew once on reads only.
+        if matches!(result, Err(Error::Unauthorized | Error::Forbidden))
             && headers.contains_key(crabber_http::header::COOKIE)
         {
             let renewed = self

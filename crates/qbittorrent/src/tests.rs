@@ -54,6 +54,12 @@ async fn bearer_authentication_checks_versions_and_never_uses_login() {
 
 #[tokio::test]
 async fn concurrent_checks_share_login_and_renew_an_expired_session_once() {
+    for status in [StatusCode::UNAUTHORIZED, StatusCode::FORBIDDEN] {
+        check_renewal(status).await;
+    }
+}
+
+async fn check_renewal(status: StatusCode) {
     let calls = Arc::new(AtomicUsize::default());
     let counter = calls.clone();
     let app = Router::new()
@@ -73,9 +79,9 @@ async fn concurrent_checks_share_login_and_renew_an_expired_session_once() {
         )
         .route(
             "/proxy/api/v2/app/version",
-            get(|headers: HeaderMap| async move {
+            get(move |headers: HeaderMap| async move {
                 match headers[header::COOKIE].to_str().unwrap() {
-                    "QBT_SID_8080=0" => (StatusCode::UNAUTHORIZED, ""),
+                    "QBT_SID_8080=0" => (status, ""),
                     "QBT_SID_8080=1" => (StatusCode::OK, "v5.3.1"),
                     _ => panic!("unexpected cookie"),
                 }
@@ -97,9 +103,14 @@ async fn concurrent_checks_share_login_and_renew_an_expired_session_once() {
 
 #[tokio::test]
 async fn a_ban_is_not_retried() {
+    let calls = Arc::new(AtomicUsize::default());
+    let counter = calls.clone();
     let app = Router::new().route(
         "/proxy/api/v2/auth/login",
-        post(async || StatusCode::FORBIDDEN),
+        post(move || async move {
+            counter.fetch_add(1, Ordering::Relaxed);
+            StatusCode::FORBIDDEN
+        }),
     );
     let client = serve(
         app,
@@ -110,4 +121,21 @@ async fn a_ban_is_not_retried() {
     )
     .await;
     assert!(matches!(client.check().await, Err(Error::Forbidden)));
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+}
+
+#[tokio::test]
+async fn forbidden_api_key_is_not_retried() {
+    let calls = Arc::new(AtomicUsize::default());
+    let counter = calls.clone();
+    let app = Router::new().route(
+        "/proxy/api/v2/app/version",
+        get(move || async move {
+            counter.fetch_add(1, Ordering::Relaxed);
+            StatusCode::FORBIDDEN
+        }),
+    );
+    let client = serve(app, Credentials::ApiKey("invalid".into())).await;
+    assert!(matches!(client.check().await, Err(Error::Forbidden)));
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
 }
