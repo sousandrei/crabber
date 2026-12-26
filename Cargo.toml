@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/anilist", "crates/http", "crates/radarr", "crates/skyhook", "crates/tmdb", "crates/whisparr"]
+members = ["crates/anilist", "crates/http", "crates/qbittorrent", "crates/radarr", "crates/skyhook", "crates/tmdb", "crates/whisparr"]
 
 [workspace.lints.clippy]
 pedantic = "warn"

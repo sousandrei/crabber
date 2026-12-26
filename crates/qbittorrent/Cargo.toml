@@ -1,0 +1,20 @@
+[package]
+name = "qbittorrent"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+crabber-http.workspace = true
+
+semver = "1.0.28"
+thiserror.workspace = true
+tokio = { workspace = true, features = ["sync", "time"] }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+axum = { workspace = true, features = ["http1", "tokio"] }
+tokio = { workspace = true, features = ["macros", "rt", "net"] }
+
+prometheus-client.workspace = true

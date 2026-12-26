@@ -1582,6 +1582,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "qbittorrent"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "crabber-http",
+ "prometheus-client",
+ "semver",
+ "thiserror",
+ "tokio",
+]
+
+[[package]]
 name = "quinn"
 version = "0.11.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
