@@ -124,6 +124,15 @@ async fn lost_response_recovers_once_then_tracks_pause_unpack_and_failure() -> a
 
 #[tokio::test]
 async fn replacement_waits_for_space_and_cleanup_then_resubmits_once() -> anyhow::Result<()> {
+    exercise_replacement(false).await
+}
+
+#[tokio::test]
+async fn upgrade_keeps_playable_media_until_target_is_available() -> anyhow::Result<()> {
+    exercise_replacement(true).await
+}
+
+async fn exercise_replacement(upgrade: bool) -> anyhow::Result<()> {
     use crate::acquisition::{
         self,
         tests::{request, source},
@@ -134,10 +143,19 @@ async fn replacement_waits_for_space_and_cleanup_then_resubmits_once() -> anyhow
     let url = format!("http://{}", listener.local_addr()?);
     let submitted = Arc::new(AtomicUsize::new(0));
     let calls = submitted.clone();
+    let removed = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let route = post(move |body: String| {
         let response = if body.contains("addfile") {
             calls.fetch_add(1, Ordering::SeqCst);
             json!({"status":true,"nzo_ids":["SABnzbd_nzo_43"]})
+        } else if body.contains("name=delete") {
+            assert!(body.contains("del_files=0"));
+            removed.store(true, Ordering::SeqCst);
+            json!({"status":true})
+        } else if body.contains("mode=history") && removed.load(Ordering::SeqCst) {
+            json!({"history":{"slots":[],"last_history_update":2}})
+        } else if body.contains("mode=history") && upgrade {
+            json!({"history":{"slots":[{"nzo_id":"SABnzbd_nzo_42","status":"Completed"}],"last_history_update":1}})
         } else if body.contains("mode=history") {
             json!({"history":{"slots":[{"nzo_id":"SABnzbd_nzo_42","status":"Failed","fail_message":"Repair failed"}],"last_history_update":1}})
         } else {
@@ -162,21 +180,45 @@ async fn replacement_waits_for_space_and_cleanup_then_resubmits_once() -> anyhow
         &metrics,
         &mut scheduler,
         None,
-        Some(client),
+        Some(client.clone()),
     )
     .await?;
 
-    let id = manager.request(&request(&[title])).await?;
+    let mut desired = request(&[title]);
+    if upgrade {
+        desired.availability = acquisition::Availability::Upgrade;
+    }
+    let id = manager.request(&desired).await?;
     assert!(db.reserve_nzb("old", &[selection(title)]).await?);
-    db.update_nzb("old", "SABnzbd_nzo_42", "Needs replacement", &[])
-        .await?;
+    let folder = dir.path().join("crabber-old");
+    let video = folder.join("Fixture.S01E01.mkv");
+    if upgrade {
+        std::fs::create_dir(&folder)?;
+        std::fs::write(&video, b"existing")?;
+        let mut files = [selection(title)];
+        client
+            .storage
+            .verify("crabber-old", folder.to_str().unwrap(), &mut files)?;
+        db.update_nzb("old", "SABnzbd_nzo_42", "Completed", &files)
+            .await?;
+        db.save_progress(&id, r#"{"quality":"FullHd"}"#).await?;
+        manager.reconcile(&id).await?;
+        assert!(!db.nzb_job("old").await?.unwrap().removing);
+        assert!(video.exists());
+        db.save_progress(&id, r#"{"quality":"Hd"}"#).await?;
+    } else {
+        db.update_nzb("old", "SABnzbd_nzo_42", "Needs replacement", &[])
+            .await?;
+    }
     assert_eq!(db.reserve_space(&id, 100, 10, "{}", Some("old")).await?, 10);
     assert!(!db.nzb_job("old").await?.unwrap().removing);
 
     manager.reconcile(&id).await?;
     assert!(db.nzb_job("old").await?.unwrap().removing);
     assert_eq!(submitted.load(Ordering::SeqCst), 0);
-    db.finish_nzb("old").await?;
+    assert_eq!(video.exists(), upgrade);
+    client.refresh("old").await?;
+    assert!(!video.exists());
     assert!(db.wanted_without_transfer(title).await?);
 
     manager.reconcile(&id).await?;
