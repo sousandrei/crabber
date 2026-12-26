@@ -23,3 +23,38 @@
   flex: none;
   color: var(--muted);
 }
+.preview {
+  display: flex;
+  align-items: center;
+  gap: clamp(20px, 5vw, 60px);
+  flex-wrap: wrap;
+}
+.pair {
+  display: contents;
+}
+.pair[data-treatment] button[data-variant] {
+  min-height: 46px;
+  font-size: 1rem;
+  border-radius: 14px;
+}
+.pair[data-treatment="Pills"] button[data-variant] {
+  border-radius: 100px;
+}
+.pair[data-treatment="Quiet cancel"] button[data-variant="secondary"]:not(:hover) {
+  border-color: transparent;
+  box-shadow: none;
+  background: transparent;
+}
+.preview .pair {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+@media (max-width: 380px) {
+  .pair[data-treatment] button[data-variant] {
+    padding-inline: 14px;
+  }
+  .preview .pair {
+    gap: 8px;
+  }
+}

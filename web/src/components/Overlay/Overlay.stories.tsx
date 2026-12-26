@@ -23,9 +23,11 @@ const defaults = { quality: "1080p", language: "Original", fallback: "Accept low
 
 function DownloadOptions({
   sheet,
+  treatment,
   report,
 }: {
   sheet?: boolean;
+  treatment?: string;
   report: (message: string) => void;
 }) {
   const Panel = sheet ? Sheet : Dialog;
@@ -43,7 +45,7 @@ function DownloadOptions({
         </Button>
       }
       actions={
-        <>
+        <div className={styles.pair} data-treatment={treatment}>
           <Close render={<Button variant="secondary">Cancel</Button>} />
           <Close
             onClick={() =>
@@ -56,7 +58,7 @@ function DownloadOptions({
               </Button>
             }
           />
-        </>
+        </div>
       }
     >
       <div className={styles.fields}>
@@ -121,3 +123,31 @@ function Examples() {
 }
 
 export const Overview: StoryObj = { render: () => <Examples /> };
+const treatments = ["Soft corners", "Pills", "Quiet cancel"];
+
+function ButtonPairs() {
+  const [message, setMessage] = useState("Open each dialog to compare the actions in context.");
+  return (
+    <Board title="Dialog actions">
+      {treatments.map((name, index) => (
+        <Row key={name} title={`${"ABC"[index]} · ${name}`}>
+          <div className={styles.preview}>
+            <div className={styles.pair} data-treatment={name}>
+              <Button variant="secondary" onClick={() => setMessage("Cancelled")}>
+                Cancel
+              </Button>
+              <Button onClick={() => setMessage("Preview only. No files were downloaded.")}>
+                <Download aria-hidden />
+                Download
+              </Button>
+            </div>
+            <DownloadOptions report={setMessage} treatment={name} />
+          </div>
+        </Row>
+      ))}
+      <p role="status">{message}</p>
+    </Board>
+  );
+}
+
+export const ButtonComparison: StoryObj = { render: () => <ButtonPairs /> };
