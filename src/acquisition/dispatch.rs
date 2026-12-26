@@ -177,18 +177,15 @@ impl Manager {
         };
 
         // Keep future episodes wanted without searching for them or blocking aired siblings.
-        if current.is_none()
-            && req.query.season.is_some()
-            && let Some(due) = self.db.next_air_date(id).await?
-        {
-            if req.titles.len() > 1 {
+        if current.is_none() && req.query.season.is_some() {
+            if req.titles.len() == 1 {
+                if self.db.defer_episode(id).await? {
+                    return Ok(());
+                }
+            } else if self.db.has_unaired(id).await? {
                 self.split_episodes(id, &req, None, 0).await?;
-            } else {
-                let when =
-                    time::OffsetDateTime::from_unix_timestamp(due).map_err(|_| Error::Invalid)?;
-                self.jobs.schedule(id, when, None).await?;
+                return Ok(());
             }
-            return Ok(());
         }
 
         if current.is_none() && self.already_present(id, &req).await? {
@@ -231,6 +228,11 @@ impl Manager {
         req: &Request,
         current: Option<&Transfer>,
     ) -> Result<bool, Error> {
+        if current.is_none() && req.query.season.is_some() && self.db.has_unaired(id).await? {
+            // The provider postponed an episode during release search. The
+            // metadata transaction queued a fresh reconciliation.
+            return Ok(false);
+        }
         let job = self.db.current_transfer(id).await?;
         if job.as_ref().map(|t| &t.id) != current.map(|t| &t.id) {
             return Ok(false);

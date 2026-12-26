@@ -201,5 +201,13 @@ async fn shared_selection_is_idempotent_and_cancellable() -> anyhow::Result<()> 
         .unwrap();
     assert!(corrected.next_run < due);
     assert_ne!(corrected.revision, pending.revision);
+    assert!(!db.defer_episode(&child).await?);
+    db.finish_job(pending.revision, None).await?;
+    assert!(
+        db.upcoming_jobs(20)
+            .await?
+            .iter()
+            .any(|j| j.revision == corrected.revision)
+    );
     Ok(())
 }

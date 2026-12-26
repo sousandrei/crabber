@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT a.title_id\n            FROM acquisition_titles a JOIN title_metadata m USING(title_id)\n            WHERE a.acquisition_id=? AND m.aired>date('now') LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "title_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "acquisition_titles",
+            "name": "title_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "589dd9c29707a0a1ef8e56265c67ad648eeac91fd7bad1b2477dc7bc634f567a"
+}

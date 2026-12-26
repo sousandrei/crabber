@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO scheduled_jobs(kind,scope,scheduled_at,next_run)\n             SELECT 'acquisition',a.acquisition_id,unixepoch(m.aired),unixepoch(m.aired)\n             FROM acquisition_titles a JOIN title_metadata m USING(title_id)\n             WHERE a.acquisition_id=? AND m.aired>date('now') LIMIT 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "4433910605cbf811754d01f5c1f98bdbc642f658808d2e90f772454eb47863ce"
+}

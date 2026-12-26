@@ -2,15 +2,35 @@ use super::Database;
 use crate::media::{CollectionId, MediaId};
 
 impl Database {
-    pub(crate) async fn next_air_date(&self, request: &str) -> sqlx::Result<Option<i64>> {
-        sqlx::query_scalar!(
-            r#"SELECT MIN(unixepoch(m.aired)) AS "due?: i64"
-            FROM acquisition_titles a JOIN title_metadata m USING(title_id)
-            WHERE a.acquisition_id=? AND m.aired>date('now')"#,
+    // Read the date and replace the job in one statement. A concurrent metadata
+    // correction either happens first or supersedes this revision afterwards.
+    pub(crate) async fn defer_episode(&self, request: &str) -> sqlx::Result<bool> {
+        let saved = sqlx::query!(
+            "INSERT OR REPLACE INTO scheduled_jobs(kind,scope,scheduled_at,next_run)
+             SELECT 'acquisition',a.acquisition_id,unixepoch(m.aired),unixepoch(m.aired)
+             FROM acquisition_titles a JOIN title_metadata m USING(title_id)
+             WHERE a.acquisition_id=? AND m.aired>date('now') LIMIT 1",
             request
         )
-        .fetch_one(&self.pool)
-        .await
+        .execute(&self.pool)
+        .await?;
+        if saved.rows_affected() == 0 {
+            return Ok(false);
+        }
+        self.jobs_changed.notify_one();
+        Ok(true)
+    }
+
+    pub(crate) async fn has_unaired(&self, request: &str) -> sqlx::Result<bool> {
+        Ok(sqlx::query_scalar!(
+            "SELECT a.title_id
+            FROM acquisition_titles a JOIN title_metadata m USING(title_id)
+            WHERE a.acquisition_id=? AND m.aired>date('now') LIMIT 1",
+            request
+        )
+        .fetch_optional(&self.pool)
+        .await?
+        .is_some())
     }
 
     // Refuse ambiguous numbering instead of downloading a different episode.

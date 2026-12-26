@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO scheduled_jobs(kind,scope,scheduled_at,next_run)\n         SELECT 'acquisition',a.acquisition_id,unixepoch(),unixepoch()\n         FROM title_metadata m JOIN acquisition_titles a USING(title_id)\n         WHERE m.title_id=? AND m.aired IS NOT ? AND (m.aired>date('now') OR ?>date('now'))\n           AND NOT EXISTS (SELECT 1 FROM nzb_titles WHERE title_id=m.title_id)\n           AND NOT EXISTS (SELECT 1 FROM torrent_files WHERE title_id=m.title_id)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "769c71812a30b4ea0985c7936a21c051e7ec613c0a586a9451b3498269edd6ed"
+}
