@@ -124,3 +124,27 @@ CREATE TABLE nzb_titles (
     CHECK ((season IS NULL) = (episode IS NULL)),
     CHECK ((output IS NULL) = (stamp IS NULL))
 );
+
+CREATE TABLE indexer_settings (
+    id TEXT PRIMARY KEY NOT NULL,
+    encrypted BLOB NOT NULL
+);
+
+CREATE TABLE indexer_catalog (
+    id INTEGER PRIMARY KEY CHECK(id=1),
+    archive BLOB NOT NULL
+);
+
+CREATE TABLE acquisitions (
+    id TEXT PRIMARY KEY NOT NULL,
+    request TEXT NOT NULL,
+    progress TEXT NOT NULL,
+    reserved INTEGER NOT NULL DEFAULT 0 CHECK(reserved >= 0)
+);
+
+CREATE TABLE acquisition_titles (
+    title_id TEXT PRIMARY KEY NOT NULL REFERENCES wanted_media(title_id) ON DELETE CASCADE,
+    acquisition_id TEXT NOT NULL REFERENCES acquisitions(id) ON DELETE CASCADE
+);
+
+CREATE INDEX wanted_by_acquisition ON acquisition_titles(acquisition_id);
