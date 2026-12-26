@@ -2,6 +2,7 @@
 mod auth;
 mod capabilities;
 mod metadata;
+mod seeding;
 mod sync;
 mod tags;
 #[cfg(test)]
@@ -17,6 +18,7 @@ use auth::Auth;
 pub use auth::Credentials;
 pub use capabilities::Capabilities;
 pub use metadata::{File, Inspection, Metadata};
+pub use seeding::Seeding;
 pub use sync::{Changes, Progress};
 pub use transfer::{Destination, Selection, Start, Stopped, Torrent};
 
@@ -24,6 +26,8 @@ const DEADLINE: Duration = Duration::from_secs(5);
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error("expected nonnegative seeding minutes and a finite nonnegative ratio")]
+    InvalidSeeding,
     #[error("invalid or missing qBittorrent credentials")]
     Credentials,
     #[error("qBittorrent rejected authentication")]
@@ -69,6 +73,7 @@ impl From<crabber_http::Error> for Error {
 pub struct Client {
     http: crabber_http::Client,
     auth: Arc<Auth>,
+    seeding: Seeding,
 }
 
 impl Client {
@@ -87,6 +92,7 @@ impl Client {
         Ok(Self {
             http,
             auth: Arc::new(Auth::new(credentials)?),
+            seeding: Seeding::default(),
         })
     }
 

@@ -77,7 +77,7 @@ fn setup_routes(action: i32, ratio: bool, inactive: bool) -> Router {
 }
 
 #[tokio::test]
-async fn inherited_limits_warn_only_when_the_client_can_delete_wanted_files() {
+async fn effective_limits_warn_only_when_the_client_can_delete_wanted_files() {
     // Removing only the torrent (1) leaves the library intact. Action 3 removes files too.
     for (action, ratio, inactive, warn) in [
         (1, true, false, false),
@@ -93,6 +93,11 @@ async fn inherited_limits_warn_only_when_the_client_can_delete_wanted_files() {
         assert_eq!(
             client.capabilities().await.unwrap().removes_files_at_limit,
             warn
+        );
+        let explicit = client.with_seeding(Seeding::new(None, Some(0), None).unwrap());
+        assert_eq!(
+            explicit.removes_files_at_limit().await.unwrap(),
+            action == 3
         );
     }
 }

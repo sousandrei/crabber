@@ -97,6 +97,54 @@ async fn invalid_indices_never_default_to_all_files() {
     }
 }
 
+#[tokio::test]
+async fn sparse_limit_overrides_do_not_leak_into_other_submissions() {
+    let (tx, mut rx) = tokio::sync::mpsc::channel(1);
+    let app = upload()
+        .route("/proxy/api/v2/torrents/info", get(async || "[]"))
+        .route("/proxy/api/v2/torrents/add", post(move |body: String| async move {
+            tx.try_send(body).unwrap();
+            format!(r#"{{"added_torrent_ids":["{HASH}"],"success_count":1,"pending_count":0,"failure_count":0}}"#)
+        }));
+    let base = serve(app, Credentials::ApiKey("fixture".into())).await;
+    let defaults = base
+        .clone()
+        .with_seeding(Seeding::new(Some(1.5), Some(120), None).unwrap());
+    let source = defaults
+        .clone()
+        .with_seeding(Seeding::new(Some(0.0), None, Some(30)).unwrap());
+
+    for (client, expected) in [
+        (
+            source,
+            vec![
+                "ratioLimit=0",
+                "seedingTimeLimit=120",
+                "inactiveSeedingTimeLimit=30",
+            ],
+        ),
+        (defaults, vec!["ratioLimit=1.5", "seedingTimeLimit=120"]),
+        (base, vec![]),
+    ] {
+        let selection = client
+            .inspect_file(vec![1])
+            .await
+            .unwrap()
+            .select(&[0])
+            .unwrap();
+        client
+            .submit_stopped(selection, destination())
+            .await
+            .unwrap();
+        let body = rx.try_recv().unwrap();
+        let limits = body
+            .split('&')
+            .filter(|field| field.contains("Limit"))
+            .collect::<Vec<_>>();
+        assert_eq!(limits, expected);
+    }
+}
+
 fn routes(starts: Arc<AtomicUsize>, sample_priority: u8) -> Router {
     let calls = Arc::new(AtomicUsize::default());
     upload()

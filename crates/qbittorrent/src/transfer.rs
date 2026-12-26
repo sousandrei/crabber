@@ -151,7 +151,8 @@ impl Client {
             .map(|&wanted| if wanted { "1" } else { "0" })
             .collect::<Vec<_>>()
             .join(",");
-        let fields = [
+        let limits = self.seeding.fields();
+        let mut fields = vec![
             ("urls", hash),
             ("filePriorities", &priorities),
             ("stopped", "true"),
@@ -161,6 +162,12 @@ impl Client {
             ("useDownloadPath", "true"),
             ("downloadPath", destination.incomplete),
         ];
+        for (field, value) in &limits {
+            if let Some(value) = value {
+                fields.push((*field, value.as_str()));
+            }
+        }
+
         let headers = self.auth.headers(&self.http, None).await?;
         let reply = self
             .http
