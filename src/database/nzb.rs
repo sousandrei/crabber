@@ -162,9 +162,14 @@ impl Database {
                 }
             }
         }
-        sqlx::query!("DELETE FROM nzb_jobs WHERE id=?", id)
+        let deleted = sqlx::query!("DELETE FROM nzb_jobs WHERE id=?", id)
             .execute(&mut *tx)
             .await?;
-        tx.commit().await
+        if deleted.rows_affected() > 0 {
+            Self::wake_waiting(&mut tx).await?;
+        }
+        tx.commit().await?;
+        self.jobs_changed.notify_one();
+        Ok(())
     }
 }

@@ -233,3 +233,32 @@ async fn reacquire_missing(
     })
     .await?
 }
+
+#[tokio::test]
+async fn confirmed_removal_wakes_only_space_blocked_searches() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let db = Database::open(&dir.path().join("db")).await?;
+    let future = time::OffsetDateTime::now_utc().unix_timestamp() + 7200;
+    for key in ["waiting", "future"] {
+        let id = episode(&db).await?;
+        db.request_media(key, "{}", &[id]).await?;
+        db.schedule_job("acquisition", key, future, None, true)
+            .await?;
+    }
+    db.save_progress("waiting", r#"{"shortage":[80,20]}"#)
+        .await?;
+    let removed = episode(&db).await?;
+    db.request_media("done", "{}", &[removed]).await?;
+    db.reserve_nzb("one", &[selection(removed)]).await?;
+    db.update_nzb("one", "remote", "Downloading", &[]).await?;
+    assert!(db.remove_nzb("one", &[removed]).await?);
+    assert_eq!(db.upcoming_jobs(1).await?[0].next_run, future);
+
+    db.finish_nzb("one").await?;
+    let jobs = db.upcoming_jobs(2).await?;
+    assert_eq!(jobs[0].scope, "waiting");
+    assert!(jobs[0].next_run < future);
+    assert_eq!(jobs[1].next_run, future);
+    assert_eq!(db.reserve_space("waiting", 80, 20, "{}", None).await?, 20);
+    Ok(())
+}

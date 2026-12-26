@@ -5,6 +5,21 @@ use super::{
 use crate::media::MediaId;
 
 impl Database {
+    // A real removal can free space. Re-run admission against the filesystem,
+    // never credit estimated bytes or pull unrelated searches forward.
+    pub(super) async fn wake_waiting(tx: &mut sqlx::SqliteConnection) -> sqlx::Result<()> {
+        sqlx::query!(
+            "INSERT OR REPLACE INTO scheduled_jobs(kind,scope,scheduled_at,next_run)
+             SELECT 'acquisition',id,unixepoch(),unixepoch() FROM acquisitions
+             WHERE json_type(progress,'$.shortage')='array'
+             AND EXISTS (SELECT 1 FROM acquisition_titles WHERE acquisition_id=acquisitions.id)"
+        )
+        .execute(tx)
+        .await?;
+
+        Ok(())
+    }
+
     pub(crate) async fn removal_pending(&self, id: &str) -> sqlx::Result<bool> {
         Ok(
             sqlx::query_scalar!("SELECT job_id FROM torrent_removals WHERE job_id=?", id)
@@ -84,6 +99,7 @@ impl Database {
         .execute(&mut *tx)
         .await?;
         if result.rows_affected() == 1 {
+            Self::wake_waiting(&mut tx).await?;
             for file in files {
                 if let Some(title) = file.title
                     && file.stamp.is_some()
@@ -99,7 +115,9 @@ impl Database {
                 }
             }
         }
-        tx.commit().await
+        tx.commit().await?;
+        self.jobs_changed.notify_one();
+        Ok(())
     }
 
     pub(crate) async fn wanted_without_transfer(&self, title: MediaId) -> sqlx::Result<bool> {

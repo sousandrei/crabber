@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO scheduled_jobs(kind,scope,scheduled_at,next_run)\n             SELECT 'acquisition',id,unixepoch(),unixepoch() FROM acquisitions\n             WHERE json_type(progress,'$.shortage')='array'\n             AND EXISTS (SELECT 1 FROM acquisition_titles WHERE acquisition_id=acquisitions.id)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "68e83fd90d3f7ebfe215c6cf417f3e81700ec34d0244e18a366b73be395a2a66"
+}
