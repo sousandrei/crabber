@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE acquisition_titles SET acquisition_id=?1\n                 WHERE title_id=?2 AND acquisition_id=?3\n                   AND NOT EXISTS(SELECT 1 FROM nzb_titles WHERE title_id=?2)\n                   AND NOT EXISTS(SELECT 1 FROM torrent_files WHERE title_id=?2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "43292ac2fd44dadeb765c353dc43d77e22ef18fbde89748421fe3f1f1732beb2"
+}

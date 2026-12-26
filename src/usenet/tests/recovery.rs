@@ -187,3 +187,62 @@ async fn replacement_waits_for_space_and_cleanup_then_resubmits_once() -> anyhow
     server.abort();
     Ok(())
 }
+
+#[tokio::test]
+async fn split_season_survives_restart_and_episode_cancellation() -> anyhow::Result<()> {
+    use crate::acquisition::{
+        self,
+        tests::{request, source},
+    };
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("db");
+    let (settings, _) = source("nzbgeek", vec![], "Fixture.S01E02.1080p.WEB-DL").await?;
+    let client = open(&path, "http://127.0.0.1:1").await?;
+    let db = client.db.clone();
+    let ids = [episode(&db).await?, episode(&db).await?];
+    let mut registry = crate::metrics::registry();
+    let mut scheduler = Scheduler::new(db.clone(), SchedulerMetrics::register(&mut registry));
+    let metrics = crabber_http::Metrics::register(&mut registry);
+    let manager = acquisition::Manager::register(
+        db.clone(),
+        settings,
+        &metrics,
+        &mut scheduler,
+        None,
+        Some(client),
+    )
+    .await?;
+
+    let id = manager.request(&request(&ids)).await?;
+    manager.reconcile(&id).await?;
+    let children = manager.status(&id).await?.unwrap().episodes;
+    assert_eq!(children.len(), 2);
+    assert_eq!(db.request_for(ids[1]).await?.as_ref(), Some(&children[&2]));
+    assert!(manager.cancel(&children[&1]).await?);
+    db.close().await;
+
+    let client = open(&path, "http://127.0.0.1:1").await?;
+    let db = client.db.clone();
+    let mut scheduler = Scheduler::new(
+        db.clone(),
+        SchedulerMetrics::register(&mut crate::metrics::registry()),
+    );
+    let manager = acquisition::Manager::register(
+        db.clone(),
+        crate::indexers::Settings::default(),
+        &metrics,
+        &mut scheduler,
+        None,
+        Some(client),
+    )
+    .await?;
+    manager.reconcile(&id).await?;
+    assert_eq!(manager.status(&id).await?.unwrap().episodes.len(), 1);
+    assert!(db.request_for(ids[0]).await?.is_none());
+    assert!(db.wanted_without_transfer(ids[1]).await?);
+    assert!(manager.cancel(&id).await?);
+    assert!(manager.status(&id).await?.is_none());
+    assert!(!db.wanted_without_transfer(ids[1]).await?);
+    db.close().await;
+    Ok(())
+}

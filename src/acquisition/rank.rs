@@ -61,7 +61,7 @@ fn identity(request: &Request, release: &Release, normalized: &str) -> bool {
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct Score {
     pub quality: Quality,
-    coverage: u8,
+    pub(super) coverage: u8,
     language: bool,
     available: bool,
     source: u8,
@@ -168,6 +168,12 @@ fn score(
         priority,
         protocol: protocol == req.preferred.unwrap_or(Protocol::Usenet),
         seeds: release.seeders.unwrap_or_default(),
+    })
+}
+
+pub(super) fn has_episode(req: &Request, releases: &[Candidate]) -> bool {
+    releases.iter().any(|item| {
+        score(req, item.details(), item.protocol(), 0, &[], &[]).is_some_and(|s| s.coverage == 2)
     })
 }
 

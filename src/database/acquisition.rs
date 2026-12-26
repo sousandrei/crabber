@@ -114,6 +114,49 @@ impl Database {
         Ok(true)
     }
 
+    /// Move the entire still-pending selection to independent jobs, or none of it.
+    pub(crate) async fn split_season(
+        &self,
+        parent: &str,
+        progress: &str,
+        episodes: &[(MediaId, String, String)],
+    ) -> sqlx::Result<bool> {
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        for (title, child, spec) in episodes {
+            let key = title.to_string();
+            sqlx::query!(
+                "INSERT INTO acquisitions(id, request, progress) VALUES (?,?,'{}')",
+                child,
+                spec
+            )
+            .execute(&mut *tx)
+            .await?;
+            let changed = sqlx::query!(
+                "UPDATE acquisition_titles SET acquisition_id=?1
+                 WHERE title_id=?2 AND acquisition_id=?3
+                   AND NOT EXISTS(SELECT 1 FROM nzb_titles WHERE title_id=?2)
+                   AND NOT EXISTS(SELECT 1 FROM torrent_files WHERE title_id=?2)",
+                child,
+                key,
+                parent
+            )
+            .execute(&mut *tx)
+            .await?;
+            if changed.rows_affected() != 1 {
+                return Ok(false);
+            }
+        }
+        sqlx::query!(
+            "UPDATE acquisitions SET reserved=0, progress=? WHERE id=?",
+            progress,
+            parent
+        )
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(true)
+    }
+
     pub(crate) async fn requests(&self) -> sqlx::Result<Vec<String>> {
         sqlx::query_scalar!("SELECT id FROM acquisitions")
             .fetch_all(&self.pool)

@@ -152,8 +152,9 @@ impl Manager {
             return Ok(());
         };
         if record.count == 0 {
-            self.db.forget_request(id).await?;
-            return Ok(());
+            return self
+                .prune_group(id, serde_json::from_str(&record.progress)?)
+                .await;
         }
         let req: Request = serde_json::from_str(&record.request)?;
         if usize::try_from(record.count).ok() != Some(req.titles.len()) {
@@ -179,6 +180,23 @@ impl Manager {
             .await
     }
 
+    async fn still_pending(
+        &self,
+        id: &str,
+        req: &Request,
+        current: Option<&Transfer>,
+    ) -> Result<bool, Error> {
+        let job = self.db.current_transfer(id).await?;
+        if job.as_ref().map(|t| &t.id) != current.map(|t| &t.id) {
+            return Ok(false);
+        }
+        Ok(self
+            .db
+            .acquisition(id)
+            .await?
+            .is_some_and(|a| usize::try_from(a.count).ok() == Some(req.titles.len())))
+    }
+
     async fn select(
         &self,
         id: &str,
@@ -199,8 +217,23 @@ impl Manager {
         } else {
             Wanted::Episodes(&episodes)
         };
+        let mut fallback = current.is_none()
+            && req.query.season.is_some()
+            && req.query.episode.is_none()
+            && !state.target_only;
+        let season = if fallback {
+            results.releases.clone()
+        } else {
+            Vec::new()
+        };
         let ranked = rank::rank(req, results.releases, &self.codecs, &self.audio);
         for (score, candidate) in ranked {
+            if fallback && score.coverage == 0 {
+                fallback = false;
+                if self.split_available(id, req, &season).await? {
+                    return Ok(());
+                }
+            }
             let fingerprint = format!(
                 "{:?}:{}:{}",
                 candidate.protocol(),
@@ -226,16 +259,7 @@ impl Manager {
 
             let _guard = self.dispatch.lock().await;
             let free = self.free(candidate.protocol()).await?;
-            if self.db.current_transfer(id).await?.as_ref().map(|t| &t.id) != current.map(|t| &t.id)
-            {
-                return Ok(());
-            }
-            if self
-                .db
-                .acquisition(id)
-                .await?
-                .is_none_or(|a| usize::try_from(a.count).ok() != Some(req.titles.len()))
-            {
+            if !self.still_pending(id, req, current).await? {
                 return Ok(());
             }
 
@@ -272,10 +296,22 @@ impl Manager {
             }
         }
 
-        if current.is_none() {
+        if fallback && self.split_available(id, req, &season).await? {
+            return Ok(());
+        }
+        self.retry_search(id, state, current.is_some()).await
+    }
+
+    async fn retry_search(
+        &self,
+        id: &str,
+        mut state: Progress,
+        replacing: bool,
+    ) -> Result<(), Error> {
+        if !replacing {
             self.db.release_space(id).await?;
         }
-        let seconds = if current.is_some() {
+        let seconds = if replacing {
             (7200_i64 << state.retries.min(4)).min(86400)
         } else {
             300

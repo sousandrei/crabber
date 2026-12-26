@@ -1,6 +1,7 @@
 //! Durable, single-owner requests. Only the scheduler submits a matched download.
 mod dispatch;
 mod rank;
+mod season;
 #[cfg(test)]
 pub(crate) mod tests;
 use crate::{
@@ -33,7 +34,7 @@ pub enum Availability {
     Upgrade,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Request {
     pub query: Query,
     /// One movie or the exact episode numbers covered by the request.
@@ -79,6 +80,7 @@ impl Request {
 #[serde(default)]
 pub struct Progress {
     pub quality: Option<Quality>,
+    pub episodes: BTreeMap<u32, String>,
     pub shortage: Option<(u64, u64)>,
     pub incomplete_search: bool,
     current: Option<String>,
@@ -188,7 +190,20 @@ impl Manager {
     /// Storage failure while cancelling.
     pub async fn cancel(&self, id: &str) -> Result<bool, Error> {
         let _guard = self.dispatch.lock().await;
-        let cancelled = self.db.cancel_request(id).await?;
+        let mut cancelled = false;
+        if let Some(state) = self.status(id).await? {
+            for child in state.episodes.values() {
+                if self.db.cancel_request(child).await? {
+                    self.jobs.cancel(child).await?;
+                    cancelled = true;
+                }
+            }
+            if !state.episodes.is_empty() {
+                self.prune_group(id, state).await?;
+                return Ok(cancelled);
+            }
+        }
+        cancelled = self.db.cancel_request(id).await?;
         if cancelled {
             self.jobs.cancel(id).await?;
         }
@@ -198,13 +213,14 @@ impl Manager {
     /// # Errors
     /// Database or decoding failure.
     pub async fn status(&self, id: &str) -> Result<Option<Progress>, Error> {
-        Ok(self
-            .db
-            .acquisition(id)
-            .await?
-            .filter(|r| r.count > 0)
-            .map(|r| serde_json::from_str(&r.progress))
-            .transpose()?)
+        let Some(row) = self.db.acquisition(id).await? else {
+            return Ok(None);
+        };
+        let state = serde_json::from_str(&row.progress)?;
+        if row.count > 0 {
+            return Ok(Some(state));
+        }
+        self.group_status(state).await
     }
 
     fn protocols(&self) -> Vec<Protocol> {
