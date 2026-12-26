@@ -10,7 +10,9 @@ Use the [configured media folder](features/file-storage.md#delivering-media-to-j
 
 Build the backend first. Discovery and live download progress use Connect RPC, so development can continue before choosing the web UI stack. Follow the [roadmap](ROADMAP.md) for milestones and integration status.
 
-Start with [qBittorrent](features/qbittorrent.md), then [SABnzbd](features/usenet.md). Crabber will search [indexers directly](features/indexers.md) and [select releases](features/release-selection.md). Until those pieces are connected, a stalled torrent can request fresh peers and signal that it needs a replacement. Keep the original until a suitable alternative is ready.
+Crabber searches [indexers directly](features/indexers.md), [selects releases](features/release-selection.md) and dispatches them to [qBittorrent](features/qbittorrent.md) or [SABnzbd](features/usenet.md). Keep a stalled download until a suitable replacement is ready.
+
+A hidden [Jellyfin service account](features/jellyfin.md#connection-and-sign-in) handles background library queries, file notifications and WebSocket updates independently of interactive sessions. The first administrator sign-in provisions it.
 
 ## Service foundations
 

@@ -22,32 +22,38 @@ The [discovery API](../proto/crabber/v1/discovery.proto) supports search, title 
 | --- | --- | --- |
 | 2.1–2.4 | Connection, metadata inspection, file selection, stopped submission and durable ownership | Implemented |
 | 2.5–2.6 | Shared incremental polling and [live progress](../proto/crabber/v1/download.proto) | Implemented |
-| 2.7 | Inherited seeding limits and per-transfer overrides | Implemented. Indexer configuration follows later. |
-| 2.8 | Active-time stall detection, peer recovery and replacement eligibility | Implemented for managed transfers. Automatic replacement depends on release selection. |
-| 2.9 | [Whole-download removal and external changes](features/qbittorrent.md#removal-and-external-changes) | Backend implemented. Jellyfin notifications and automatic reacquisition follow with those integrations. |
-| 2.10 | Exercise the full torrent flow in Docker | Next |
+| 2.7 | Inherited seeding limits and per-transfer overrides | Implemented, including per-indexer overrides. |
+| 2.8 | Active-time stall detection, peer recovery and replacement eligibility | Connected to release selection for managed transfers. |
+| 2.9 | [Whole-download removal and external changes](features/qbittorrent.md#removal-and-external-changes) | Backend implemented, including Jellyfin notifications and reacquisition of wanted media. |
+| 2.10 | Exercise the full torrent flow in Docker | Passed with a local test torrent and web seed. |
 
-## Remaining work
+## 3. SABnzbd
 
-3. Connect [SABnzbd](features/usenet.md) and verify NZB submission, post-processing, failure recovery and removal.
+The [Usenet backend](features/usenet.md) handles NZB submission, progress, post-processing, failure recovery and removal. Verified the [SABnzbd lifecycle](../src/usenet/tests.rs) with a local NNTP fixture.
 
-### 4. Direct indexer search and release selection
+## 4. Direct indexer search and release selection
 
 Crabber searches enabled sources directly and passes candidates to [release selection](features/release-selection.md). Add sources through Newznab, Torznab or [community Cardigann definitions](features/indexers.md#community-catalog). Users can run Crabber without Prowlarr.
 
 | Milestone | Scope | Status |
 | --- | --- | --- |
 | 4.1 | Search concurrently, share cached results, rank releases and reserve space. Handle season fallback, replacement and reacquisition. | Backend implemented. NZBGeek search verified live. Torznab tested with local feeds. |
-| 4.2 | Interpret Cardigann variables, conditions, search paths and request parameters. | Next. Basic keyword templates and select defaults work. |
-| 4.3 | Parse HTML, JSON and XML responses. Apply selectors and ordered field filters to extract release details. | Partial. Basic HTML extraction and filters work. |
-| 4.4 | Support API keys, simple username/password sign-in, cookies and reusable sessions. Configure [FlareSolverr](features/indexers.md#flaresolverr) once and enable it per source. | Partial. NZBGeek API keys work. The existing per-source FlareSolverr integration still needs shared configuration and verification. |
-| 4.5 | Resolve direct links and definition-driven intermediate pages to torrents, magnets or NZBs. Audit compatibility and report unsupported features. | Partial. Direct downloads and an offline catalog checker exist. |
+| 4.2 | Interpret Cardigann variables, conditions, search paths and request parameters. | Implemented for supported templates, including multiple search paths and repeated categories. |
+| 4.3 | Parse HTML, JSON and XML responses. Apply selectors and ordered field filters to extract release details. | Implemented for supported selectors and filters across all three formats. |
+| 4.4 | Support API keys, simple username/password sign-in, cookies and reusable sessions. Configure [FlareSolverr](features/indexers.md#flaresolverr) once and enable it per source. | Implemented. Verified FlareSolverr in Docker against a local test page. |
+| 4.5 | Resolve direct links and definition-driven intermediate pages to torrents, magnets or NZBs. Audit compatibility and report unsupported features. | Implemented for direct downloads and supported intermediate pages. The [catalog checker](../crates/cardigann/examples/check_catalog.rs) reports the first blocker per definition. |
 
-Track catalog entries, executable search definitions and live-verified sources separately. Measure coverage against the current archive without setting a percentage target.
+The last offline check compiled search plans for 222 of 588 definitions in the v11 archive. This measures template support only. Track live verification separately and rerun the checker when the archive changes.
 
 Exclude site-specific Rust clients, complex multi-step authentication, interactive CAPTCHAs, browser automation inside Crabber and custom JavaScript execution. UNIT3D and Gazelle sources follow the same API or community-definition path as other sources.
 
-### Later milestones
+## Jellyfin backend
+
+[Sign-in and library discovery](../proto/crabber/v1/access.proto) and [Watch links](../proto/crabber/v1/discovery.proto) are available. The [service account](features/jellyfin.md#connection-and-sign-in) handles background work after logout and restart. Verified library changes after a headless restart against Jellyfin 12.4.0 in Docker. Tests cover session renewal, scoped polling and skipping existing episodes without claiming ownership.
+
+The [download API](../proto/crabber/v1/download.proto) currently streams progress. Download, Cancel and Delete still need to connect the signed-in user and shared selection to the internal acquisition and removal flows.
+
+## Remaining milestones
 
 5. Choose the UI technology and build the homepage, live search and compact [title details](features/metadata.md#title-details-and-actions).
 6. Connect [first-run setup](features/setup.md), Download, Watch and Delete end to end. Check interactive and preconfigured installations. Compare peak disk usage with the size of the media. Open the correct item from Watch and check that removal is reflected in Jellyfin.

@@ -2,7 +2,7 @@
 
 These features describe the intended experience. See the [plan](PLAN.md) for architectural decisions and the [roadmap](ROADMAP.md) for implementation order.
 
-The backend already supports discovery, [live qBittorrent progress](../proto/crabber/v1/download.proto) and [whole-download removal](features/qbittorrent.md#removal-and-external-changes). Removal is internal to the backend for now. The web interface, Jellyfin sign-in and end-to-end acquisition are still ahead.
+The API supports [Jellyfin sign-in](../proto/crabber/v1/access.proto), discovery, Watch links and [live download progress](../proto/crabber/v1/download.proto) for both clients. Search, release selection, acquisition and whole-download removal work internally. The web interface, setup wizard and RPCs for Download, Cancel and Delete are still ahead.
 
 ## What the user can do
 
@@ -20,7 +20,7 @@ The backend already supports discovery, [live qBittorrent progress](../proto/cra
 | Clean up | Apply [retention presets and overrides](features/retention.md). When a download will not fit, offer [early cleanup](features/file-storage.md#space-before-submission) for the user to confirm. Expiry uses the same removal process as Delete. |
 | Update | Administrators can [update and restart](features/updates.md) a native installation from the UI. Docker deployments show an image update notice. |
 | Check service status | Show [problems and affected features](architecture/resilience.md#user-feedback) only while something is wrong. Critical failures replace the app with the status page. |
-| Back up and restore | Create [daily, pre-migration and manual backups](features/database.md#backup-and-recovery). Restore a snapshot [manually](guides/restore.md) with the matching encryption key. |
+| Back up and restore | Create [daily, pre-migration and manual backups](features/database.md#backup-and-recovery). Restore a snapshot [manually](guides/restore.md) with the matching encryption files. |
 
 Jellyfin owns library metadata, watch history and playback. Crabber tracks acquisition and cleanup. If Jellyfin is unreachable, library availability is unknown.
 
