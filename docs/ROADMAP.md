@@ -24,8 +24,8 @@ The [discovery API](../proto/crabber/v1/discovery.proto) supports search, title 
 | 2.5–2.6 | Shared incremental polling and [live progress](../proto/crabber/v1/download.proto) | Implemented |
 | 2.7 | Inherited seeding limits and per-transfer overrides | Implemented. Indexer configuration follows later. |
 | 2.8 | Active-time stall detection, peer recovery and replacement eligibility | Implemented for managed transfers. Automatic replacement depends on release selection. |
-| 2.9 | [Whole-download removal and external changes](features/qbittorrent.md#removal-and-external-changes) | Next |
-| 2.10 | Exercise the full torrent flow in Docker | Planned |
+| 2.9 | [Whole-download removal and external changes](features/qbittorrent.md#removal-and-external-changes) | Backend implemented. Jellyfin notifications and automatic reacquisition follow with those integrations. |
+| 2.10 | Exercise the full torrent flow in Docker | Next |
 
 ## Remaining work
 
