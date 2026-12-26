@@ -1,7 +1,8 @@
-h1:ulhsSULm9GkBUi3E/hyp2mbrSEM9Spkg7syxi1e3rn0=
+h1:mLNUcI+UJ+HweRszPYhMXxxpagg50LfU9kR++dVWluI=
 20261225205347_create_shared_settings.sql h1:gexUR1ArT0y1qFEXA4cTcMFQdHOh0yawq3/aRiJOrP4=
 20261225210510_create_scheduled_jobs.sql h1:H6HbrM9d5vB/j9o+F5g0PziRM/jxgeD2wOaKLK/8ucM=
 20261225224409_create_media_catalog.sql h1:oxt9Cv+K3qG05aUjyTbeB8hguGWqo3BoNKO3+uds9+I=
 20261225231043_mark_primary_external_id.sql h1:ieNYP/1HX05EZlokXBSDDQIkuvREnXbuRtXn2i7n1Y8=
 20261225232006_add_unspecified_release_date.sql h1:8uPs+GRHsWnQTuZi56emVuo5TorPnf+K6IkrWlG+a9c=
 20261225232608_cache_discovery_results.sql h1:aGFMuP/LDkHaCMUVpwHajnEFfgyLXjnkh24VIfiXQf8=
+20261226012234_track_torrent_ownership.sql h1:aAsoid1dnP4355gqLvOfeRnV82EdBXrY1X4r2izwhCw=

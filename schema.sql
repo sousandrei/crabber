@@ -67,3 +67,23 @@ CREATE TABLE memberships (
 
 CREATE INDEX memberships_order ON memberships (parent_id, position, member_id);
 CREATE INDEX memberships_by_member ON memberships (member_id);
+
+CREATE TABLE torrent_jobs (
+    hash TEXT PRIMARY KEY NOT NULL CHECK (length(hash) = 40 AND hash NOT GLOB '*[^0-9a-f]*'),
+    id TEXT NOT NULL UNIQUE,
+    stage TEXT NOT NULL CHECK (stage IN ('pending', 'stopped', 'managed')),
+    incomplete TEXT NOT NULL UNIQUE,
+    completed TEXT NOT NULL
+);
+
+CREATE TABLE torrent_files (
+    hash TEXT NOT NULL REFERENCES torrent_jobs(hash) ON DELETE CASCADE,
+    file_index INTEGER NOT NULL CHECK (file_index >= 0),
+    path TEXT NOT NULL,
+    bytes INTEGER NOT NULL CHECK (bytes >= 0),
+    title_id TEXT REFERENCES titles(id),
+    PRIMARY KEY (hash, file_index),
+    UNIQUE (hash, title_id)
+);
+
+CREATE INDEX torrent_files_by_title ON torrent_files (title_id);
