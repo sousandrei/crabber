@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR IGNORE INTO scheduled_jobs(kind,scope,scheduled_at,next_run)\n            SELECT 'episode_added',?1,unixepoch(),unixepoch()\n            FROM memberships s JOIN collection_selections c ON c.series_id=s.parent_id\n            JOIN titles t ON t.id=?1 JOIN titles root ON root.id=c.series_id\n            WHERE s.member_id=?2 AND c.collection_id IN (s.parent_id,s.member_id)\n              AND t.audience=root.audience AND t.kind IN ('episode','special')\n              AND NOT EXISTS (SELECT 1 FROM memberships WHERE member_id=?1)\n              AND NOT EXISTS (SELECT 1 FROM wanted_media WHERE title_id=?1)\n            LIMIT 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "04921a2f08ea5c64dcf019265045e8ab697844f09478bb94e8c1ba99eceda14f"
+}

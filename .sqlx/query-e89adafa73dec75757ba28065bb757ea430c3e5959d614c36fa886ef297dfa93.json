@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR IGNORE INTO scheduled_jobs(kind,scope,scheduled_at,next_run,interval_seconds)\n        VALUES('series_refresh',?,unixepoch(),unixepoch(),86400)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "e89adafa73dec75757ba28065bb757ea430c3e5959d614c36fa886ef297dfa93"
+}

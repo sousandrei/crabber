@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT m.parent_id FROM memberships m JOIN titles t ON t.id=m.parent_id\n            WHERE m.member_id=? AND t.kind='series' LIMIT 2",
+  "describe": {
+    "columns": [
+      {
+        "name": "parent_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "parent_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0b39ae891daa3b53b502eb03bdcf2ff696946166a72ba8707e7fd01b7b08ac5e"
+}

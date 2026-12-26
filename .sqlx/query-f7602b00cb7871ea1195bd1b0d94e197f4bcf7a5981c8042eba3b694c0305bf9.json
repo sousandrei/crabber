@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM scheduled_jobs WHERE kind='episode_added' AND scope=?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "f7602b00cb7871ea1195bd1b0d94e197f4bcf7a5981c8042eba3b694c0305bf9"
+}

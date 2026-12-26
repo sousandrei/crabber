@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM scheduled_jobs WHERE kind='series_refresh' AND scope=?1\n            AND NOT EXISTS(SELECT 1 FROM collection_selections WHERE series_id=?1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "37b0f1d3ce9d3d2c8ebc59da67a3f9c1faefb340a9bd236118a65080f3942386"
+}

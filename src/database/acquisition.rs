@@ -1,5 +1,14 @@
-use super::Database;
+use super::{
+    Database,
+    collections::{self, Intent},
+};
 use crate::media::MediaId;
+
+pub(crate) enum SelectionChange<'a> {
+    Units,
+    Collection(&'a Intent, usize),
+    Addition(&'a Intent, &'a str),
+}
 
 pub(crate) struct Pending {
     pub id: String,
@@ -106,6 +115,7 @@ impl Database {
                 titles: titles.to_vec(),
             }],
             None,
+            SelectionChange::Units,
         )
         .await
     }
@@ -114,14 +124,29 @@ impl Database {
         &self,
         entries: &[Pending],
         user: Option<&str>,
+        change: SelectionChange<'_>,
     ) -> sqlx::Result<bool> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        match change {
+            SelectionChange::Units => {}
+            SelectionChange::Collection(intent, count) => {
+                if !collections::start(&mut tx, intent, count).await? {
+                    return Ok(false);
+                }
+            }
+            SelectionChange::Addition(intent, media) => {
+                if !collections::still_selected(&mut tx, intent, media).await? {
+                    return Ok(false);
+                }
+            }
+        }
         for entry in entries {
             if !Self::insert_selection(&mut tx, entry, user).await? {
                 return Ok(false);
             }
         }
         tx.commit().await?;
+        self.jobs_changed.notify_one();
         Ok(true)
     }
 
@@ -140,6 +165,14 @@ impl Database {
         .await?;
         for title in titles {
             let key = title.to_string();
+            // A manual selection consumes any queued addition as well. A delayed
+            // worker cannot recreate the title after a later cancellation.
+            sqlx::query!(
+                "DELETE FROM scheduled_jobs WHERE kind='episode_added' AND scope=?",
+                key
+            )
+            .execute(&mut *tx)
+            .await?;
             sqlx::query!("INSERT OR IGNORE INTO wanted_media VALUES (?)", key)
                 .execute(&mut *tx)
                 .await?;

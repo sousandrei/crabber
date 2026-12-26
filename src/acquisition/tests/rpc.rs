@@ -95,6 +95,7 @@ pub(super) async fn download(
         .await?
         .view()
         .to_owned_message()?;
+    assert_eq!(selection.future_requested_by.as_deref(), Some("viewer"));
     assert_eq!(selection.selected.len(), ids.len());
     assert!(
         selection
@@ -121,6 +122,11 @@ pub(crate) async fn remove(rpc: &Client, job: &str, ids: &[MediaId]) -> anyhow::
     };
     assert!(rpc.delete(request.clone()).await.is_err());
     request.download_id = job.into();
+    if ids.len() > 1 {
+        let mut partial = request.clone();
+        partial.confirmed_media_ids.pop();
+        assert!(rpc.delete(partial).await.is_err());
+    }
     rpc.delete(request).await?;
     Ok(())
 }

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR IGNORE INTO collection_selections(collection_id,series_id,requested_by,preferences)\n        VALUES(?,?,?,?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "2aa8a09a05c870b3d7f8e149ab9cfe836a28114134083bea4ec7da8f55661cb3"
+}

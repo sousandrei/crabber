@@ -1,5 +1,9 @@
 //! Durable, single-owner requests. Only the scheduler submits a matched download.
+mod collections;
 mod dispatch;
+mod plan;
+use crate::database::acquisition::SelectionChange;
+pub(crate) use plan::Preferences;
 mod playback;
 mod rank;
 mod season;
@@ -92,6 +96,8 @@ pub struct Progress {
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error(transparent)]
+    Catalog(#[from] crate::CatalogError),
     #[error("invalid or duplicate request")]
     Invalid,
     #[error("no compatible download client or media path")]
@@ -158,6 +164,14 @@ impl Manager {
                 Ok(())
             }
         });
+        let additions = manager.clone();
+        scheduler.register("episode_added", move |scope| {
+            let additions = additions.clone();
+            async move {
+                additions.add_episode(&scope).await?;
+                Ok(())
+            }
+        });
         for id in manager.db.requests().await? {
             manager.jobs.enqueue(&id).await?;
         }
@@ -167,16 +181,17 @@ impl Manager {
     /// # Errors
     /// Invalid coverage, duplicate selection or scheduling failure.
     pub async fn request(&self, request: &Request) -> Result<String, Error> {
-        self.request_batch(std::slice::from_ref(request), None)
+        self.request_batch(std::slice::from_ref(request), None, SelectionChange::Units)
             .await?
             .pop()
             .ok_or(Error::Invalid)
     }
 
-    pub(crate) async fn request_batch(
+    async fn request_batch(
         &self,
         requests: &[Request],
         user: Option<&str>,
+        change: SelectionChange<'_>,
     ) -> Result<Vec<String>, Error> {
         if requests.iter().any(|r| !r.valid()) {
             return Err(Error::Invalid);
@@ -192,7 +207,7 @@ impl Manager {
                 titles: request.titles.iter().map(|t| t.0).collect(),
             });
         }
-        if !self.db.select_media(&entries, user).await? {
+        if !self.db.select_media(&entries, user, change).await? {
             return Err(Error::Invalid);
         }
         // Restart recovery requeues committed intent even if scheduling is interrupted.

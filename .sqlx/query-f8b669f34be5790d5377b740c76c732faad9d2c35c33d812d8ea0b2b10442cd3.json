@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT j.revision FROM scheduled_jobs j JOIN collection_selections c ON c.collection_id=?\n        WHERE j.kind='episode_added' AND j.scope=? AND c.requested_by=? AND c.preferences=?",
+  "describe": {
+    "columns": [
+      {
+        "name": "revision",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "scheduled_jobs",
+            "name": "revision"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f8b669f34be5790d5377b740c76c732faad9d2c35c33d812d8ea0b2b10442cd3"
+}

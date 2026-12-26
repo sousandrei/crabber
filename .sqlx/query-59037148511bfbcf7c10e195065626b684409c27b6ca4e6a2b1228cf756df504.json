@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COUNT(*) FROM (\n        SELECT m.member_id FROM memberships m\n        JOIN titles child ON child.id=m.member_id JOIN titles root ON root.id=m.parent_id\n        WHERE m.parent_id=?1 AND child.kind IN ('movie','episode','special','scene')\n          AND child.audience=root.audience\n        UNION\n        SELECT e.member_id FROM memberships s JOIN memberships e ON e.parent_id=s.member_id\n        JOIN titles root ON root.id=s.parent_id JOIN titles child ON child.id=e.member_id\n        JOIN titles season ON season.id=s.member_id\n        WHERE s.parent_id=?1 AND root.audience=child.audience AND root.audience=season.audience\n    )",
+  "describe": {
+    "columns": [
+      {
+        "name": "COUNT(*)",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "59037148511bfbcf7c10e195065626b684409c27b6ca4e6a2b1228cf756df504"
+}

@@ -1,6 +1,7 @@
 pub(crate) mod acquisition;
 pub(crate) mod backup;
 mod catalog;
+pub(crate) mod collections;
 mod indexers;
 mod installation;
 pub(crate) mod jobs;
@@ -35,6 +36,7 @@ static MIGRATIONS: Migrator = sqlx::migrate!();
 pub struct Database {
     path: PathBuf,
     pool: SqlitePool,
+    pub(crate) jobs_changed: std::sync::Arc<tokio::sync::Notify>,
     pub(crate) library: std::sync::OnceLock<crate::library::Library>,
 }
 
@@ -78,6 +80,7 @@ impl Database {
         }
         Ok(Self {
             library: std::sync::OnceLock::new(),
+            jobs_changed: std::sync::Arc::default(),
             path: path.to_owned(),
             pool,
         })

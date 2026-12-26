@@ -29,9 +29,9 @@ pub(crate) struct Scheduler {
 impl Scheduler {
     pub(crate) fn new(database: Arc<Database>, metrics: SchedulerMetrics) -> Self {
         Self {
+            changed: database.jobs_changed.clone(),
             database,
             metrics,
-            changed: Arc::default(),
             handlers: HashMap::new(),
             workers: JoinSet::new(),
             running: HashMap::new(),

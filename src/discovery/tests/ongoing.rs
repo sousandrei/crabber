@@ -1,0 +1,152 @@
+use super::*;
+use crate::{
+    acquisition::{Availability, Manager, Preferences, Quality, Request as Download},
+    indexers,
+    media::{CollectionId, CollectionKind, Season, Series, TitleId},
+    usenet,
+};
+
+fn title(item: Item, id: &str) -> Title {
+    Title {
+        item,
+        audience: Audience::General,
+        anime: false,
+        metadata: Metadata {
+            title: "Fixture".into(),
+            ..Default::default()
+        },
+        external_ids: [ExternalId::new("tvdb", id).unwrap()].into(),
+    }
+}
+
+fn show(count: u32) -> Series {
+    let mut seasons = std::collections::BTreeMap::new();
+    for number in 1..=count {
+        let episodes = (1..=count)
+            .map(|n| {
+                let mut episode = title(
+                    Item::Media(MediaId::generate(), MediaKind::Episode),
+                    &format!("{number}0{n}"),
+                );
+                episode.metadata.releases.aired = OffsetDateTime::now_utc().date().next_day();
+                (n, episode)
+            })
+            .collect();
+        seasons.insert(
+            number,
+            Season {
+                title: title(
+                    Item::Collection(CollectionId::generate(), CollectionKind::Season),
+                    &format!("8{number}"),
+                ),
+                episodes,
+            },
+        );
+    }
+    Series {
+        title: title(
+            Item::Collection(CollectionId::generate(), CollectionKind::Series),
+            "42",
+        ),
+        seasons,
+    }
+}
+
+async fn manager(
+    db: &Arc<Database>,
+    scheduler: &mut Scheduler,
+    path: &std::path::Path,
+) -> anyhow::Result<Arc<Manager>> {
+    let metrics = crabber_http::Metrics::register(&mut crate::metrics::registry());
+    let settings = serde_json::from_value(
+        serde_json::json!({"url":"http://127.0.0.1:1","key":"fixture","complete":path}),
+    )?;
+    let client = usenet::Manager::register(db.clone(), Some(settings), &metrics, scheduler).await?;
+    Ok(Manager::register(
+        db.clone(),
+        indexers::Settings::default(),
+        &metrics,
+        scheduler,
+        None,
+        client,
+    )
+    .await?)
+}
+
+#[tokio::test]
+async fn scoped_refresh_after_restart_selects_only_new_episode_and_keeps_preferences()
+-> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("db");
+    let db = Arc::new(Database::open(&path).await?);
+    let initial = db.import_series(show(1)).await?.unwrap();
+    let season = initial.seasons[&1].title.item;
+    let Item::Media(old, _) = initial.seasons[&1].episodes[0].1.item else {
+        unreachable!()
+    };
+    let (_, mut scheduler) = setup(&db, Arc::new(|_| unreachable!()));
+    let service = manager(&db, &mut scheduler, dir.path()).await?;
+    let preferences = Preferences {
+        quality: Quality::Uhd,
+        availability: Availability::Strict,
+        language: Some("es".into()),
+    };
+    let jobs = service
+        .download(season, [old].into(), &preferences, "viewer")
+        .await?;
+    assert!(service.cancel(&jobs[0]).await?);
+    db.close().await;
+
+    let db = Arc::new(Database::open(&path).await?);
+    let catalog = db.clone();
+    let fetch: Arc<Fetch> = Arc::new(move |req| {
+        let db = catalog.clone();
+        Box::pin(async move {
+            assert_eq!(req.source, Source::Skyhook);
+            assert!(matches!(req.action,Action::Details(_,ref v) if v=="42"));
+            let updated = db.import_series(show(2)).await?.unwrap();
+            Ok(vec![ProviderResult::Stored(updated.title)])
+        })
+    });
+    let (_, mut scheduler) = setup(&db, fetch);
+    let _service = manager(&db, &mut scheduler, dir.path()).await?;
+    let (stop, rx) = oneshot::channel();
+    let worker = tokio::spawn(scheduler.run(rx));
+    let TitleId::Collection(group) = season.id() else {
+        unreachable!()
+    };
+    let key = timeout(Duration::from_secs(10), async {
+        loop {
+            for member in db.members(group).await? {
+                if let TitleId::Media(id) = member.member
+                    && id != old
+                    && let Some(row) = db.selection(id).await?
+                {
+                    assert_eq!(row.requested_by.as_deref(), Some("viewer"));
+                    return Ok::<_, anyhow::Error>(row.acquisition_id);
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+    })
+    .await??;
+    stop.send(()).unwrap();
+    worker.await?;
+
+    let request: Download = serde_json::from_str(&db.acquisition(&key).await?.unwrap().request)?;
+    assert_eq!(request.query.episode, Some(2));
+    assert_eq!(request.quality, Quality::Uhd);
+    assert!(request.availability == Availability::Strict);
+    assert_eq!(request.language.as_deref(), Some("es"));
+    assert!(db.selection(old).await?.is_none());
+    assert_eq!(db.requests().await?, [key]);
+    assert!(db.stop_additions(&group.to_string()).await?);
+    db.import_series(show(3)).await?;
+    assert!(
+        !db.upcoming_jobs(30)
+            .await?
+            .iter()
+            .any(|j| matches!(j.kind.as_str(), "series_refresh" | "episode_added"))
+    );
+    Ok(())
+}

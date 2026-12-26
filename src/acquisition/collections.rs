@@ -1,0 +1,60 @@
+use super::{Error, Manager, Preferences};
+use crate::{
+    database::{acquisition::SelectionChange, collections::Intent},
+    media::{CollectionKind, Item, MediaId},
+};
+use std::collections::BTreeSet;
+
+impl Manager {
+    pub(crate) async fn download(
+        &self,
+        root: Item,
+        units: BTreeSet<MediaId>,
+        preferences: &Preferences,
+        user: &str,
+    ) -> Result<Vec<String>, Error> {
+        let series = match root {
+            Item::Collection(id, CollectionKind::Series) => Some(id.to_string()),
+            Item::Collection(id, CollectionKind::Season) => {
+                Some(self.db.series_parent(id).await?.ok_or(Error::Invalid)?)
+            }
+            _ => None,
+        };
+        if units.is_empty() && series.is_none() {
+            return Err(Error::Invalid);
+        }
+        let count = units.len();
+        let requests = preferences.requests(&self.db, units).await?;
+        let intent;
+        let change = if let Some(series_id) = series {
+            intent = Intent {
+                collection_id: root.id().to_string(),
+                series_id,
+                requested_by: user.to_owned(),
+                preferences: serde_json::to_string(preferences)?,
+            };
+            SelectionChange::Collection(&intent, count)
+        } else {
+            SelectionChange::Units
+        };
+        self.request_batch(&requests, Some(user), change).await
+    }
+
+    pub(super) async fn add_episode(&self, scope: &str) -> Result<(), Error> {
+        let Some(intent) = self.db.addition(scope).await? else {
+            return Ok(());
+        };
+        let preferences: Preferences = serde_json::from_str(&intent.preferences)?;
+        let id = scope.parse().map_err(|_| Error::Invalid)?;
+        let requests = preferences.requests(&self.db, BTreeSet::from([id])).await?;
+        if !requests.is_empty() {
+            self.request_batch(
+                &requests,
+                Some(&intent.requested_by),
+                SelectionChange::Addition(&intent, scope),
+            )
+            .await?;
+        }
+        Ok(())
+    }
+}

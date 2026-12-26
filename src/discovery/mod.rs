@@ -75,12 +75,21 @@ impl Discovery {
                 }
             }
         });
-        Ok(Self {
+        let service = Self {
             cache,
             jobs,
             tmdb_enabled,
             artwork,
-        })
+        };
+        let worker = service.clone();
+        scheduler.register("series_refresh", move |scope| {
+            let worker = worker.clone();
+            async move {
+                worker.refresh_series(&scope).await?;
+                Ok(())
+            }
+        });
+        Ok(service)
     }
 
     /// Apply the administrator's global setting to foreground and queued work.

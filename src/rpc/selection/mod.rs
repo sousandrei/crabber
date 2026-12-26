@@ -38,15 +38,10 @@ impl SelectionService for Service {
     ) -> ServiceResult<impl Encodable<api::DownloadResponse> + Send + use<'a>> {
         let user = &identity(&ctx)?.login.user_id;
         let service = manager(&ctx)?;
-        let units = plan::units(&ctx, request.id, request.adult).await?;
-        if units.is_empty() {
-            return Err(ConnectError::failed_precondition(
-                "Load collection details before selecting it",
-            ));
-        }
-        let requests = plan::requests(database(&ctx)?, units, &request).await?;
+        let (root, units) = plan::units(&ctx, request.id, request.adult).await?;
+        let preferences = plan::preferences(&request)?;
         let acquisition_ids = service
-            .request_batch(&requests, Some(user))
+            .download(root, units, &preferences, user)
             .await
             .map_err(|e| match e {
                 Error::Invalid => changed(),
@@ -69,7 +64,13 @@ impl SelectionService for Service {
         let service = manager(&ctx)?;
         let db = database(&ctx)?;
         let mut selected = Vec::new();
-        for id in plan::units(&ctx, request.id, request.adult).await? {
+        let (root, units) = plan::units(&ctx, request.id, request.adult).await?;
+        let future_requested_by = db
+            .intent(&root.id().to_string())
+            .await
+            .map_err(storage)?
+            .map(|i| i.requested_by);
+        for id in units {
             let Some(row) = db.selection(id).await.map_err(storage)? else {
                 continue;
             };
@@ -93,6 +94,7 @@ impl SelectionService for Service {
         }
         Response::ok(api::GetSelectionResponse {
             selected,
+            future_requested_by,
             ..Default::default()
         })
     }
@@ -103,11 +105,19 @@ impl SelectionService for Service {
         request: ServiceRequest<'_, api::CancelRequest>,
     ) -> ServiceResult<impl Encodable<api::CancelResponse> + Send + use<'a>> {
         let service = manager(&ctx)?;
-        if !service
-            .cancel(request.acquisition_id)
-            .await
-            .map_err(storage)?
-        {
+        let cancelled = match (request.collection_id, request.acquisition_id.is_empty()) {
+            (Some(id), true) => database(&ctx)?.stop_additions(id).await.map_err(storage)?,
+            (None, false) => service
+                .cancel(request.acquisition_id)
+                .await
+                .map_err(storage)?,
+            _ => {
+                return Err(ConnectError::invalid_argument(
+                    "Provide one acquisition or collection ID",
+                ));
+            }
+        };
+        if !cancelled {
             return Err(changed());
         }
         Response::ok(api::CancelResponse::default())

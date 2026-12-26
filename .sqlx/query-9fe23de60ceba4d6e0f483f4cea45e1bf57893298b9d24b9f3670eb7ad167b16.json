@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT collection_id,series_id,requested_by,preferences\n            FROM collection_selections WHERE collection_id=?",
+  "describe": {
+    "columns": [
+      {
+        "name": "collection_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "collection_selections",
+            "name": "collection_id"
+          }
+        }
+      },
+      {
+        "name": "series_id",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "collection_selections",
+            "name": "series_id"
+          }
+        }
+      },
+      {
+        "name": "requested_by",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "collection_selections",
+            "name": "requested_by"
+          }
+        }
+      },
+      {
+        "name": "preferences",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "collection_selections",
+            "name": "preferences"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "9fe23de60ceba4d6e0f483f4cea45e1bf57893298b9d24b9f3670eb7ad167b16"
+}

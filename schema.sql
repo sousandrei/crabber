@@ -167,3 +167,12 @@ CREATE TABLE installation (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     settings BLOB NOT NULL
 );
+
+CREATE TABLE collection_selections (
+    collection_id TEXT PRIMARY KEY NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+    series_id TEXT NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+    requested_by TEXT NOT NULL,
+    preferences TEXT NOT NULL
+);
+
+CREATE INDEX selections_by_series ON collection_selections(series_id);

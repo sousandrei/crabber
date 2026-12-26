@@ -8,6 +8,31 @@ use crate::{
 };
 
 impl Discovery {
+    // Background episode discovery uses the same cache and request lock as the
+    // details page. Anime series can also have a Skyhook episode hierarchy.
+    pub(super) async fn refresh_series(&self, scope: &str) -> Result<(), Error> {
+        let id = TitleId::Collection(scope.parse().map_err(|_| Error::InvalidId)?);
+        let Some(title) = self.cache.db.title(id).await? else {
+            return Ok(());
+        };
+        if title.audience != crate::media::Audience::General {
+            return Ok(());
+        }
+        let Some(value) = external(&title, "tvdb")
+            .or_else(|| external(&title, "tmdb").map(|v| format!("tmdb:{v}")))
+        else {
+            return Ok(());
+        };
+        let req = Request {
+            mode: Mode::General,
+            source: Source::Skyhook,
+            action: Action::Details(id, value),
+        };
+        let key = serde_json::to_string(&req)?;
+        self.cache.refresh(req, &key).await?;
+        Ok(())
+    }
+
     /// Resolve details from a Crabber ID. Use the existing membership APIs for seasons and episodes.
     ///
     /// # Errors

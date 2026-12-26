@@ -25,6 +25,7 @@ impl Database {
         super::lookup_item(&mut tx, id).await?;
         metadata::write(&mut tx, &id.to_string(), data).await?;
         tx.commit().await?;
+        self.jobs_changed.notify_one();
         Ok(())
     }
 }

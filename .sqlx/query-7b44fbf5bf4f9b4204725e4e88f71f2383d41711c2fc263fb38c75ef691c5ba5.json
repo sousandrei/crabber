@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT c.collection_id,c.series_id,c.requested_by,c.preferences\n            FROM scheduled_jobs j JOIN memberships e ON e.member_id=j.scope\n            JOIN memberships s ON s.member_id=e.parent_id\n            JOIN collection_selections c ON c.collection_id IN (s.parent_id,e.parent_id)\n            WHERE j.kind='episode_added' AND j.scope=? AND c.series_id=s.parent_id\n            ORDER BY c.collection_id=e.parent_id DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "collection_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "collection_selections",
+            "name": "collection_id"
+          }
+        }
+      },
+      {
+        "name": "series_id",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "collection_selections",
+            "name": "series_id"
+          }
+        }
+      },
+      {
+        "name": "requested_by",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "collection_selections",
+            "name": "requested_by"
+          }
+        }
+      },
+      {
+        "name": "preferences",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "collection_selections",
+            "name": "preferences"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "7b44fbf5bf4f9b4204725e4e88f71f2383d41711c2fc263fb38c75ef691c5ba5"
+}

@@ -67,7 +67,8 @@ async fn existing_episode_splits_a_pack_without_claiming_an_existing_file() -> a
                 spec: serde_json::to_string(&request)?,
                 titles: titles.to_vec()
             }],
-            Some("viewer")
+            Some("viewer"),
+            crate::database::acquisition::SelectionChange::Units
         )
         .await?
     );

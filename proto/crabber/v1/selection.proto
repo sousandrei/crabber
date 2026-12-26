@@ -52,6 +52,8 @@ message GetSelectionRequest {
 
 message GetSelectionResponse {
   repeated SelectedMedia selected = 1;
+  // Set when this series or season selects future episodes, even if none are out yet.
+  optional string future_requested_by = 2;
 }
 
 message SelectedMedia {
@@ -66,7 +68,10 @@ message SelectedMedia {
 }
 
 message CancelRequest {
+  // Specify either a pending acquisition or a collection, never both.
   string acquisition_id = 1;
+  // Stop future additions only. Existing units keep their shared selection.
+  optional string collection_id = 2;
 }
 
 message CancelResponse {}

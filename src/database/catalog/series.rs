@@ -53,6 +53,7 @@ impl Database {
         }
 
         tx.commit().await?;
+        self.jobs_changed.notify_one();
         Ok(Some(series))
     }
 }
