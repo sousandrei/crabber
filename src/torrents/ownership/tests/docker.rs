@@ -60,6 +60,11 @@ async fn docker_torrent_lifecycle() -> anyhow::Result<()> {
         .context("waiting for progress")??;
     assert!(client.lookup(&hash).await?.unwrap().has_tag(TAG));
 
+    let job = reacquire(&manager, &client, &db, &job).await?;
+    timeout(Duration::from_secs(60), watch(&manager, ids[0], &job.id))
+        .await
+        .context("waiting for reacquired pack")??;
+
     let pack = media.join("shows/Pack");
     for (name, byte) in [("S01E01.mkv", 1), ("S01E02.mkv", 2)] {
         assert_eq!(std::fs::read(pack.join(name))?, vec![byte; 16384]);
@@ -144,4 +149,32 @@ async fn watch(manager: &Manager, title: MediaId, id: &str) -> anyhow::Result<()
         }
     }
     anyhow::bail!("progress stream closed early")
+}
+
+async fn reacquire(
+    manager: &Manager,
+    client: &Client,
+    db: &Database,
+    job: &Job,
+) -> anyhow::Result<Job> {
+    let hash = &job.hash;
+    // Simulate an external client deletion while the whole pack remains wanted.
+    let manifest = client.manifest(hash).await?;
+    match client.remove(&manifest, destination(job)).await {
+        Ok(()) | Err(qbittorrent::Error::Unconfirmed) => {}
+        Err(error) => return Err(error.into()),
+    }
+    timeout(Duration::from_secs(60), async {
+        loop {
+            if let Some(new) = db.torrent(hash).await?
+                && new.id != job.id
+            {
+                return Ok::<_, anyhow::Error>(new);
+            }
+            manager.refresh(hash).await?;
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+    })
+    .await
+    .context("waiting for reacquisition")?
 }
