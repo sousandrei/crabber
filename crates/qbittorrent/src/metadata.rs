@@ -65,6 +65,25 @@ impl Envelope {
 }
 
 impl Metadata {
+    /// Revalidate the original manifest saved before submission.
+    ///
+    /// # Errors
+    /// Rejects invalid hashes, unsafe paths and inconsistent lengths.
+    pub fn restore(hash: String, files: Vec<File>) -> Result<Self, Error> {
+        let length = files
+            .iter()
+            .try_fold(0_u64, |sum, file| sum.checked_add(file.length))
+            .ok_or(Error::InvalidResponse)?;
+        let envelope = Envelope {
+            hash,
+            info: Some(Info { files, length }),
+        };
+        match envelope.validate(false)? {
+            Inspection::Ready(metadata) => Ok(metadata),
+            Inspection::Pending { .. } => Err(Error::InvalidResponse),
+        }
+    }
+
     #[must_use]
     pub fn hash(&self) -> &str {
         &self.hash

@@ -2,6 +2,7 @@ use serde::Deserialize;
 
 use super::{Client, Error, Metadata};
 
+#[derive(Clone, Copy)]
 pub struct Destination<'a> {
     pub incomplete: &'a str,
     pub completed: &'a str,
@@ -44,6 +45,11 @@ impl Metadata {
 
 impl Selection {
     #[must_use]
+    pub fn metadata(&self) -> &Metadata {
+        &self.metadata
+    }
+
+    #[must_use]
     pub fn selected_bytes(&self) -> u64 {
         self.bytes
     }
@@ -58,12 +64,23 @@ struct AddResponse {
 }
 
 #[derive(Deserialize)]
-struct Torrent {
-    hash: String,
-    state: String,
+pub struct Torrent {
+    pub hash: String,
+    pub state: String,
+    #[serde(default)]
+    pub(crate) tags: String,
     save_path: String,
     download_path: String,
     auto_tmm: bool,
+}
+
+impl Torrent {
+    #[must_use]
+    pub fn matches_destination(&self, destination: &Destination<'_>) -> bool {
+        !self.auto_tmm
+            && same_path(&self.save_path, destination.completed)
+            && same_path(&self.download_path, destination.incomplete)
+    }
 }
 
 #[derive(Deserialize)]
@@ -90,7 +107,12 @@ pub enum Start {
 }
 
 impl Client {
-    async fn lookup(&self, hash: &str) -> Result<Option<Torrent>, Error> {
+    /// # Errors
+    /// Rejects invalid hashes and unexpected or unsuccessful responses.
+    pub async fn lookup(&self, hash: &str) -> Result<Option<Torrent>, Error> {
+        if hash.len() != 40 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(Error::InvalidSource);
+        }
         let body = self
             .query("api/v2/torrents/info", &[("hashes", hash)], 1024 * 1024)
             .await?;
@@ -155,12 +177,18 @@ impl Client {
             return Err(Error::Unconfirmed);
         }
 
-        Ok(Stopped {
+        Ok(self.restore_stopped(selection, destination))
+    }
+
+    /// Rebuild a previously submitted handle. Starting still requires live verification.
+    #[must_use]
+    pub fn restore_stopped(&self, selection: Selection, destination: Destination<'_>) -> Stopped {
+        Stopped {
             client: self.clone(),
             selection,
             completed: destination.completed.to_owned(),
             incomplete: destination.incomplete.to_owned(),
-        })
+        }
     }
 }
 

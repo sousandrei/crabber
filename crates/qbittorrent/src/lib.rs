@@ -2,6 +2,7 @@
 mod auth;
 mod capabilities;
 mod metadata;
+mod tags;
 #[cfg(test)]
 mod tests;
 mod transfer;
@@ -15,7 +16,7 @@ use auth::Auth;
 pub use auth::Credentials;
 pub use capabilities::Capabilities;
 pub use metadata::{File, Inspection, Metadata};
-pub use transfer::{Destination, Selection, Start, Stopped};
+pub use transfer::{Destination, Selection, Start, Stopped, Torrent};
 
 const DEADLINE: Duration = Duration::from_secs(5);
 

@@ -2,6 +2,24 @@ use super::*;
 
 const HASH: &str = "0123456789abcdef0123456789abcdef01234567";
 
+#[tokio::test]
+async fn tag_changes_target_one_hash_and_one_exact_tag() {
+    let app=Router::new()
+        .route("/proxy/api/v2/torrents/info", get(|uri:axum::http::Uri|async move{
+            assert_eq!(uri.query(),Some("tag=crabber"));
+            format!(r#"[{{"hash":"{HASH}","tags":"other, crabber","state":"stoppedDL","save_path":"/data/shows","download_path":"/data/incomplete","auto_tmm":false}}]"#)
+        }))
+        .route("/proxy/api/v2/torrents/removeTags",post(|body:String|async move{
+            assert_eq!(body,format!("hashes={HASH}&tags=crabber"));
+            StatusCode::NO_CONTENT
+        }));
+    let client = serve(app, Credentials::ApiKey("fixture".into())).await;
+    assert_eq!(client.tagged("crabber").await.unwrap(), [HASH]);
+    client.set_tag(HASH, "crabber", false).await.unwrap();
+    assert!(client.set_tag("all", "crabber", false).await.is_err());
+    assert!(client.set_tag(HASH, "other,crabber", false).await.is_err());
+}
+
 fn destination() -> Destination<'static> {
     Destination {
         incomplete: "/data/incomplete",
