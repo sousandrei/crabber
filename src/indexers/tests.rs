@@ -213,3 +213,77 @@ download:
     assert!(provider.resolve("https://other.test/item").await.is_err());
     Ok(())
 }
+
+#[tokio::test]
+async fn api_key_and_repeated_categories_are_scoped_to_the_search() -> anyhow::Result<()> {
+    let search = |headers: HeaderMap, uri: axum::http::Uri| async move {
+        assert_eq!(headers["authorization"], "Bearer private");
+        let params = url::form_urlencoded::parse(uri.query().unwrap().as_bytes())
+            .into_owned()
+            .collect::<Vec<_>>();
+        let cats = params
+            .iter()
+            .filter(|(k, _)| k == "categories[]")
+            .map(|(_, v)| v.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(cats, ["31", "32"]);
+        assert!(params.contains(&("season".into(), "2".into())));
+        assert!(params.contains(&("name".into(), "Test & categories[]=7 S02".into())));
+        json!({"data":[{"attributes":{"display":"Fixture","file":"episode","id":13,"size":123}}]})
+            .to_string()
+    };
+    let url = serve(Router::new().route("/api", get(search))).await?;
+    let def = cardigann::Definition::from_yaml(
+        r#"
+id: example
+name: Example
+type: private
+language: en
+links: [https://example.test/]
+login: {method: get}
+caps:
+  categorymappings:
+    - {id: 7, cat: Movies}
+    - {id: 31, cat: TV/HD}
+    - {id: 32, cat: TV/SD}
+search:
+  paths:
+    - path: api
+      response: {type: json}
+  headers:
+    Authorization: ["Bearer {{ .Config.apikey }}"]
+  inputs:
+    $raw: "{{ range .Categories }}&categories[]={{.}}{{end}}"
+    name: "{{ .Keywords }}"
+    season: "{{ .Query.Season }}"
+  rows: {selector: data, attribute: attributes}
+  fields:
+    display: {selector: display}
+    filename: {selector: file}
+    title:
+      text: '{{ if and .Result.filename (ne .Result.filename "missing") }}{{ .Result.filename }}{{ else }}{{ .Result.display }}{{ end }}'
+    _id: {selector: id}
+    download: {text: '/file/{{ .Result._id }}'}
+    size: {selector: size}
+"#,
+    )?;
+    let metrics = Metrics::register(&mut crate::metrics::registry());
+    let provider = Provider::new(
+        "example".into(),
+        serde_json::from_value(json!({"kind":"cardigann","key":"private","url":url}))?,
+        &BTreeMap::from([("example".into(), def)]),
+        Budget::new(NonZeroU16::MIN, Duration::ZERO),
+        &metrics,
+        None,
+    )?;
+    let result = provider
+        .search(Query {
+            category: 5000,
+            season: Some(2),
+            ..query("Test & categories[]=7")
+        })
+        .await?;
+    assert_eq!(result[0].title, "episode");
+    assert_eq!(result[0].link, format!("{url}file/13"));
+    Ok(())
+}

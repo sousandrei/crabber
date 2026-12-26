@@ -158,7 +158,16 @@ impl Provider {
             }
             Backend::Community(client) => {
                 let hits = client
-                    .search(&query.keywords())
+                    .search_query(&cardigann::Query {
+                        keywords: &query.keywords(),
+                        category: query.category,
+                        season: query.season,
+                        episode: query.episode,
+                        imdb: query.imdb.as_deref(),
+                        tmdb: query.tmdb,
+                        tvdb: query.tvdb,
+                        year: query.year,
+                    })
                     .await
                     .map_err(community_error)?;
                 Ok(hits

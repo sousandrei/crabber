@@ -37,10 +37,20 @@ impl Search {
         }
         let params = params.into_iter().collect::<Vec<_>>();
         let mut probe = vars.clone();
-        probe.insert(".Keywords".into(), "probe".into());
-        probe.insert(".Query.Keywords".into(), "probe".into());
+        super::Query {
+            keywords: "probe",
+            ..Default::default()
+        }
+        .bind(&mut probe, &[]);
+        probe.insert(".Categories".into(), "1,2".into());
         let mut scoped = false;
-        for value in std::iter::once(&path).chain(params.iter().map(|(_, v)| v)) {
+        for (key, value) in
+            std::iter::once(("", &path)).chain(params.iter().map(|(k, v)| (k.as_str(), v)))
+        {
+            if key == "$raw" {
+                super::query::category_params(value, &probe).ok_or(Blocker::Request)?;
+                continue;
+            }
             let resolved = template::render(value, &probe, false).ok_or(Blocker::Request)?;
             scoped |= resolved.contains("probe");
         }
@@ -57,9 +67,24 @@ impl Search {
     }
 
     pub fn url(&self, base: &Url, keywords: &str) -> Result<String, Error> {
+        self.scoped_url(
+            base,
+            &super::Query {
+                keywords,
+                ..Default::default()
+            },
+            &[],
+        )
+    }
+
+    pub fn scoped_url(
+        &self,
+        base: &Url,
+        query: &super::Query<'_>,
+        categories: &[(String, String)],
+    ) -> Result<String, Error> {
         let mut vars = self.vars.clone();
-        vars.insert(".Keywords".into(), keywords.into());
-        vars.insert(".Query.Keywords".into(), keywords.into());
+        query.bind(&mut vars, categories);
         let path = template::render(&self.path, &vars, true).ok_or(Error::Invalid)?;
         let mut url = base.join(&path).map_err(|_| Error::Invalid)?;
         if url.origin() != base.origin()
@@ -70,8 +95,15 @@ impl Search {
             return Err(Error::Invalid);
         }
         for (k, v) in &self.params {
-            url.query_pairs_mut()
-                .append_pair(k, &template::render(v, &vars, false).ok_or(Error::Invalid)?);
+            if k == "$raw" {
+                url.query_pairs_mut()
+                    .extend_pairs(super::query::category_params(v, &vars).ok_or(Error::Invalid)?);
+            } else {
+                let value = template::render(v, &vars, false).ok_or(Error::Invalid)?;
+                if !value.is_empty() {
+                    url.query_pairs_mut().append_pair(k, &value);
+                }
+            }
         }
         Ok(url.into())
     }

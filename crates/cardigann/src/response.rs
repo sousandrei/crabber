@@ -5,7 +5,7 @@ use serde_json::Value as Json;
 #[derive(Clone)]
 enum Rows {
     Html(Selector),
-    Json(String),
+    Json(String, Option<String>),
     Xml(Vec<String>),
 }
 
@@ -46,10 +46,65 @@ struct Field {
     css: Option<Selector>,
     attribute: Option<String>,
     constant: Option<String>,
+    expression: Option<Box<Expression>>,
     filters: Vec<Filter>,
 }
 
+#[derive(Clone)]
+struct Expression {
+    text: String,
+    defaults: template::Vars,
+    inputs: Vec<(String, Field)>,
+}
+
+impl Expression {
+    fn compile(text: &str, fields: &Value, rows: &Rows, vars: &template::Vars) -> Option<Self> {
+        static RESULT: std::sync::LazyLock<regex::Regex> =
+            std::sync::LazyLock::new(|| regex::Regex::new(r"\.Result\.([\w-]+)").unwrap());
+        let mut probe = vars.clone();
+        let mut inputs = Vec::new();
+        for found in RESULT.captures_iter(text) {
+            if probe.contains_key(&found[0]) {
+                continue;
+            }
+            if inputs.len() >= 16 {
+                return None;
+            }
+            // Bind direct row fields only. Cycles and chained programs remain unsupported.
+            let field = Field::parse(&fields[&found[1]], rows, vars)?;
+            probe.insert(found[0].to_owned(), "sample".to_owned());
+            inputs.push((found[0].to_owned(), field));
+        }
+        template::render(text, &probe, false)?;
+        Some(Self {
+            text: text.to_owned(),
+            defaults: vars.clone(),
+            inputs,
+        })
+    }
+
+    fn evaluate(&self, row: Row<'_>) -> Option<String> {
+        let mut vars = self.defaults.clone();
+        for (name, input) in &self.inputs {
+            vars.insert(name.clone(), input.read(row).unwrap_or_default());
+        }
+        template::render(&self.text, &vars, false).filter(|s| !s.trim().is_empty())
+    }
+}
+
 impl Field {
+    fn bind(name: &str, fields: &Value, rows: &Rows, vars: &template::Vars) -> Option<Self> {
+        let mut spec = fields[name].clone();
+        if let Some(text) = spec["text"].as_str().filter(|s| s.contains(".Result.")) {
+            let expression = Expression::compile(text, fields, rows, vars)?;
+            spec["text"] = Value::String(String::new());
+            let mut field = Self::parse(&spec, rows, vars)?;
+            field.expression = Some(Box::new(expression));
+            return Some(field);
+        }
+        Self::parse(&spec, rows, vars)
+    }
+
     fn parse(v: &Value, rows: &Rows, vars: &template::Vars) -> Option<Self> {
         let constant = template::scalar(&v["text"]).and_then(|s| template::render(&s, vars, false));
         let key = if constant.is_some() {
@@ -86,12 +141,15 @@ impl Field {
             css,
             attribute: v["attribute"].as_str().map(str::to_owned),
             constant,
+            expression: None,
             filters,
         })
     }
 
     fn read(&self, row: Row<'_>) -> Option<String> {
-        let text = if let Some(value) = &self.constant {
+        let text = if let Some(expr) = &self.expression {
+            expr.evaluate(row)?
+        } else if let Some(value) = &self.constant {
             value.clone()
         } else {
             match row {
@@ -132,11 +190,14 @@ impl Fields {
         let kind = v["paths"][0]["response"]["type"].as_str().unwrap_or("html");
         let rows = match kind.to_ascii_lowercase().as_str() {
             "html" => Rows::Html(Selector::parse(rows).map_err(|_| Blocker::Rows)?),
-            "json" => Rows::Json(rows.to_owned()),
+            "json" => Rows::Json(
+                rows.to_owned(),
+                v["rows"]["attribute"].as_str().map(str::to_owned),
+            ),
             "xml" => Rows::Xml(rows.split('>').map(|v| v.trim().to_owned()).collect()),
             _ => return Err(Blocker::Response),
         };
-        let field = |name: &str| Field::parse(&v["fields"][name], &rows, vars);
+        let field = |name: &str| Field::bind(name, &v["fields"], &rows, vars);
         let links: Vec<_> = ["download", "magnet"]
             .into_iter()
             .filter_map(field)
@@ -185,13 +246,18 @@ impl Fields {
                     visit(Row::Html(row));
                 }
             }
-            Rows::Json(path) => {
+            Rows::Json(path, attribute) => {
                 let data = serde_json::from_str(page).map_err(|_| Error::Invalid)?;
                 let rows = json_path(&data, path)
                     .and_then(Json::as_array)
                     .ok_or(Error::Invalid)?;
                 for row in rows {
-                    visit(Row::Json(row));
+                    if let Some(attr) = attribute {
+                        let fields = json_path(row, attr).ok_or(Error::Invalid)?;
+                        visit(Row::Json(fields));
+                    } else {
+                        visit(Row::Json(row));
+                    }
                 }
             }
             Rows::Xml(path) => {

@@ -1,7 +1,9 @@
 //! Read community definitions as data. Never execute scripts or follow arbitrary hosts.
 mod filters;
 mod html;
+mod query;
 mod response;
+pub use query::Query;
 mod session;
 pub use session::Credentials;
 use session::{Login, Session};
@@ -48,6 +50,7 @@ pub struct Definition {
     pub name: String,
     pub language: String,
     pub categories: Vec<String>,
+    mappings: Vec<(String, String)>,
     pub homepage: String,
     pub delay: std::time::Duration,
     pub access: String,
@@ -130,6 +133,7 @@ impl Definition {
             name: value["name"].as_str()?.to_owned(),
             language: value["language"].as_str()?.to_owned(),
             categories,
+            mappings: query::mappings(caps),
             homepage: url.into(),
             delay,
             search,
@@ -197,6 +201,7 @@ pub struct Client {
     search: html::Search,
     download: response::Download,
     session: Session,
+    mappings: Vec<(String, String)>,
     solver: Option<crabber_http::Client>,
 }
 
@@ -233,6 +238,7 @@ impl Client {
             http,
             search,
             session,
+            mappings: definition.mappings.clone(),
             download: definition.download.clone(),
             solver,
         })
@@ -249,6 +255,13 @@ impl Client {
     pub async fn search(&self, keywords: &str) -> Result<Vec<Hit>, Error> {
         let bytes = self.page(&self.url(keywords)?).await?;
         self.parse(&bytes)
+    }
+
+    /// # Errors
+    /// Invalid search parameters, transport failure or malformed response.
+    pub async fn search_query(&self, query: &Query<'_>) -> Result<Vec<Hit>, Error> {
+        let url = self.search.scoped_url(&self.base, query, &self.mappings)?;
+        self.parse(&self.page(&url).await?)
     }
 
     async fn page(&self, url: &str) -> Result<Vec<u8>, Error> {
