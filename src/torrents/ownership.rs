@@ -102,7 +102,9 @@ impl Manager {
                             && let Some(title) = title
                             && let Some(id) = db.request_for(title).await?
                         {
-                            acquisitions.enqueue(&id).await?;
+                            acquisitions
+                                .schedule(&id, time::OffsetDateTime::now_utc(), None)
+                                .await?;
                         }
                     }
                 }

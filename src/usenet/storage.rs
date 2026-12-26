@@ -150,6 +150,37 @@ impl Storage {
         Ok(())
     }
 
+    // A changed mount or a partially present pack is not evidence that the whole job is gone.
+    pub fn missing(&self, name: &str, titles: &[Title]) -> Result<bool, Error> {
+        let root = root_id(&self.local)?;
+        let mut missing = 0;
+        for title in titles {
+            let relative = title.output.as_deref().ok_or(Error::Unsafe)?;
+            let saved = title.stamp.as_deref().ok_or(Error::Unsafe)?;
+            if saved
+                .split_once('|')
+                .is_none_or(|(expected, _)| expected != root)
+            {
+                return Err(Error::Unsafe);
+            }
+            match self
+                .path(name, relative)
+                .and_then(|path| stamp(&self.local, &path))
+            {
+                Ok(current) if current == saved => {}
+                Err(Error::Storage(e)) if e.kind() == std::io::ErrorKind::NotFound => missing += 1,
+                _ => return Err(Error::Unsafe),
+            }
+        }
+        if titles.is_empty()
+            || (missing != 0 && missing != titles.len())
+            || root_id(&self.local)? != root
+        {
+            return Err(Error::Unsafe);
+        }
+        Ok(missing > 0)
+    }
+
     pub fn cleanup(&self, name: &str, titles: &[Title]) -> Result<(), Error> {
         let root = root_id(&self.local)?;
         for title in titles {

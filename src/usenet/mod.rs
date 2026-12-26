@@ -199,7 +199,10 @@ impl Manager {
     pub(crate) async fn observe(&self, view: View) -> sqlx::Result<Viewer> {
         let viewer = self.feed.open(view);
         for job in viewer.snapshot().downloads {
-            if job.progress.is_none_or(|p| !reconcile::terminal(&p.state)) {
+            if job.progress.is_none_or(|p| {
+                !reconcile::terminal(&p.state)
+                    || (p.state == "Completed" && matches!(view, View::Title(_)))
+            }) {
                 self.jobs
                     .schedule(&job.id, time::OffsetDateTime::now_utc(), None)
                     .await?;

@@ -35,12 +35,11 @@ impl Manager {
             return Ok(());
         };
         let titles = self.db.nzb_titles(id).await?;
-        if terminal(&job.state) && !job.removing {
-            self.feed
-                .publish(id, &titles, Some(progress::status(&job.state, None)));
-            return Ok(());
-        }
-        let result = self.sync(&job, &titles).await;
+        let result = if terminal(&job.state) && !job.removing {
+            self.check_finished(&job, titles.clone()).await
+        } else {
+            self.sync(&job, &titles).await
+        };
         if let Err(error) = &result {
             self.counters.lock().await.remove(id);
             let state = match error {
@@ -53,6 +52,64 @@ impl Manager {
                 .publish(id, &titles, state.map(|s| progress::status(s, None)));
         }
         result
+    }
+
+    async fn check_finished(&self, job: &Job, titles: Vec<Title>) -> Result<(), Error> {
+        if job.state != "Completed" {
+            self.feed
+                .publish(&job.id, &titles, Some(progress::status(&job.state, None)));
+            return Ok(());
+        }
+        let name = format!("crabber-{}", job.id);
+        let (titles, missing) = self.check_files(name.clone(), titles).await?;
+        if !missing {
+            self.feed
+                .publish(&job.id, &titles, Some(progress::status("Completed", None)));
+            return Ok(());
+        }
+
+        // Recheck local ownership after contacting the client. Never resubmit on a history change alone.
+        let remote = job.client_id.as_deref().ok_or(Error::Unsafe)?;
+        let observed = self.client.observe(Some(remote), &name, None).await?;
+        let (titles, missing) = self.check_files(name, titles).await?;
+        if !missing {
+            return Err(Error::Pending);
+        }
+        match observed {
+            Observation::Missing => {}
+            Observation::History(slot, _) if slot.status == "Completed" => {
+                self.client.remove(remote, true).await?;
+            }
+            _ => return Err(Error::Pending),
+        }
+        self.db.finish_nzb(&job.id).await?;
+        self.feed.forget(&job.id);
+        self.wake_request(&titles).await
+    }
+
+    async fn check_files(
+        &self,
+        name: String,
+        titles: Vec<Title>,
+    ) -> Result<(Vec<Title>, bool), Error> {
+        let storage = self.storage.clone();
+        tokio::task::spawn_blocking(move || {
+            let missing = storage.missing(&name, &titles)?;
+            Ok((titles, missing))
+        })
+        .await
+        .map_err(|_| Error::Unsafe)?
+    }
+
+    async fn wake_request(&self, titles: &[Title]) -> Result<(), Error> {
+        if let Some(title) = titles.first()
+            && let Some(request) = self.db.request_for(title.id).await?
+        {
+            self.acquisitions
+                .schedule(&request, OffsetDateTime::now_utc(), None)
+                .await?;
+        }
+        Ok(())
     }
 
     async fn sync(&self, job: &Job, titles: &[Title]) -> Result<(), Error> {
@@ -71,12 +128,7 @@ impl Manager {
             self.cleanup(job, titles, &name, observed).await?;
             self.counters.lock().await.remove(id);
             self.feed.forget(id);
-            if let Some(title) = titles.first()
-                && let Some(request) = self.db.request_for(title.id).await?
-            {
-                self.acquisitions.enqueue(&request).await?;
-            }
-            return Ok(());
+            return self.wake_request(titles).await;
         }
 
         let mut next = None;
@@ -154,15 +206,16 @@ impl Manager {
             self.db
                 .progress_bytes(
                     &job.id,
-                    i64::try_from(progress.remaining).unwrap_or(i64::MAX),
+                    if terminal(state) {
+                        0
+                    } else {
+                        i64::try_from(progress.remaining).unwrap_or(i64::MAX)
+                    },
                 )
                 .await?;
         }
-        if terminal(state)
-            && let Some(t) = titles.first()
-            && let Some(request) = self.db.request_for(t.id).await?
-        {
-            self.acquisitions.enqueue(&request).await?;
+        if terminal(state) {
+            self.wake_request(titles).await?;
         }
         self.feed.publish(&job.id, titles, Some(progress));
         Ok(())

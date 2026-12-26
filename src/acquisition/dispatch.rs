@@ -287,8 +287,8 @@ impl Manager {
             }
 
             if let Some(job) = current {
-                self.retire(job).await?;
-                return self.later(id, 30).await;
+                self.later(id, 30).await?;
+                return self.retire(job).await;
             }
             let submitted = self.submit(payload, &wanted).await?;
             if submitted || self.db.current_transfer(id).await?.is_some() {

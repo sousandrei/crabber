@@ -174,6 +174,7 @@ async fn run_live(db: Arc<Database>, id: MediaId) -> anyhow::Result<()> {
     })
     .await??;
     drop(view);
+    let job = reacquire_missing(&manager, &db, id, &job, &complete).await?;
     let folder = complete.join(format!("crabber-{job}"));
     let video = folder.join("Fixture.S01E01.mkv");
     assert_eq!(std::fs::read(&video)?, vec![b'A'; 16384]);
@@ -194,4 +195,39 @@ async fn run_live(db: Arc<Database>, id: MediaId) -> anyhow::Result<()> {
     worker.await?;
     db.close().await;
     Ok(())
+}
+
+async fn reacquire_missing(
+    manager: &Manager,
+    db: &Database,
+    title: MediaId,
+    job: &str,
+    root: &std::path::Path,
+) -> anyhow::Result<String> {
+    let request = db.request_for(title).await?.unwrap();
+    let remote = db.nzb_job(job).await?.unwrap().client_id.unwrap();
+    let video = root
+        .join(format!("crabber-{job}"))
+        .join("Fixture.S01E01.mkv");
+    assert_eq!(std::fs::read(&video)?, vec![b'A'; 16384]);
+
+    manager.client.remove(&remote, true).await?;
+    manager.refresh(job).await?;
+    assert_eq!(db.current_transfer(&request).await?.unwrap().id, job);
+    assert!(video.exists());
+
+    std::fs::remove_file(video)?;
+    let _viewer = manager.observe(View::Title(title)).await?;
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        loop {
+            if let Some(new) = db.current_transfer(&request).await?
+                && new.id != job
+                && new.state == "Completed"
+            {
+                return Ok::<_, anyhow::Error>(new.id);
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+    })
+    .await?
 }

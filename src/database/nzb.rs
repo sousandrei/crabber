@@ -8,6 +8,7 @@ pub(crate) struct Job {
     pub removing: bool,
 }
 
+#[derive(Clone)]
 pub(crate) struct Title {
     pub id: MediaId,
     pub season: Option<u32>,
