@@ -3,6 +3,7 @@ mod auth;
 mod capabilities;
 mod metadata;
 mod recovery;
+mod removal;
 mod seeding;
 mod sync;
 mod tags;

@@ -84,10 +84,10 @@ impl Torrent {
 }
 
 #[derive(Deserialize)]
-struct Entry {
-    index: usize,
-    name: String,
-    size: u64,
+pub(super) struct Entry {
+    pub(super) index: usize,
+    pub(super) name: String,
+    pub(super) size: u64,
     priority: u8,
 }
 
@@ -107,6 +107,16 @@ pub enum Start {
 }
 
 impl Client {
+    pub(super) async fn file_entries(&self, hash: &str) -> Result<Vec<Entry>, Error> {
+        if hash.len() != 40 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(Error::InvalidSource);
+        }
+        let body = self
+            .query("api/v2/torrents/files", &[("hash", hash)], 16 * 1024 * 1024)
+            .await?;
+        serde_json::from_slice(&body).map_err(|_| Error::InvalidResponse)
+    }
+
     /// # Errors
     /// Rejects invalid hashes and unexpected or unsuccessful responses.
     pub async fn lookup(&self, hash: &str) -> Result<Option<Torrent>, Error> {
@@ -216,16 +226,7 @@ impl Stopped {
     }
 
     async fn verify_files(&self) -> Result<(), Error> {
-        let body = self
-            .client
-            .query(
-                "api/v2/torrents/files",
-                &[("hash", self.hash())],
-                16 * 1024 * 1024,
-            )
-            .await?;
-        let entries: Vec<Entry> =
-            serde_json::from_slice(&body).map_err(|_| Error::InvalidResponse)?;
+        let entries = self.client.file_entries(self.hash()).await?;
         let files = self.selection.metadata.files();
         if entries.len() != files.len() {
             return Err(Error::Changed);

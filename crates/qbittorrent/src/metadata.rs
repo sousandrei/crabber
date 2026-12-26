@@ -12,7 +12,7 @@ pub enum Inspection {
     Ready(Metadata),
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, PartialEq, Eq)]
 pub struct File {
     pub path: String,
     pub length: u64,

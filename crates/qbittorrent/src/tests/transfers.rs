@@ -271,3 +271,52 @@ async fn a_delayed_recovery_cannot_target_changed_or_inactive_transfers() {
     );
     assert_eq!(calls.load(Ordering::Relaxed), 1);
 }
+
+#[tokio::test]
+async fn removal_checks_the_manifest_and_verifies_absence_before_retrying() {
+    let count = Arc::new(AtomicUsize::default());
+    let calls = count.clone();
+    let deletes = count.clone();
+    let app = Router::new()
+        .route(
+            "/proxy/api/v2/torrents/info",
+            get(move || async move {
+                if calls.load(Ordering::Relaxed) == 0 {
+                    serde_json::json!([{"hash":HASH,"state":"stalledUP","save_path":"/data/shows",
+                    "download_path":"/data/incomplete","auto_tmm":false}])
+                    .to_string()
+                } else {
+                    "[]".into()
+                }
+            }),
+        )
+        .route(
+            "/proxy/api/v2/torrents/files",
+            get(async || r#"[{"name":"new.mkv","size":9,"index":0,"priority":1}]"#),
+        )
+        .route(
+            "/proxy/api/v2/torrents/delete",
+            post(move |body: String| async move {
+                assert_eq!(body, format!("hashes={HASH}&deleteFiles=true"));
+                deletes.fetch_add(1, Ordering::Relaxed);
+                "<html>proxy error</html>"
+            }),
+        );
+    let client = serve(app, Credentials::ApiKey("fixture".into())).await;
+    let old = Metadata::restore(
+        HASH.into(),
+        vec![File {
+            path: "old.mkv".into(),
+            length: 9,
+        }],
+    )
+    .unwrap();
+    assert!(matches!(
+        client.remove(&old, destination()).await,
+        Err(Error::Changed)
+    ));
+    let current = client.manifest(HASH).await.unwrap();
+    assert!(client.remove(&current, destination()).await.is_err());
+    client.remove(&current, destination()).await.unwrap();
+    assert_eq!(count.load(Ordering::Relaxed), 1);
+}
