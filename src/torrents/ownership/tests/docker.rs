@@ -12,10 +12,10 @@ async fn docker_torrent_lifecycle() -> anyhow::Result<()> {
     let fixture = fixture::Fixture::start()?;
     let client = fixture.client().await?;
     let root = fixture.directory.path();
-    let media = root.join("media");
+    let media = fixture.media.path();
     let paths = Mapping {
         local: media.to_str().unwrap().into(),
-        remote: "/data".into(),
+        remote: fixture.remote.clone(),
     };
     let path = root.join("db");
     let db = Arc::new(Database::open(&path).await?);

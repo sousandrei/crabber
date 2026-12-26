@@ -1,4 +1,4 @@
-use std::{path::Path, process::Command, time::Duration};
+use std::{process::Command, time::Duration};
 
 use anyhow::{Context, Result, ensure};
 use qbittorrent::{Client, Credentials};
@@ -7,6 +7,8 @@ pub struct Fixture {
     name: String,
     port: u16,
     pub directory: tempfile::TempDir,
+    pub media: tempfile::TempDir,
+    pub remote: String,
 }
 
 fn docker(args: &[&str]) -> Result<String> {
@@ -29,7 +31,22 @@ impl Drop for Fixture {
 
 impl Fixture {
     pub fn start() -> Result<Self> {
+        // Docker Desktop remembers each shared host directory across restarts.
+        // Share just this persistent parent. Drop only the per-run child.
+        let shared = dirs::data_local_dir()
+            .context("missing local data directory")?
+            .join("Crabber")
+            .join("docker-test-media");
+        std::fs::create_dir_all(&shared)?;
+        ensure!(!shared.is_symlink(), "refusing to share a symlink");
+        let media = tempfile::tempdir_in(&shared)?;
+        let remote = format!(
+            "/data/{}",
+            media.path().file_name().unwrap().to_string_lossy()
+        );
         let fixture = Self {
+            media,
+            remote,
             port: std::net::TcpListener::bind("127.0.0.1:0")?
                 .local_addr()?
                 .port(),
@@ -42,8 +59,8 @@ impl Fixture {
         for (file, byte) in [("S01E01.mkv", 1), ("S01E02.mkv", 2), ("sample.mkv", 3)] {
             std::fs::write(seed.join(file), vec![byte; 16384])?;
         }
-        for folder in ["media/incomplete", "media/shows"] {
-            std::fs::create_dir_all(root.join(folder))?;
+        for folder in ["incomplete", "shows"] {
+            std::fs::create_dir_all(fixture.media.path().join(folder))?;
         }
 
         let name = &fixture.name;
@@ -57,9 +74,12 @@ impl Fixture {
             name,
             "--network-alias",
             "seed",
-            "-v",
-            &mount(root, "seed", "/usr/share/nginx/html:ro"),
             "nginx:alpine",
+        ])?;
+        docker(&[
+            "cp",
+            seed.to_str().context("invalid seed path")?,
+            &format!("{name}-seed:/usr/share/nginx/html/Pack"),
         ])?;
         let port = fixture.port;
         let version = std::env::var("QBIT_TEST_VERSION").unwrap_or_else(|_| "5.2.0".into());
@@ -75,7 +95,7 @@ impl Fixture {
             "-e",
             &format!("WEBUI_PORT={port}"),
             "-v",
-            &mount(root, "media", "/data"),
+            &format!("{}:/data", shared.display()),
             &format!("lscr.io/linuxserver/qbittorrent:{version}"),
         ])?;
         Ok(fixture)
@@ -107,10 +127,6 @@ impl Fixture {
         }
         Err(anyhow::anyhow!("qBittorrent did not become ready")).context("Docker fixture")
     }
-}
-
-fn mount(root: &Path, folder: &str, target: &str) -> String {
-    format!("{}:{target}", root.join(folder).display())
 }
 
 // One 16 KiB piece per file. SHA-1 digests of 16 KiB of 0x01, 0x02 and 0x03.
