@@ -2,6 +2,17 @@ use super::Database;
 use crate::media::{CollectionId, MediaId};
 
 impl Database {
+    pub(crate) async fn next_air_date(&self, request: &str) -> sqlx::Result<Option<i64>> {
+        sqlx::query_scalar!(
+            r#"SELECT MIN(unixepoch(m.aired)) AS "due?: i64"
+            FROM acquisition_titles a JOIN title_metadata m USING(title_id)
+            WHERE a.acquisition_id=? AND m.aired>date('now')"#,
+            request
+        )
+        .fetch_one(&self.pool)
+        .await
+    }
+
     // Refuse ambiguous numbering instead of downloading a different episode.
     pub(crate) async fn episode_parent(
         &self,

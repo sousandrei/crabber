@@ -166,5 +166,34 @@ async fn shared_selection_is_idempotent_and_cancellable() -> anyhow::Result<()> 
     let spec: Request = serde_json::from_str(&db.acquisition(&key).await?.unwrap().request)?;
     assert_eq!(spec.titles, [(ids[0], Some(1)), (ids[1], Some(2))]);
     assert_eq!(spec.query.season, Some(1));
+
+    let title = crate::media::TitleId::Media(ids[1]);
+    let mut metadata = db.title(title).await?.unwrap().metadata;
+    let tomorrow = OffsetDateTime::now_utc().date().next_day().unwrap();
+    metadata.releases.aired = Some(tomorrow);
+    db.update_metadata(title, &metadata).await?;
+    manager.reconcile(&key).await?;
+    let child = db.request_for(ids[1]).await?.unwrap();
+    assert_ne!(child, db.request_for(ids[0]).await?.unwrap());
+    manager.reconcile(&child).await?;
+    let due = tomorrow.midnight().assume_utc().unix_timestamp();
+    let pending = db
+        .upcoming_jobs(20)
+        .await?
+        .into_iter()
+        .find(|job| job.scope == child)
+        .unwrap();
+    assert_eq!(pending.next_run, due);
+
+    metadata.releases.aired = Some(OffsetDateTime::now_utc().date());
+    db.update_metadata(title, &metadata).await?;
+    let corrected = db
+        .upcoming_jobs(20)
+        .await?
+        .into_iter()
+        .find(|job| job.scope == child)
+        .unwrap();
+    assert!(corrected.next_run < due);
+    assert_ne!(corrected.revision, pending.revision);
     Ok(())
 }

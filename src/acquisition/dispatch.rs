@@ -176,6 +176,21 @@ impl Manager {
             (false, 0)
         };
 
+        // Keep future episodes wanted without searching for them or blocking aired siblings.
+        if current.is_none()
+            && req.query.season.is_some()
+            && let Some(due) = self.db.next_air_date(id).await?
+        {
+            if req.titles.len() > 1 {
+                self.split_episodes(id, &req, None, 0).await?;
+            } else {
+                let when =
+                    time::OffsetDateTime::from_unix_timestamp(due).map_err(|_| Error::Invalid)?;
+                self.jobs.schedule(id, when, None).await?;
+            }
+            return Ok(());
+        }
+
         if current.is_none() && self.already_present(id, &req).await? {
             return Ok(());
         }

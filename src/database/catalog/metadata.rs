@@ -7,6 +7,21 @@ pub(super) async fn write(db: &mut SqliteConnection, id: &str, data: &Metadata) 
     let runtime = data.runtime_seconds.map(i64::from);
     let dates = &data.releases;
 
+    // An air date correction can bring a sleeping search forward. Replace the
+    // revision so completion of an older run cannot consume this wake-up.
+    sqlx::query!(
+        "INSERT OR REPLACE INTO scheduled_jobs(kind,scope,scheduled_at,next_run)
+         SELECT 'acquisition',a.acquisition_id,unixepoch(),unixepoch()
+         FROM title_metadata m JOIN acquisition_titles a USING(title_id)
+         WHERE m.title_id=? AND m.aired IS NOT NULL AND m.aired IS NOT ?
+           AND NOT EXISTS (SELECT 1 FROM nzb_titles WHERE title_id=m.title_id)
+           AND NOT EXISTS (SELECT 1 FROM torrent_files WHERE title_id=m.title_id)",
+        id,
+        dates.aired
+    )
+    .execute(&mut *db)
+    .await?;
+
     sqlx::query!(
         "INSERT INTO title_metadata
             (title_id, title, original_title, original_language, synopsis, year, runtime_seconds,
@@ -35,7 +50,7 @@ pub(super) async fn write(db: &mut SqliteConnection, id: &str, data: &Metadata) 
         dates.aired,
         dates.released
     )
-    .execute(db)
+    .execute(&mut *db)
     .await?;
     Ok(())
 }
