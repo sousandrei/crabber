@@ -194,3 +194,65 @@ async fn simultaneous_reservations_cannot_overcommit_and_removal_releases_space(
     db.close().await;
     Ok(())
 }
+
+/// Read-only provider check. Only the preset endpoint receives the configured key.
+#[tokio::test]
+#[ignore = "requires NZBGeek credentials and consumes live API searches"]
+async fn nzbgeek_live_search() -> anyhow::Result<()> {
+    let mut settings = crate::configuration::Deployment::load(None)
+        .and_then(|deployment| deployment.resolve(Vec::new()))
+        .map_err(|_| anyhow::anyhow!("invalid deployment settings"))?;
+    let source = settings
+        .indexers
+        .sources
+        .remove("nzbgeek")
+        .ok_or_else(|| anyhow::anyhow!("missing NZBGeek preset"))?;
+    anyhow::ensure!(
+        source.kind == indexers::Kind::Nzbgeek && source.url.is_none(),
+        "expected default NZBGeek endpoint"
+    );
+
+    let dir = tempfile::tempdir()?;
+    let db = Arc::new(Database::open(&dir.path().join("test.db")).await?);
+    let mut registry = crate::metrics::registry();
+    let mut scheduler = Scheduler::new(
+        db.clone(),
+        crate::scheduler::SchedulerMetrics::register(&mut registry),
+    );
+    let metrics = crabber_http::Metrics::register(&mut registry);
+    let indexers = Indexers::register(
+        db.clone(),
+        indexers::Settings::default(),
+        &metrics,
+        &mut scheduler,
+    )
+    .await?;
+    let categories = indexers.save("nzbgeek", source).await?;
+    eprintln!("NZBGeek reported {} categories", categories.len());
+
+    let mut movie = request(&[MediaId::generate()]);
+    movie.query = Query {
+        title: "Night of the Living Dead".into(),
+        year: Some(1968),
+        category: 2000,
+        ..Query::default()
+    };
+    movie.titles[0].1 = None;
+    let mut episode = request(&[MediaId::generate()]);
+    episode.query.title = "Star Trek".into();
+
+    for (scope, selection) in [("movie", movie), ("episode", episode)] {
+        let result = indexers
+            .search(selection.query.clone(), &[Protocol::Usenet])
+            .await;
+        anyhow::ensure!(!result.timed_out, "{scope} selection deadline exceeded");
+        if let Some(error) = result.errors.get("nzbgeek") {
+            anyhow::bail!("{scope} search failed: {error}");
+        }
+        let count = result.releases.len();
+        let eligible = rank::rank(&selection, result.releases, &[], &[]).len();
+        eprintln!("{scope}: {count} parsed, {eligible} eligible");
+    }
+    db.close().await;
+    Ok(())
+}
