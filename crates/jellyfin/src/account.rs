@@ -121,6 +121,10 @@ impl Client {
     /// # Errors
     /// Only a hidden, enabled and restricted service account is suitable.
     pub async fn check_account(&self, expected: &str) -> Result<(), Error> {
+        if self.server.identity().await? != self.id {
+            return Err(Error::Identity);
+        }
+
         let User { id, policy } = self.get("Users/Me", &()).await?;
         if id != expected
             || policy["IsHidden"] != true

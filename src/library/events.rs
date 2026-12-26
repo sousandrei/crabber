@@ -17,34 +17,36 @@ pub(crate) async fn listen(db: &Database) {
                 recover(db).await;
                 loop {
                     tokio::select! {
-                        ()=library.reconnect.notified()=>break,
-                        change=events.next_change()=>{
-                            let Ok(change)=change else{break};
-                            delay=1;
-                            let mut ids=change.items_added;
+                        () = library.reconnect.notified() => break,
+                        change = events.next_change() => {
+                            let Ok(change) = change else { break };
+                            delay = 1;
+                            let mut ids = change.items_added;
                             ids.extend(change.items_updated);
                             ids.extend(change.items_removed);
-                            check_batches(db,&ids).await;
+                            check_batches(db, &ids).await;
                         }
                     }
                 }
             }
 
-            // Some servers close an expired socket without an HTTP status.
-            if matches!(
-                session.client.check_account(&session.id).await,
-                Err(jellyfin::Error::Credentials | jellyfin::Error::Identity)
-            ) {
-                library.invalidate(&session).await;
-            }
-            if Instant::now() >= next_poll {
-                recover(db).await;
-                next_poll = Instant::now() + Duration::from_mins(1);
+            // An expired socket can close without an HTTP status. Check the
+            // account before treating an empty scoped query as a removal.
+            match session.client.check_account(&session.id).await {
+                Err(jellyfin::Error::Credentials | jellyfin::Error::Identity) => {
+                    library.invalidate(&session).await;
+                }
+                Ok(()) if Instant::now() >= next_poll => {
+                    recover(db).await;
+                    next_poll = Instant::now() + Duration::from_mins(1);
+                }
+                _ => {}
             }
         }
+
         tokio::select! {
-            ()=library.reconnect.notified()=>delay=1,
-            ()=sleep(Duration::from_secs(delay))=>delay=(delay*2).min(60),
+            () = library.reconnect.notified() => delay = 1,
+            () = sleep(Duration::from_secs(delay)) => delay = (delay * 2).min(60),
         }
     }
 }

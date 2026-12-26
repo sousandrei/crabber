@@ -152,3 +152,61 @@ async fn simultaneous_expired_requests_share_one_service_login_after_restart() -
     assert_eq!(logins.load(Ordering::SeqCst), 2);
     Ok(())
 }
+
+#[tokio::test]
+async fn missing_socket_rechecks_only_tracked_items_without_a_viewer() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let db = Arc::new(Database::open(&dir.path().join("db")).await?);
+    let id = MediaId::generate();
+    let item = "213b69d361905f9faed1c7eb7dbbfe3b";
+    db.resolve_or_insert(&Title {
+        item: Item::Media(id, MediaKind::Movie),
+        audience: Audience::General,
+        anime: false,
+        metadata: Metadata {
+            title: "Local".into(),
+            ..Metadata::default()
+        },
+        external_ids: std::collections::BTreeSet::new(),
+    })
+    .await?;
+    db.match_jellyfin(TitleId::Media(id), item).await?;
+    assert!(db.request_media("watch", "{}", &[id]).await?);
+
+    // /socket returns 404 while the authenticated HTTP API is available.
+    let routes = account_fixture(&db, Arc::default()).await?.route(
+        "/jf/Items",
+        get(move |uri: axum::http::Uri| async move {
+            assert!(uri.query().unwrap().contains(&format!("ids={item}")));
+            r#"{"Items":[],"TotalRecordCount":0}"#
+        }),
+    );
+    let socket = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let url = format!("http://{}/jf", socket.local_addr()?);
+    tokio::spawn(axum::serve(socket, routes).into_future());
+
+    let mut registry = crate::metrics::registry();
+    let mut scheduler = Scheduler::new(db.clone(), SchedulerMetrics::register(&mut registry));
+    let metrics = crabber_http::Metrics::register(&mut registry);
+    let settings = serde_json::from_value(json!({"url":url}))?;
+    Library::register(&db, Some(settings), None, &metrics, &mut scheduler).await?;
+    let listener = tokio::spawn({
+        let db = db.clone();
+        async move { listen(&db).await }
+    });
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        while db.jellyfin_item(TitleId::Media(id)).await?.is_some() {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        Ok::<(), sqlx::Error>(())
+    })
+    .await??;
+    listener.abort();
+    assert!(
+        db.upcoming_jobs(10)
+            .await?
+            .iter()
+            .any(|j| j.kind == "acquisition" && j.scope == "watch")
+    );
+    Ok(())
+}
