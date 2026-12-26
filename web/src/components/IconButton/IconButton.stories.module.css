@@ -1,0 +1,12 @@
+.sample {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(6px, 2vw, 14px);
+}
+.sample[data-option="1"] {
+  --icon-radius: 14px;
+}
+.sample[data-option="2"] {
+  --icon-surface: transparent;
+  --icon-border: transparent;
+}

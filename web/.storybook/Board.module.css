@@ -39,6 +39,8 @@
 @media (max-width: 550px) {
   .row {
     padding: 22px 0;
+    flex-direction: column;
+    align-items: flex-start;
     gap: 14px;
   }
 }
