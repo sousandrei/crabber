@@ -8,6 +8,7 @@ If requirements conflict, a decision is missing or a different approach seems be
 
 ## Development
 
+- Use the Impeccable skill when building or refining every frontend component.
 - Read [CONTRIBUTING.md](CONTRIBUTING.md). Keep changes scoped to the requested behavior.
 - Use Conventional Commits. Split work into small, incremental commits, each covering one independently reviewable change. Keep related tests and dependency updates with the code they support. Verify each commit builds and passes its checks.
 - Always add dependencies with `cargo add` and the required feature flags. Let Cargo resolve the latest compatible versions. Never type dependency versions from memory. Run `task deps` when changing dependencies.
