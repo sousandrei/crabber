@@ -26,6 +26,30 @@ struct Current {
 }
 
 impl Client {
+    /// Confirm an observed stall or completed download before replacing it.
+    /// # Errors
+    /// Invalid selector or client communication failure.
+    pub async fn unchanged(
+        &self,
+        hash: &str,
+        destination: Destination<'_>,
+        complete: bool,
+        left: u64,
+    ) -> Result<bool, Error> {
+        let Some(current) = self.lookup_one::<Current>(hash).await? else {
+            return Ok(false);
+        };
+        let t = current.torrent;
+        Ok(t.hash == hash
+            && t.matches_destination(&destination)
+            && current.amount_left == left
+            && if complete {
+                t.state.ends_with("UP")
+            } else {
+                t.active_download() && (left > 0 || t.fetching_metadata())
+            })
+    }
+
     /// Ask trackers for peers only if a fresh read confirms the observed transfer.
     /// A pause, move, removal or change in remaining bytes invalidates the attempt.
     ///
