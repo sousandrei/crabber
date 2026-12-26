@@ -27,8 +27,8 @@ function Sample({ name, letter }: { name: string; letter: string }) {
           <Download aria-hidden />
           Download
         </Button>
-        <Button variant="secondary">
-          <Play aria-hidden />
+        <Button variant="success">
+          <Play aria-hidden fill="currentColor" />
           Watch
         </Button>
         <Button variant="danger">
@@ -50,7 +50,6 @@ export const Compare: Story = {
       <h1>Buttons</h1>
       <Sample letter="A" name="Soft corners" />
       <Sample letter="B" name="Pill" />
-      <Sample letter="C" name="High contrast" />
       <p>Click Download to preview the pending state. No media will change.</p>
     </main>
   ),
@@ -58,7 +57,9 @@ export const Compare: Story = {
 
 export const Playground: Story = {
   args: { variant: "primary", children: "Download", pending: false, disabled: false },
-  argTypes: { variant: { control: "inline-radio", options: ["primary", "secondary", "danger"] } },
+  argTypes: {
+    variant: { control: "inline-radio", options: ["primary", "secondary", "success", "danger"] },
+  },
   decorators: [
     (Story) => (
       <div style={{ padding: 32 }}>

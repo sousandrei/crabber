@@ -21,6 +21,10 @@
   color: var(--ink);
   border-color: var(--line);
 }
+.button[data-variant="success"] {
+  background: var(--success);
+  color: var(--on-success);
+}
 .button[data-variant="danger"] {
   background: light-dark(#fff3f2, #451922);
   color: light-dark(#a21630, #ffadb7);

@@ -44,11 +44,6 @@
   --primary-fill: light-dark(#ab3616, #ff9269);
   --primary-ink: light-dark(#fff, #28140d);
 }
-.row[data-option="C"] {
-  --button-radius: 9px;
-  --primary-fill: var(--ink);
-  --primary-ink: var(--paper);
-}
 .board p {
   border-top: 1px solid var(--line);
   padding-top: 24px;

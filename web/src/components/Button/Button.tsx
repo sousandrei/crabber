@@ -3,7 +3,7 @@ import { LoaderCircle } from "lucide-react";
 import styles from "./Button.module.css";
 
 type ButtonProps = Omit<BaseButton.Props, "className" | "render" | "nativeButton"> & {
-  variant?: "primary" | "secondary" | "danger";
+  variant?: "primary" | "secondary" | "success" | "danger";
   pending?: boolean;
 };
 
