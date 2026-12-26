@@ -150,3 +150,56 @@ async fn scoped_refresh_after_restart_selects_only_new_episode_and_keeps_prefere
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn overlapping_series_and_season_share_refresh_and_respect_manual_removal()
+-> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let db = Arc::new(Database::open(&dir.path().join("db")).await?);
+    let initial = db.import_series(show(1)).await?.unwrap();
+    let series = initial.title.item;
+    let season = initial.seasons[&1].title.item;
+    let Item::Media(first, _) = initial.seasons[&1].episodes[0].1.item else {
+        unreachable!()
+    };
+    let (_, mut scheduler) = setup(&db, Arc::new(|_| unreachable!()));
+    let service = manager(&db, &mut scheduler, dir.path()).await?;
+    let preferences = Preferences {
+        quality: Quality::FullHd,
+        availability: Availability::AcceptLower,
+        language: None,
+    };
+    for (root, user) in [(series, "series"), (season, "season")] {
+        service
+            .download(root, [first].into(), &preferences, user)
+            .await?;
+    }
+    let updated = db.import_series(show(2)).await?.unwrap();
+    let next = updated.seasons[&1].episodes[1].1.item;
+    let new_season = updated.seasons[&2].episodes[0].1.item;
+    for (item, user) in [(next, "season"), (new_season, "series")] {
+        let intent = db.addition(&item.id().to_string()).await?.unwrap();
+        assert_eq!(intent.requested_by, user);
+    }
+    let Item::Media(second, _) = next else {
+        unreachable!()
+    };
+    let jobs = service
+        .download(next, [second].into(), &preferences, "manual")
+        .await?;
+    assert!(service.cancel(&jobs[0]).await?);
+    db.import_series(show(2)).await?;
+    assert!(db.addition(&second.to_string()).await?.is_none());
+    assert!(db.selection(second).await?.is_none());
+
+    assert!(db.stop_additions(&season.id().to_string()).await?);
+    let jobs = db.upcoming_jobs(20).await?;
+    assert_eq!(
+        jobs.iter().filter(|j| j.kind == "series_refresh").count(),
+        1
+    );
+    assert!(db.stop_additions(&series.id().to_string()).await?);
+    assert!(db.addition(&new_season.id().to_string()).await?.is_none());
+    assert!(db.selection(first).await?.is_some());
+    Ok(())
+}
