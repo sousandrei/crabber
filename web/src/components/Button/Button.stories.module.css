@@ -29,7 +29,7 @@
   font-weight: 550;
   font-size: 1.125rem;
 }
-.filters {
+.secondary {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;

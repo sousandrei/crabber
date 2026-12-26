@@ -38,29 +38,6 @@ function Sample({ disabled = false }: { disabled?: boolean }) {
   );
 }
 
-function Filters() {
-  const [selected, setSelected] = useState("All");
-
-  return (
-    <section className={styles.row}>
-      <h2>Filters</h2>
-      <div className={styles.filters}>
-        {["All", "Movies", "Series"].map((item) => (
-          <Button
-            key={item}
-            size="compact"
-            variant={selected === item ? "primary" : "secondary"}
-            aria-pressed={selected === item}
-            onClick={() => setSelected(item)}
-          >
-            {item}
-          </Button>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 export const Overview: Story = {
   render: () => (
     <main className={styles.board}>
@@ -70,7 +47,13 @@ export const Overview: Story = {
       </header>
       <h1>Buttons</h1>
       <Sample />
-      <Filters />
+      <section className={styles.row}>
+        <h2>Secondary</h2>
+        <div className={styles.secondary}>
+          <Button variant="secondary">Cancel</Button>
+          <Button variant="secondary">View details</Button>
+        </div>
+      </section>
       <Sample disabled />
       <p>Click Download to preview the pending state. No media will change.</p>
     </main>
@@ -80,13 +63,11 @@ export const Overview: Story = {
 export const Playground: Story = {
   args: {
     variant: "primary",
-    size: "standard",
     children: "Download",
     pending: false,
     disabled: false,
   },
   argTypes: {
-    size: { control: "inline-radio", options: ["standard", "compact"] },
     variant: { control: "inline-radio", options: ["primary", "secondary", "success", "danger"] },
   },
   decorators: [

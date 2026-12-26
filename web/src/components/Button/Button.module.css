@@ -16,17 +16,12 @@
     filter 140ms,
     transform 140ms;
 }
-.button[data-size="compact"] {
+.button[data-variant="secondary"] {
   min-height: 36px;
   padding: 0 16px;
   border-radius: 100px;
   font-size: 0.875rem;
-}
-.button[data-size="compact"][data-variant="primary"] {
-  background: light-dark(#ab3616, #ff9269);
-  color: light-dark(#fff, #28140d);
-}
-.button[data-variant="secondary"] {
+
   background: light-dark(#fff9, #fff1);
   color: var(--ink);
   border-color: var(--line);
@@ -62,7 +57,7 @@
   gap: 9px;
   padding-block: 10px;
 }
-.button[data-size="compact"] .label {
+.button[data-variant="secondary"] .label {
   padding-block: 6px;
 }
 .button svg {

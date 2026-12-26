@@ -4,13 +4,11 @@ import styles from "./Button.module.css";
 
 type ButtonProps = Omit<BaseButton.Props, "className" | "render" | "nativeButton"> & {
   variant?: "primary" | "secondary" | "success" | "danger";
-  size?: "standard" | "compact";
   pending?: boolean;
 };
 
 export function Button({
   variant = "primary",
-  size = "standard",
   pending = false,
   disabled,
   children,
@@ -21,7 +19,6 @@ export function Button({
       {...props}
       className={styles.button}
       data-variant={variant}
-      data-size={size}
       disabled={disabled || pending}
       focusableWhenDisabled={pending && !disabled}
       aria-busy={pending}
