@@ -1,0 +1,143 @@
+.field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  --error: light-dark(#a21630, #ffadb7);
+}
+.label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.frame {
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-height: 48px;
+  box-sizing: border-box;
+  border: 1px solid var(--field-line, var(--line));
+  border-radius: var(--field-radius, 14px);
+  background: var(--field-surface, light-dark(#fffcf599, #fff1));
+  color: var(--muted);
+  box-shadow: var(--field-shadow, none);
+  cursor: text;
+}
+.frame > svg {
+  position: absolute;
+  inset-inline-start: 16px;
+  pointer-events: none;
+}
+.frame svg {
+  flex-shrink: 0;
+  stroke-width: 1.8;
+}
+.input {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 16px;
+  background: none;
+  border: 0;
+  outline: none;
+  font: inherit;
+  color: var(--ink);
+}
+.frame > svg + .input {
+  padding-inline-start: 46px;
+}
+.input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.input::-webkit-search-cancel-button {
+  appearance: none;
+}
+.field[data-disabled] {
+  opacity: 0.55;
+}
+.field[data-disabled] :is(.frame, .input) {
+  cursor: not-allowed;
+}
+@media (hover: hover) {
+  .frame:where(:not(:has(:disabled))):hover {
+    border-color: color-mix(in srgb, var(--ink) 45%, transparent);
+    color: var(--ink);
+  }
+}
+.frame:focus-within {
+  color: var(--accent);
+  border-color: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent);
+}
+.field[data-invalid] .frame {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+.hint,
+.error {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--error);
+}
+.error svg {
+  flex-shrink: 0;
+}
+.search {
+  padding-inline-end: 3px;
+}
+.search button {
+  flex-shrink: 0;
+}
+.search kbd {
+  flex-shrink: 0;
+  font: inherit;
+  font-size: 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  min-width: 24px;
+  text-align: center;
+  margin-inline-end: 10px;
+}
+.search:focus-within kbd {
+  visibility: hidden;
+}
+@media (pointer: coarse), (max-width: 380px) {
+  .search kbd {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .frame {
+    transition:
+      color 150ms,
+      border-color 150ms,
+      box-shadow 180ms;
+  }
+  .frame > svg {
+    transition: transform 180ms;
+  }
+  .frame:focus-within > svg {
+    transform: scale(1.09);
+  }
+  .error,
+  .search button {
+    animation: appear 140ms ease-out;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+@media (forced-colors: active) {
+  .frame:focus-within {
+    outline: 2px solid Highlight;
+  }
+}
