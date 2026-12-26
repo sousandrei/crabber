@@ -1,3 +1,4 @@
+mod library;
 mod ongoing;
 mod recovery;
 mod retention;

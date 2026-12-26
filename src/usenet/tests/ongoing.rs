@@ -99,6 +99,7 @@ pub(super) async fn pack(path: &std::path::Path) -> anyhow::Result<()> {
     let db = Arc::new(Database::open(path).await?);
     let ids = [episode(&db).await?, episode(&db).await?];
     let (mut scheduler, manager) = live_client(&db).await?;
+    super::library::register(&manager, &mut scheduler).await?;
     let nzb = std::fs::read_to_string(std::env::var("SAB_TEST_NZB")?)?
         .replace("fixture@test", "pack@test");
     let (source, _) =
@@ -118,11 +119,15 @@ pub(super) async fn pack(path: &std::path::Path) -> anyhow::Result<()> {
     assert_eq!(completed(&db, ids[0]).await?, job);
     let folder = manager.folder().join(format!("crabber-{job}"));
     let files = ["Fixture.S01E01.mkv", "Fixture.S01E02.mkv"].map(|name| folder.join(name));
-    assert!(files.iter().all(|p| p.exists()));
+    for (file, byte) in files.iter().zip(*b"AB") {
+        assert_eq!(std::fs::read(file)?, vec![byte; 16384]);
+    }
+    super::library::verify(&db, &ids, true).await?;
 
     rpc::remove(&client, &job, &ids).await?;
     removed(&db, &job).await?;
     assert!(files.iter().all(|p| !p.exists()));
+    super::library::verify(&db, &ids, false).await?;
     for id in ids {
         assert!(db.selection(id).await?.is_none());
     }
