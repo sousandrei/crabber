@@ -84,6 +84,9 @@ impl Deployment {
                         | "logging.level"
                         | "logging.format"
                         | "logging.color"
+                        | "qbittorrent.seeding.ratio"
+                        | "qbittorrent.seeding.minutes"
+                        | "qbittorrent.seeding.inactive"
                 ),
                 "unsupported shared setting in database"
             );

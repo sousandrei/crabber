@@ -1,4 +1,4 @@
-use qbittorrent::{Client, Credentials};
+use qbittorrent::{Client, Credentials, Seeding};
 use serde::{Deserialize, Deserializer, de};
 
 #[derive(Deserialize)]
@@ -12,6 +12,45 @@ pub(crate) struct Settings {
     username: Option<String>,
     #[serde(default, deserialize_with = "optional_text")]
     password: Option<String>,
+    #[serde(default, deserialize_with = "seeding")]
+    pub(crate) seeding: Seeding,
+}
+
+// Keep YAML numbers strict while allowing string values from the environment.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Number<T> {
+    Numeric(T),
+    Text(String),
+}
+
+impl<T: std::str::FromStr> Number<T> {
+    fn parse<E: de::Error>(self) -> Result<T, E> {
+        match self {
+            Self::Numeric(value) => Ok(value),
+            Self::Text(value) => value
+                .parse()
+                .map_err(|_| E::custom("invalid seeding limit")),
+        }
+    }
+}
+
+fn seeding<'de, D: Deserializer<'de>>(input: D) -> Result<Seeding, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Limits {
+        ratio: Option<Number<f64>>,
+        minutes: Option<Number<i32>>,
+        inactive: Option<Number<i32>>,
+    }
+
+    let limits = Limits::deserialize(input)?;
+    Seeding::new(
+        limits.ratio.map(Number::parse).transpose()?,
+        limits.minutes.map(Number::parse).transpose()?,
+        limits.inactive.map(Number::parse).transpose()?,
+    )
+    .map_err(de::Error::custom)
 }
 
 fn optional_text<'de, D: Deserializer<'de>>(input: D) -> Result<Option<String>, D::Error> {
@@ -32,6 +71,6 @@ impl Settings {
             (None, Some(username), Some(password)) => Credentials::Password { username, password },
             _ => return Err(qbittorrent::Error::Credentials),
         };
-        Client::new(&self.url, credentials, metrics)
+        Ok(Client::new(&self.url, credentials, metrics)?.with_seeding(self.seeding))
     }
 }

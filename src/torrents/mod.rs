@@ -46,6 +46,7 @@ pub enum Error {
 /// One torrent is one removal unit, even when it contains several wanted episodes.
 pub struct Plan {
     selection: Selection,
+    source_limits: qbittorrent::Seeding,
     folder: &'static str,
     titles: BTreeMap<usize, MediaId>,
 }
@@ -68,9 +69,16 @@ impl Plan {
         };
         Ok(Self {
             selection: metadata.select(&indices)?,
+            source_limits: qbittorrent::Seeding::default(),
             folder,
             titles,
         })
+    }
+
+    #[must_use]
+    pub fn with_source_limits(mut self, limits: qbittorrent::Seeding) -> Self {
+        self.source_limits = limits;
+        self
     }
 
     #[must_use]

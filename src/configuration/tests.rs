@@ -151,6 +151,46 @@ fn qbittorrent_is_optional_and_accepts_one_credential_method() -> Result<()> {
 }
 
 #[test]
+fn seeding_limits_merge_by_field_without_truncating_invalid_values() -> Result<()> {
+    let yaml = "qbittorrent:\n  url: http://localhost:8080\n  key: fixture\n  seeding:";
+    let file = tempfile::NamedTempFile::new()?;
+    fs::write(
+        file.path(),
+        format!("{yaml}\n    ratio: 1.5\n    minutes: 90"),
+    )?;
+    let mut vars = config::Map::new();
+    vars.insert("CRABBER_QBITTORRENT_SEEDING_MINUTES".into(), "0".into());
+    let env = Environment::default().source(Some(vars));
+
+    let settings =
+        Deployment::from_sources(Some(file.path()), env)?.resolve(vec![SharedSetting {
+            name: "qbittorrent.seeding.inactive".into(),
+            value: "30".into(),
+        }])?;
+    assert_eq!(
+        settings.qbittorrent.unwrap().seeding,
+        qbittorrent::Seeding::new(Some(1.5), Some(0), Some(30))?
+    );
+
+    for bad in [
+        "ratio: -1",
+        "minutes: 1.5",
+        "inactive: 2147483648",
+        "ratio: true",
+    ] {
+        assert!(load(&format!("{yaml}\n    {bad}"), &[]).is_err(), "{bad}");
+    }
+    assert!(
+        load(
+            yaml.trim_end_matches("\n  seeding:"),
+            &[("CRABBER_QBITTORRENT_SEEDING_RATIO", "NaN")]
+        )
+        .is_err()
+    );
+    Ok(())
+}
+
+#[test]
 fn tmdb_key_is_optional_and_invalid_values_stay_private() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("config.yaml");

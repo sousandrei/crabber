@@ -40,6 +40,7 @@ impl Manager {
             async move {
                 if let Some(client) = client {
                     if hash.is_empty() {
+                        warn_about_file_removal(&client).await;
                         clean_tags(&db, &client).await?;
                     } else {
                         reconcile(&db, &client, &hash).await?;
@@ -92,8 +93,11 @@ impl Manager {
             return Err(Error::Reserved);
         }
 
-        let result = self
-            .client
+        let client = self.client.clone().with_seeding(plan.source_limits);
+        if plan.source_limits != qbittorrent::Seeding::default() {
+            warn_about_file_removal(&client).await;
+        }
+        let result = client
             .submit_stopped(plan.selection, destination(&job))
             .await;
         match result {
@@ -154,6 +158,16 @@ pub(super) fn destination(job: &Job) -> Destination<'_> {
     Destination {
         incomplete: &job.incomplete,
         completed: &job.completed,
+    }
+}
+
+async fn warn_about_file_removal(client: &Client) {
+    match client.removes_files_at_limit().await {
+        Ok(true) => tracing::warn!(
+            "qBittorrent can delete wanted files at a seeding limit. Check its share limit action."
+        ),
+        Ok(false) => {}
+        Err(error) => tracing::warn!(%error, "could not check qBittorrent's share limit action"),
     }
 }
 
