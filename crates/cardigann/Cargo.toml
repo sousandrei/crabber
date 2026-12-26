@@ -1,0 +1,17 @@
+[package]
+name = "cardigann"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+crabber-http.workspace = true
+
+scraper = "0.29.0"
+serde_yaml_ng = "0.10.0"
+url.workspace = true
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
+
+thiserror.workspace = true
+
+[lints]
+workspace = true
