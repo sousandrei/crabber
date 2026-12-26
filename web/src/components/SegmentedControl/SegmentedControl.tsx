@@ -1,5 +1,6 @@
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
+import type { CSSProperties } from "react";
 import styles from "./SegmentedControl.module.css";
 
 type SegmentedControlProps<Value extends string> = {
@@ -15,11 +16,19 @@ export function SegmentedControl<Value extends string>({
   value,
   onValueChange,
 }: SegmentedControlProps<Value>) {
+  const selected = options.findIndex((option) => option.value === value);
+  const indicator = {
+    "--count": options.length,
+    "--selected": selected,
+  } as CSSProperties;
+
   return (
     <RadioGroup<Value>
       aria-label={label}
       aria-orientation="horizontal"
       className={styles.group}
+      style={indicator}
+      data-selected={selected >= 0}
       value={value}
       onValueChange={onValueChange}
     >
