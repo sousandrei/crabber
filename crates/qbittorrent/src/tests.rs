@@ -1,5 +1,44 @@
 mod transfers;
 
+#[tokio::test]
+async fn incremental_sync_retains_unchanged_fields_until_removed_or_reset() {
+    let app = Router::new().route(
+        "/proxy/api/v2/sync/maindata",
+        get(async |uri: axum::http::Uri| match uri.query().unwrap() {
+            "rid=0" => {
+                r#"{"rid":7,"full_update":true,"torrents":{"a":{
+                "state":"downloading","size":100,"amount_left":80,"progress":0.2,
+                "save_path":"/done","download_path":"/tmp","auto_tmm":false,
+                "tags":"crabber","eta":20,"dlspeed":4}}}"#
+            }
+            "rid=7" => r#"{"rid":8,"torrents":{"a":{"progress":0.5,"amount_left":50}}}"#,
+            "rid=8" => r#"{"rid":9,"torrents_removed":["a"]}"#,
+            "rid=9" => r#"{"rid":10,"full_update":true}"#,
+            _ => unreachable!(),
+        }),
+    );
+    let client = serve(app, Credentials::ApiKey("fixture".into())).await;
+    let first = client.sync(0).await.unwrap();
+    let before = first.resolve("a", None).unwrap().unwrap();
+    let delta = client.sync(first.rid).await.unwrap();
+    assert!(delta.resolve("a", None).is_err());
+    let after = delta.resolve("a", Some(&before)).unwrap().unwrap();
+    assert_eq!(after.torrent, before.torrent);
+    assert_eq!(after.amount_left, 50);
+
+    for rid in [8, 9] {
+        assert_eq!(
+            client
+                .sync(rid)
+                .await
+                .unwrap()
+                .resolve("a", Some(&after))
+                .unwrap(),
+            None
+        );
+    }
+}
+
 use super::*;
 use axum::{
     Router,

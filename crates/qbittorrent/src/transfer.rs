@@ -63,15 +63,15 @@ struct AddResponse {
     pending_count: u32,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq)]
 pub struct Torrent {
     pub hash: String,
     pub state: String,
     #[serde(default)]
     pub(crate) tags: String,
-    save_path: String,
-    download_path: String,
-    auto_tmm: bool,
+    pub(crate) save_path: String,
+    pub(crate) download_path: String,
+    pub(crate) auto_tmm: bool,
 }
 
 impl Torrent {
