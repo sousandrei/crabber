@@ -46,6 +46,10 @@ impl Provider {
         let (protocol, backend) = match config.kind {
             Kind::Cardigann => {
                 let def = catalog.get(&id).ok_or(Error::Unsupported)?;
+                let limits = Limits {
+                    spacing: limits.spacing.max(def.delay),
+                    ..limits
+                };
                 let client = cardigann::Client::new(
                     def,
                     endpoint.unwrap_or(&def.homepage),
