@@ -5,7 +5,9 @@ import { Board, Row } from "../../../.storybook/Board";
 import { Button } from "./Button";
 import styles from "./Button.stories.module.css";
 
-const meta = { title: "Components/Button", component: Button } satisfies Meta<typeof Button>;
+const meta = { title: "Components/Actions/Button", component: Button } satisfies Meta<
+  typeof Button
+>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

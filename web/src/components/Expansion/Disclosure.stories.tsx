@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { Board, Row } from "../../../.storybook/Board";
 import { Progress } from "../Progress/Progress";
 import { Disclosure } from "./Disclosure";
-export default { title: "Components/Disclosure", component: Disclosure } satisfies Meta<
+export default { title: "Components/Layout/Disclosure", component: Disclosure } satisfies Meta<
   typeof Disclosure
 >;
 export const Overview: StoryObj = {

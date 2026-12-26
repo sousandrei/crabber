@@ -9,7 +9,9 @@ import { Skeleton } from "../Skeleton/Skeleton";
 import { Popover } from "./Popover";
 import styles from "./Popover.stories.module.css";
 
-export default { title: "Components/Popover", component: Popover } satisfies Meta<typeof Popover>;
+export default { title: "Components/Overlays/Popover", component: Popover } satisfies Meta<
+  typeof Popover
+>;
 
 const downloads = [
   { name: "Dune", detail: "Movie · 4K", start: 72 },

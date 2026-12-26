@@ -5,7 +5,7 @@ import { Board, Row } from "../../../.storybook/Board";
 import { Button } from "../Button/Button";
 import { AlertDialog } from "./AlertDialog";
 import styles from "./Overlay.stories.module.css";
-export default { title: "Components/Alert Dialog", component: AlertDialog } satisfies Meta<
+export default { title: "Components/Overlays/Alert Dialog", component: AlertDialog } satisfies Meta<
   typeof AlertDialog
 >;
 function Examples() {

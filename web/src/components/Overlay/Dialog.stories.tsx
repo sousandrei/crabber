@@ -3,7 +3,9 @@ import { useState } from "react";
 import { Board, Row } from "../../../.storybook/Board";
 import { Dialog } from "./Dialog";
 import { DownloadOptions } from "./DownloadOptions.example";
-export default { title: "Components/Dialog", component: Dialog } satisfies Meta<typeof Dialog>;
+export default { title: "Components/Overlays/Dialog", component: Dialog } satisfies Meta<
+  typeof Dialog
+>;
 function Examples() {
   const [message, setMessage] = useState("Preview only. No files will be downloaded or deleted.");
   return (

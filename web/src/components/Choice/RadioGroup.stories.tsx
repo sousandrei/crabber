@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Board, Row } from "../../../.storybook/Board";
 import styles from "./Choice.stories.module.css";
 import { RadioGroup } from "./RadioGroup";
-export default { title: "Components/Radio Group", component: RadioGroup } satisfies Meta<
+export default { title: "Components/Inputs/Radio Group", component: RadioGroup } satisfies Meta<
   typeof RadioGroup
 >;
 const policies = [

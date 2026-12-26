@@ -5,7 +5,9 @@ import { Skeleton } from "../Skeleton/Skeleton";
 import { Artwork } from "./Artwork";
 import styles from "./Artwork.stories.module.css";
 
-export default { title: "Components/Artwork", component: Artwork } satisfies Meta<typeof Artwork>;
+export default { title: "Components/Media/Artwork", component: Artwork } satisfies Meta<
+  typeof Artwork
+>;
 export const Overview: StoryObj = {
   render: () => (
     <Board title="Artwork">

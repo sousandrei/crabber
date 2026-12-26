@@ -3,7 +3,9 @@ import { ArrowDownToLine, Check, CircleAlert, Clock, HardDrive } from "lucide-re
 import { Board, Row } from "../../../.storybook/Board";
 import styles from "../Feedback.stories.module.css";
 import { Badge } from "./Badge";
-export default { title: "Components/Badge", component: Badge } satisfies Meta<typeof Badge>;
+export default { title: "Components/Feedback/Badge", component: Badge } satisfies Meta<
+  typeof Badge
+>;
 export const Overview: StoryObj = {
   render: () => (
     <Board title="Badge">

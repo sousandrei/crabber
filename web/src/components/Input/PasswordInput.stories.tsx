@@ -3,9 +3,10 @@ import { Board, Row } from "../../../.storybook/Board";
 import styles from "./Input.stories.module.css";
 import { PasswordInput } from "./PasswordInput";
 
-export default { title: "Components/Password Input", component: PasswordInput } satisfies Meta<
-  typeof PasswordInput
->;
+export default {
+  title: "Components/Inputs/Password Input",
+  component: PasswordInput,
+} satisfies Meta<typeof PasswordInput>;
 export const Overview: StoryObj = {
   render: () => (
     <Board title="Password input">

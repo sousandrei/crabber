@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { Board, Row } from "../../../.storybook/Board";
 import { Accordion } from "./Accordion";
-export default { title: "Components/Accordion", component: Accordion } satisfies Meta<
+export default { title: "Components/Layout/Accordion", component: Accordion } satisfies Meta<
   typeof Accordion
 >;
 export const Overview: StoryObj = {

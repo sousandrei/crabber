@@ -4,7 +4,7 @@ import { Button } from "../Button/Button";
 import { ToastProvider, useToast } from "./Toast";
 import styles from "./Toast.stories.module.css";
 
-export default { title: "Components/Toast", component: ToastProvider } satisfies Meta<
+export default { title: "Components/Feedback/Toast", component: ToastProvider } satisfies Meta<
   typeof ToastProvider
 >;
 

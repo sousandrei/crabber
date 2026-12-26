@@ -4,7 +4,7 @@ import { Board } from "../../../.storybook/Board";
 import { MediaCard } from "./MediaCard";
 import styles from "./MediaCard.stories.module.css";
 
-export default { title: "Components/Media Card", component: MediaCard } satisfies Meta<
+export default { title: "Patterns/Media/Media Card", component: MediaCard } satisfies Meta<
   typeof MediaCard
 >;
 

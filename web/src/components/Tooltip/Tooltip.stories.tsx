@@ -6,7 +6,9 @@ import { IconButton } from "../IconButton/IconButton";
 import { Tooltip, TooltipGroup } from "./Tooltip";
 import styles from "./Tooltip.stories.module.css";
 
-export default { title: "Components/Tooltip", component: Tooltip } satisfies Meta<typeof Tooltip>;
+export default { title: "Components/Overlays/Tooltip", component: Tooltip } satisfies Meta<
+  typeof Tooltip
+>;
 
 const titles = ["Arrival", "Dune", "The Bear"];
 

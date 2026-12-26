@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Board, Row } from "../../../.storybook/Board";
 import { Checkbox } from "./Checkbox";
 import styles from "./Choice.stories.module.css";
-export default { title: "Components/Checkbox", component: Checkbox } satisfies Meta<
+export default { title: "Components/Inputs/Checkbox", component: Checkbox } satisfies Meta<
   typeof Checkbox
 >;
 const seasons = [1, 2, 3];

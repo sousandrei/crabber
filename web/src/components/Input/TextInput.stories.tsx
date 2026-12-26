@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Board, Row } from "../../../.storybook/Board";
 import styles from "./Input.stories.module.css";
 import { TextInput } from "./TextInput";
-export default { title: "Components/Text Input", component: TextInput } satisfies Meta<
+export default { title: "Components/Inputs/Text Input", component: TextInput } satisfies Meta<
   typeof TextInput
 >;
 export const Overview: StoryObj = {

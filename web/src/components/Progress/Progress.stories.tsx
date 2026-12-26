@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { Board, Row } from "../../../.storybook/Board";
 import styles from "../Feedback.stories.module.css";
 import { Progress } from "./Progress";
-export default { title: "Components/Progress", component: Progress } satisfies Meta<
+export default { title: "Components/Feedback/Progress", component: Progress } satisfies Meta<
   typeof Progress
 >;
 export const Overview: StoryObj = {

@@ -5,7 +5,7 @@ import { Board, Row } from "../../../.storybook/Board";
 import { IconButton } from "./IconButton";
 import styles from "./IconButton.stories.module.css";
 
-const meta = { title: "Components/Icon Button", component: IconButton } satisfies Meta<
+const meta = { title: "Components/Actions/Icon Button", component: IconButton } satisfies Meta<
   typeof IconButton
 >;
 export default meta;

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Board, Row } from "../../../.storybook/Board";
 import styles from "./Input.stories.module.css";
 import { SearchInput } from "./SearchInput";
-export default { title: "Components/Search Input", component: SearchInput } satisfies Meta<
+export default { title: "Components/Inputs/Search Input", component: SearchInput } satisfies Meta<
   typeof SearchInput
 >;
 const titles = ["Dune", "Dune: Part Two", "The Bear", "The Last of Us", "Severance", "The Studio"];

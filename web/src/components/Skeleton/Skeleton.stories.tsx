@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { Board, Row } from "../../../.storybook/Board";
 import styles from "../Feedback.stories.module.css";
 import { Skeleton } from "./Skeleton";
-export default { title: "Components/Skeleton", component: Skeleton } satisfies Meta<
+export default { title: "Components/Feedback/Skeleton", component: Skeleton } satisfies Meta<
   typeof Skeleton
 >;
 export const Overview: StoryObj = {

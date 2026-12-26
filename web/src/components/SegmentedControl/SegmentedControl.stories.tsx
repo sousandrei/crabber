@@ -3,9 +3,10 @@ import { useState } from "react";
 import { Board, Row } from "../../../.storybook/Board";
 import { SegmentedControl } from "./SegmentedControl";
 
-const meta = { title: "Components/Segmented Control", component: SegmentedControl } satisfies Meta<
-  typeof SegmentedControl
->;
+const meta = {
+  title: "Components/Inputs/Segmented Control",
+  component: SegmentedControl,
+} satisfies Meta<typeof SegmentedControl>;
 export default meta;
 
 function Examples() {

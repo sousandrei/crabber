@@ -5,9 +5,10 @@ import { Board } from "../../../.storybook/Board";
 import { DropdownMenu } from "./DropdownMenu";
 import styles from "./DropdownMenu.stories.module.css";
 
-export default { title: "Components/Dropdown Menu", component: DropdownMenu } satisfies Meta<
-  typeof DropdownMenu
->;
+export default {
+  title: "Components/Navigation/Dropdown Menu",
+  component: DropdownMenu,
+} satisfies Meta<typeof DropdownMenu>;
 
 function Movies() {
   const [message, setMessage] = useState(

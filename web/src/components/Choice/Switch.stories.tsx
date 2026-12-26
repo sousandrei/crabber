@@ -3,7 +3,9 @@ import { useState } from "react";
 import { Board, Row } from "../../../.storybook/Board";
 import styles from "./Choice.stories.module.css";
 import { Switch } from "./Switch";
-export default { title: "Components/Switch", component: Switch } satisfies Meta<typeof Switch>;
+export default { title: "Components/Inputs/Switch", component: Switch } satisfies Meta<
+  typeof Switch
+>;
 function Override() {
   const [keep, setKeep] = useState(false);
   return (

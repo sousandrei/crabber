@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { Board, Row } from "../../../.storybook/Board";
 import { Tabs } from "./Tabs";
-export default { title: "Components/Tabs", component: Tabs } satisfies Meta<typeof Tabs>;
+export default { title: "Components/Navigation/Tabs", component: Tabs } satisfies Meta<typeof Tabs>;
 export const Overview: StoryObj = {
   render: () => (
     <Board title="Tabs">
