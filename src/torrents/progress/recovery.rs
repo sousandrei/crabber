@@ -74,9 +74,15 @@ impl Tracker {
                 && let Some(title) = transfer.titles.first()
                 && let Some(id) = self.db.request_for(*title).await?
             {
-                self.acquisitions
-                    .schedule(&id, time::OffsetDateTime::now_utc(), None)
-                    .await?;
+                if completed {
+                    self.acquisitions
+                        .schedule(&id, time::OffsetDateTime::now_utc(), None)
+                        .await?;
+                } else {
+                    // Restoring an idle clock after restart or an outage can
+                    // report the same stall again. Keep its search backoff.
+                    self.acquisitions.enqueue(&id).await?;
+                }
             }
             let due = transfer.clock.due(p);
             transfer.persist(&self.db).await?;
