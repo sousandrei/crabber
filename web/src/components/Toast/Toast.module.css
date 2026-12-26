@@ -1,0 +1,100 @@
+.viewport {
+  --offset: clamp(12px, 3vw, 24px);
+  position: fixed;
+  bottom: calc(var(--offset) + env(safe-area-inset-bottom));
+  right: var(--offset);
+  z-index: 12;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 12px;
+  width: min(24rem, calc(100vw - 2 * var(--offset)));
+  max-height: calc(100dvh - 2 * var(--offset) - env(safe-area-inset-bottom));
+  overflow: auto;
+  padding: 4px;
+  margin: -4px;
+  overscroll-behavior: contain;
+}
+.toast {
+  flex: none;
+  background: var(--popup);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 2px 4px #16090314;
+  border-radius: 16px;
+  transform: translateX(var(--toast-swipe-movement-x, 0px));
+}
+.toast[data-limited] {
+  display: none;
+}
+.toast:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.content {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 12px 12px 12px 18px;
+}
+.icon {
+  margin-top: 11px;
+  color: var(--accent);
+}
+.toast[data-type="success"] .icon {
+  color: var(--success);
+}
+.toast[data-type="warning"] .icon {
+  color: light-dark(#875006, #ffc36d);
+}
+.toast[data-type="error"] .icon {
+  color: var(--danger);
+}
+.message {
+  padding-block: 10px;
+  overflow-wrap: anywhere;
+}
+.title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 630;
+  line-height: 1.45;
+}
+.description {
+  margin: 4px 0 0;
+  line-height: 1.4;
+  font-size: 0.925rem;
+  color: var(--muted);
+}
+.message button {
+  margin: 6px 0 -10px -14px;
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    transition:
+      opacity 150ms,
+      transform 190ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .toast[data-swiping] {
+    transition: none;
+  }
+  .toast[data-starting-style] {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  .toast[data-ending-style] {
+    opacity: 0;
+  }
+  .toast[data-ending-style][data-swipe-direction="right"] {
+    transform: translateX(100%);
+  }
+  .toast[data-ending-style][data-swipe-direction="left"] {
+    transform: translateX(-100%);
+  }
+}
+@media (forced-colors: active) {
+  .toast {
+    border: 1px solid CanvasText;
+  }
+}
