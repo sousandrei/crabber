@@ -17,6 +17,8 @@ Crabber gives the download client a destination folder. Jellyfin reads the compl
 
 Before handing a release to a client, compare its estimated space requirement with free space in the destination folder, less outstanding space commitments. Count only space that active jobs still need and that the filesystem has not already allocated. Check and reserve together so simultaneous requests cannot claim the same space. Update estimates as jobs progress and release reservations on completion, cancellation or failure. Reconcile outstanding reservations with client state after restart.
 
+For Usenet, the release size can underestimate [temporary space during SABnzbd unpacking](usenet.md#temporary-space-during-unpacking) when the archive and extracted files share a volume.
+
 If no suitable release fits, hold the download before submission. Show required and available space and offer **Review cleanup**. A 20 GB download with 5 GB available needs at least 15 GB more. Low space alone never authorizes deletion.
 
 Offer watched downloads for early removal, even if their [retention period](retention.md) has time left. Show the affected titles and estimated space recovered. Respect protected items and whole packs. Delete only what the user confirms through the normal removal path. Recheck actual space before submitting the waiting download.

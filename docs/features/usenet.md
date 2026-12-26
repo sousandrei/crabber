@@ -10,6 +10,12 @@ Track the job ID, selected titles and verified output files in SQLite. Use the [
 
 Retry a different release when the client confirms an unrecoverable release failure. Connection errors, unavailable storage and invalid credentials require separate recovery. Respect manual pauses. Removing client history alone leaves the selection and available files intact.
 
+## Temporary space during unpacking
+
+Crabber uses the indexer's reported release size for the [space reservation](file-storage.md#space-before-submission). SABnzbd may retain the archive while writing the extracted files. If its incomplete and complete folders share a volume, both can occupy space there at once. A release that passes the initial space check can still run out of room during unpacking.
+
+In a small synthetic test, the largest sample across both folders contained a 33,014-byte ZIP, 32,768 bytes of extracted video and 2,422 bytes of other files. The total was 68,204 bytes. This measured file lengths, not allocated disk blocks. The overlap varies with the archive and folder placement. The result does not establish a general multiplier for NZB reservations.
+
 ## SABnzbd API
 
 | Operation | [SABnzbd API](https://sabnzbd.org/wiki/advanced/api) |
