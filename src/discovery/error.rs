@@ -1,6 +1,6 @@
 use crate::{
     CatalogError,
-    providers::{anilist, radarr, skyhook, whisparr},
+    providers::{anilist, radarr, skyhook, tmdb, whisparr},
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -47,5 +47,6 @@ macro_rules! provider_error {
 
 provider_error!(radarr);
 provider_error!(skyhook);
+provider_error!(tmdb);
 provider_error!(anilist);
 provider_error!(whisparr);

@@ -167,3 +167,74 @@ async fn rejects_invalid_and_disabled_requests_before_fetch() -> anyhow::Result<
     db.close().await;
     Ok(())
 }
+
+#[tokio::test]
+async fn homepage_uses_only_configured_feeds_and_caches_each_row() -> anyhow::Result<()> {
+    use api::HomepageFeed;
+    let dir = tempfile::tempdir()?;
+    let db = Arc::new(Database::open(&dir.path().join("db")).await?);
+    let calls = Arc::new(AtomicUsize::default());
+    let counted = calls.clone();
+    let (mut service, _) = setup(
+        &db,
+        Arc::new(move |req| {
+            counted.fetch_add(1, Ordering::Relaxed);
+            Box::pin(async move {
+                assert_eq!(req.mode, Mode::General);
+                match (req.source, req.action) {
+                    (Source::Radarr, Action::Trending) | (Source::Tmdb, Action::Homepage(_)) => {
+                        Ok(vec![])
+                    }
+                    _ => panic!("unexpected homepage request"),
+                }
+            })
+        }),
+    );
+    let basic = client(service.clone());
+    let page = basic
+        .get_homepage(api::GetHomepageRequest::default())
+        .await?
+        .into_owned();
+    assert_eq!(page.rows.len(), 1);
+    assert_eq!(
+        page.rows[0].feed.as_known(),
+        Some(api::HomepageFeed::TrendingMovies)
+    );
+
+    service.tmdb_enabled = true;
+    let full = client(service.clone());
+    for _ in 0..2 {
+        let response = full
+            .get_homepage(api::GetHomepageRequest::default())
+            .await?
+            .into_owned();
+        let feeds: Vec<_> = response
+            .rows
+            .iter()
+            .map(|row| row.feed.as_known().unwrap())
+            .collect();
+
+        assert_eq!(
+            feeds,
+            [
+                HomepageFeed::TrendingMovies,
+                HomepageFeed::TrendingSeries,
+                HomepageFeed::UpcomingMovies,
+                HomepageFeed::UpcomingSeries
+            ]
+        );
+    }
+
+    service.set_adult_enabled(true);
+    let adult = full
+        .get_homepage(api::GetHomepageRequest {
+            adult: true,
+            ..Default::default()
+        })
+        .await?
+        .into_owned();
+    assert_eq!(adult.rows, Vec::<api::HomepageRow>::new());
+    assert_eq!(calls.load(Ordering::Relaxed), 5);
+    db.close().await;
+    Ok(())
+}

@@ -17,6 +17,8 @@ use crate::{
 };
 
 pub(super) struct Sources {
+    db: Arc<Database>,
+    tmdb: Option<tmdb::Client>,
     radarr: radarr::Radarr,
     skyhook: skyhook::Skyhook,
     anilist: anilist::AniList,
@@ -28,6 +30,7 @@ impl Sources {
         db: Arc<Database>,
         metrics: &Metrics,
         enabled: &Arc<AtomicBool>,
+        key: Option<tmdb::ApiKey>,
     ) -> anyhow::Result<Self> {
         let limits = Limits::metadata(NonZeroU16::new(4).unwrap(), Duration::from_millis(100));
         // The discovery service checks the global switch on every request,
@@ -38,6 +41,10 @@ impl Sources {
         adult.adult_enabled = enabled.clone();
 
         Ok(Self {
+            db: db.clone(),
+            tmdb: key
+                .map(|key| tmdb::Client::new(key, limits, metrics))
+                .transpose()?,
             radarr: radarr::Radarr::new(db.clone(), limits, metrics)?,
             skyhook: skyhook::Skyhook::new(db, limits, metrics)?,
             anilist: anime,
@@ -50,6 +57,7 @@ impl Sources {
         let mode = req.mode;
         let results = match req.action {
             Action::Search(term) => match source {
+                Source::Tmdb => return Err(Error::Unavailable),
                 Source::Radarr => self.radarr.search(&term, None).await?,
                 Source::Skyhook => self.skyhook.search(&term).await?,
                 Source::AniList => self.anilist.search(&term, mode).await?,
@@ -64,23 +72,26 @@ impl Sources {
                         .await?
                 }
             },
+            Action::Homepage(feed) => {
+                let client = self.tmdb.as_ref().ok_or(Error::Unavailable)?;
+                crate::providers::tmdb::list(&self.db, client, feed).await?
+            }
             Action::Trending if source == Source::Radarr => self.radarr.trending().await?,
             Action::Trending => return Err(Error::Unavailable),
             Action::Details(expected, value) => {
                 let detail = match source {
+                    Source::Tmdb => return Err(Error::Unavailable),
                     Source::Radarr => self.radarr.details(value.parse()?).await?,
                     Source::Skyhook => {
-                        self.skyhook
-                            .details(value.parse()?)
-                            .await?
-                            .map(|entry| match entry {
-                                ProviderResult::Stored(series) => {
-                                    ProviderResult::Stored(series.title)
-                                }
-                                ProviderResult::Ambiguous(title) => {
-                                    ProviderResult::Ambiguous(title)
-                                }
-                            })
+                        let result = if let Some(id) = value.strip_prefix("tmdb:") {
+                            self.skyhook.details_by_tmdb(id.parse()?).await?
+                        } else {
+                            self.skyhook.details(value.parse()?).await?
+                        };
+                        result.map(|entry| match entry {
+                            ProviderResult::Stored(series) => ProviderResult::Stored(series.title),
+                            ProviderResult::Ambiguous(title) => ProviderResult::Ambiguous(title),
+                        })
                     }
                     Source::AniList => self.anilist.details(value.parse()?, mode).await?,
                     Source::WhisparrMovies => {

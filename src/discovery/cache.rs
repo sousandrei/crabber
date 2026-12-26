@@ -84,7 +84,11 @@ impl Cache {
         let lock = self.lock(scope);
         let _guard = lock.lock().await;
         self.authorize(req.mode)?;
-        if !Source::available(req.mode).contains(&req.source) {
+        let allowed = match req.action {
+            super::Action::Homepage(_) => req.mode == Mode::General && req.source == Source::Tmdb,
+            _ => Source::available(req.mode).contains(&req.source),
+        };
+        if !allowed {
             return Err(Error::Unavailable);
         }
         if let Some(snapshot) = self.read(&req, scope).await?

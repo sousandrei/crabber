@@ -21,8 +21,15 @@ fn setup(db: &Arc<Database>, fetch: Arc<Fetch>) -> (Discovery, Scheduler) {
         SchedulerMetrics::register(&mut crate::metrics::registry()),
     );
     let metrics = crabber_http::Metrics::register(&mut crate::metrics::registry());
-    let service =
-        Discovery::with_fetch(db.clone(), &mut runner, fetch, Arc::default(), &metrics).unwrap();
+    let service = Discovery::with_fetch(
+        db.clone(),
+        &mut runner,
+        fetch,
+        Arc::default(),
+        &metrics,
+        false,
+    )
+    .unwrap();
     (service, runner)
 }
 
@@ -242,6 +249,38 @@ async fn catalog_navigation_filters_each_member_and_keeps_episode_numbers() -> a
         service.members(parent, Mode::Adult).await,
         Err(Error::Unavailable)
     ));
+    db.close().await;
+    Ok(())
+}
+
+#[tokio::test]
+async fn homepage_falls_back_to_radarr_without_losing_other_rows() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let db = Arc::new(Database::open(&dir.path().join("db")).await?);
+    let title = movie(&db).await?;
+    let (mut service, _) = setup(
+        &db,
+        Arc::new(move |req| {
+            let title = title.clone();
+            Box::pin(async move {
+                match req.action {
+                    Action::Trending => Ok(vec![ProviderResult::Stored(title)]),
+                    Action::Homepage(tmdb::Feed::TrendingMovies | tmdb::Feed::TrendingSeries) => {
+                        Err(Error::Unavailable)
+                    }
+                    Action::Homepage(_) => Ok(vec![]),
+                    _ => panic!("unexpected request"),
+                }
+            })
+        }),
+    );
+    service.tmdb_enabled = true;
+    let rows = service.homepage(Mode::General).await?;
+    assert_eq!(rows[0].1.items.len(), 1);
+    assert_eq!(rows[0].1.unavailable, [Source::Tmdb]);
+    assert_eq!(rows[1].1.unavailable, [Source::Tmdb]);
+    assert_eq!(rows[2].1.unavailable, Vec::<Source>::new());
+    assert_eq!(rows[3].1.unavailable, Vec::<Source>::new());
     db.close().await;
     Ok(())
 }

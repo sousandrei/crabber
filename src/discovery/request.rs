@@ -7,6 +7,7 @@ use crate::{
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum Source {
+    Tmdb,
     Radarr,
     Skyhook,
     AniList,
@@ -27,6 +28,7 @@ impl Source {
 pub(super) enum Action {
     Search(String),
     Trending,
+    Homepage(tmdb::Feed),
     Details(TitleId, String),
 }
 
@@ -41,7 +43,7 @@ impl Request {
     pub fn fresh(&self, saved: i64, now: i64) -> bool {
         let seconds = match self.action {
             Action::Search(_) => 30 * 60,
-            Action::Trending => 6 * 3600,
+            Action::Trending | Action::Homepage(_) => 6 * 3600,
             Action::Details(..) => 24 * 3600,
         };
         (0..seconds).contains(&now.saturating_sub(saved))

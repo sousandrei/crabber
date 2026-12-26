@@ -140,3 +140,34 @@ fn rejects_invalid_environment_settings() {
         assert!(load("{}", &[var]).is_err(), "{var:?}");
     }
 }
+
+#[test]
+fn tmdb_key_is_optional_and_invalid_values_stay_private() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("config.yaml");
+    fs::write(&path, "tmdb:\n  key: fixture")?;
+    let empty = || Environment::default().source(Some(config::Map::new()));
+    assert!(
+        Deployment::from_sources(None, empty())?
+            .resolve(vec![])?
+            .tmdb
+            .key
+            .is_none()
+    );
+    assert!(
+        Deployment::from_sources(Some(&path), empty())?
+            .resolve(vec![])?
+            .tmdb
+            .key
+            .is_some()
+    );
+
+    let mut vars = config::Map::new();
+    vars.insert("CRABBER_TMDB_KEY".into(), "bad secret".into());
+    let result = Deployment::from_sources(Some(&path), Environment::default().source(Some(vars)));
+    let Err(error) = result else {
+        anyhow::bail!("invalid override accepted")
+    };
+    assert!(!format!("{error:#}").contains("bad secret"));
+    Ok(())
+}

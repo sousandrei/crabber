@@ -51,7 +51,15 @@ impl Discovery {
                 // Episodes and season groups are supplied by the series import.
                 _ => return Ok(local(title)),
             };
-            let Some(value) = external(&title, system) else {
+            let value = external(&title, system).or_else(|| {
+                if source == Source::Skyhook
+                    && !title.external_ids.iter().any(|id| id.system() == "tvdb")
+                {
+                    return external(&title, "tmdb").map(|id| format!("tmdb:{id}"));
+                }
+                None
+            });
+            let Some(value) = value else {
                 return Ok(local(title));
             };
             add(source, value);

@@ -7,6 +7,8 @@ package crabber.v1;
 service DiscoveryService {
   // Search movie, series and anime providers concurrently. Blank queries return no results.
   rpc Search(SearchRequest) returns (SearchResponse);
+  // List configured homepage feeds. General feeds are excluded in adult mode.
+  rpc GetHomepage(GetHomepageRequest) returns (GetHomepageResponse);
   // List trending movies in provider order. Only general mode has a feed.
   rpc GetTrendingMovies(GetTrendingMoviesRequest) returns (GetTrendingMoviesResponse);
   // Open a stored title. Series details populate its seasons and episodes.
@@ -44,6 +46,7 @@ enum DiscoverySource {
   DISCOVERY_SOURCE_ANI_LIST = 3;
   DISCOVERY_SOURCE_WHISPARR_MOVIES = 4;
   DISCOVERY_SOURCE_WHISPARR_SCENES = 5;
+  DISCOVERY_SOURCE_TMDB = 6;
 }
 
 message DiscoveryStatus {
@@ -97,6 +100,28 @@ message SearchRequest {
 message SearchResponse {
   repeated Title titles = 1;
   DiscoveryStatus status = 2;
+}
+
+enum HomepageFeed {
+  HOMEPAGE_FEED_UNSPECIFIED = 0;
+  HOMEPAGE_FEED_TRENDING_MOVIES = 1;
+  HOMEPAGE_FEED_TRENDING_SERIES = 2;
+  HOMEPAGE_FEED_UPCOMING_MOVIES = 3;
+  HOMEPAGE_FEED_UPCOMING_SERIES = 4;
+}
+
+message HomepageRow {
+  HomepageFeed feed = 1;
+  repeated Title titles = 2;
+  DiscoveryStatus status = 3;
+}
+
+message GetHomepageRequest {
+  bool adult = 1;
+}
+
+message GetHomepageResponse {
+  repeated HomepageRow rows = 1;
 }
 
 message GetTrendingMoviesRequest {

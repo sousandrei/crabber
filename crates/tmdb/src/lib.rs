@@ -18,7 +18,7 @@ impl ApiKey {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, Deserialize)]
 pub enum Feed {
     TrendingMovies,
     TrendingSeries,

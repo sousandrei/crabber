@@ -22,6 +22,7 @@ fn kind(item: Item) -> api::TitleKind {
 fn source(value: Source) -> buffa::EnumValue<api::DiscoverySource> {
     use api::DiscoverySource;
     match value {
+        Source::Tmdb => DiscoverySource::Tmdb,
         Source::Radarr => DiscoverySource::Radarr,
         Source::Skyhook => DiscoverySource::Skyhook,
         Source::AniList => DiscoverySource::AniList,

@@ -4,6 +4,7 @@ mod cache;
 mod collections;
 mod details;
 mod error;
+mod homepage;
 mod page;
 mod request;
 mod sources;
@@ -33,6 +34,7 @@ use request::{Action, Request};
 pub struct Discovery {
     cache: Arc<Cache>,
     jobs: Jobs,
+    tmdb_enabled: bool,
     pub artwork: artwork::Artwork,
 }
 
@@ -41,16 +43,18 @@ impl Discovery {
         db: Arc<Database>,
         scheduler: &mut Scheduler,
         registry: &mut Registry,
+        key: Option<tmdb::ApiKey>,
     ) -> anyhow::Result<Self> {
         let metrics = crabber_http::Metrics::register(registry);
         let adult = Arc::default();
-        let sources = Arc::new(sources::Sources::new(db.clone(), &metrics, &adult)?);
+        let tmdb_enabled = key.is_some();
+        let sources = Arc::new(sources::Sources::new(db.clone(), &metrics, &adult, key)?);
         let fetch: Arc<Fetch> = Arc::new(move |request| {
             let sources = sources.clone();
             Box::pin(async move { sources.fetch(request).await })
         });
 
-        Self::with_fetch(db, scheduler, fetch, adult, &metrics)
+        Self::with_fetch(db, scheduler, fetch, adult, &metrics, tmdb_enabled)
     }
 
     fn with_fetch(
@@ -59,6 +63,7 @@ impl Discovery {
         fetch: Arc<Fetch>,
         adult: Arc<AtomicBool>,
         metrics: &crabber_http::Metrics,
+        tmdb_enabled: bool,
     ) -> anyhow::Result<Self> {
         let cache = Arc::new(Cache::new(db, fetch, adult));
         let artwork = artwork::Artwork::register(cache.clone(), scheduler, metrics)?;
@@ -76,6 +81,7 @@ impl Discovery {
         Ok(Self {
             cache,
             jobs,
+            tmdb_enabled,
             artwork,
         })
     }

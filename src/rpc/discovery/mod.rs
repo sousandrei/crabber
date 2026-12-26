@@ -54,6 +54,38 @@ impl DiscoveryService for Service {
         })
     }
 
+    async fn get_homepage<'a>(
+        &'a self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, api::GetHomepageRequest>,
+    ) -> ServiceResult<impl Encodable<api::GetHomepageResponse> + Send + use<'a>> {
+        use tmdb::Feed;
+        let pages = discovery(&ctx)?.homepage(mode(request.adult)).await?;
+        let rows = pages
+            .into_iter()
+            .map(|(feed, page)| {
+                let feed = match feed {
+                    Feed::TrendingMovies => api::HomepageFeed::TrendingMovies,
+                    Feed::TrendingSeries => api::HomepageFeed::TrendingSeries,
+                    Feed::UpcomingMovies => api::HomepageFeed::UpcomingMovies,
+                    Feed::UpcomingSeries => api::HomepageFeed::UpcomingSeries,
+                };
+                let (titles, status) = convert::page(page);
+                api::HomepageRow {
+                    feed: feed.into(),
+                    titles,
+                    status: status.into(),
+                    ..Default::default()
+                }
+            })
+            .collect();
+
+        Response::ok(api::GetHomepageResponse {
+            rows,
+            ..Default::default()
+        })
+    }
+
     async fn get_trending_movies<'a>(
         &'a self,
         ctx: RequestContext,

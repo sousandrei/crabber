@@ -27,6 +27,21 @@ pub(crate) struct Settings {
     pub(crate) server: Server,
     #[serde(default)]
     pub(crate) logging: Logging,
+    #[serde(default)]
+    pub(crate) tmdb: TmdbSettings,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct TmdbSettings {
+    #[serde(default, deserialize_with = "tmdb_key")]
+    pub(crate) key: Option<tmdb::ApiKey>,
+}
+
+fn tmdb_key<'de, D: Deserializer<'de>>(input: D) -> Result<Option<tmdb::ApiKey>, D::Error> {
+    tmdb::ApiKey::parse(text(input)?)
+        .map(Some)
+        .ok_or_else(|| de::Error::custom("expected a TMDB v3 API key"))
 }
 
 impl Deployment {

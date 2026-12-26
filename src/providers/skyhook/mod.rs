@@ -53,6 +53,23 @@ impl Skyhook {
         store_search(&self.database, self.client.search(term).await?).await
     }
 
+    pub(crate) async fn details_by_tmdb(
+        &self,
+        id: NonZeroU32,
+    ) -> Result<Option<ProviderResult<Series>>, Error> {
+        let shows = self.client.search(&format!("tmdb:{id}")).await?;
+        let mut matches = shows.iter().filter(|show| show.tmdb_id == Some(id.get()));
+        let (Some(show), None) = (matches.next(), matches.next()) else {
+            return Ok(None);
+        };
+
+        let details = self.client.details(show.tvdb_id).await?;
+        if details.tmdb_id != Some(id.get()) {
+            return Ok(None);
+        }
+        store_details(&self.database, details).await
+    }
+
     /// # Errors
     /// Fails if the request, hierarchy validation or catalog transaction fails.
     pub async fn details(&self, id: NonZeroU32) -> Result<Option<ProviderResult<Series>>, Error> {

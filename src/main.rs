@@ -71,8 +71,12 @@ async fn run(deployment: Deployment) -> Result<()> {
         scheduler::SchedulerMetrics::register(registry.sub_registry_with_prefix("scheduler"));
     let database = Arc::new(database);
     let mut scheduler = scheduler::Scheduler::new(database.clone(), job_metrics);
-    let discovery =
-        discovery::Discovery::register(database.clone(), &mut scheduler, &mut registry)?;
+    let discovery = discovery::Discovery::register(
+        database.clone(),
+        &mut scheduler,
+        &mut registry,
+        settings.tmdb.key,
+    )?;
     let metrics_routes = metrics::routes(registry);
     database::backup::register(&mut scheduler, path).await?;
 

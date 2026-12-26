@@ -1,6 +1,7 @@
 pub mod anilist;
 pub mod radarr;
 pub mod skyhook;
+pub mod tmdb;
 pub mod whisparr;
 
 use time::{Date, format_description::well_known::Iso8601};
