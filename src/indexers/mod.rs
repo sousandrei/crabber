@@ -101,8 +101,12 @@ impl Candidate {
     pub(crate) fn settings(&self) -> &Source {
         &self.provider.config
     }
-    pub(crate) async fn download(&self) -> Result<Vec<u8>, znab::Error> {
-        self.provider.download(&self.release.link).await
+    pub(crate) async fn resolve(&self) -> Result<String, znab::Error> {
+        self.provider.resolve(&self.release.link).await
+    }
+
+    pub(crate) async fn download(&self, link: &str) -> Result<Vec<u8>, znab::Error> {
+        self.provider.download(link).await
     }
 }
 

@@ -195,6 +195,13 @@ impl Provider {
         answer.clone()
     }
 
+    pub async fn resolve(&self, link: &str) -> Result<String, Error> {
+        match &self.backend {
+            Backend::Community(c) => c.resolve(link).await.map_err(community_error),
+            Backend::Api(_) => Ok(link.to_owned()),
+        }
+    }
+
     pub async fn download(&self, link: &str) -> Result<Vec<u8>, Error> {
         match &self.backend {
             Backend::Api(c) => c.download(link).await,

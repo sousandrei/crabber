@@ -30,15 +30,15 @@ impl Manager {
         match item.protocol() {
             Protocol::Torrent => {
                 let client = &self.torrents.as_ref()?.client;
-                let link = &item.details().link;
+                let link = item.resolve().await.ok()?;
                 let metadata = if link.starts_with("magnet:?") {
-                    match client.inspect_magnet(link).await.ok()? {
+                    match client.inspect_magnet(&link).await.ok()? {
                         qbittorrent::Inspection::Ready(meta) => meta,
                         qbittorrent::Inspection::Pending { .. } => return None,
                     }
                 } else {
                     client
-                        .inspect_file(item.download().await.ok()?)
+                        .inspect_file(item.download(&link).await.ok()?)
                         .await
                         .ok()?
                 };
@@ -55,7 +55,7 @@ impl Manager {
             }
             Protocol::Usenet => {
                 self.usenet.as_ref()?.check().await.ok()?;
-                let data = item.download().await.ok()?;
+                let data = item.download(&item.details().link).await.ok()?;
                 if !znab::valid_nzb(&data) {
                     return None;
                 }

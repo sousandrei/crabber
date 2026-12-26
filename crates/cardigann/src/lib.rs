@@ -54,6 +54,7 @@ pub struct Definition {
     pub login_method: Option<String>,
     pub modes: Vec<String>,
     login: Result<Login, Blocker>,
+    download: response::Download,
     search: Result<html::Search, Blocker>,
 }
 
@@ -102,8 +103,11 @@ impl Definition {
             .map(str::to_owned)
             .collect();
         let login = Login::parse(value);
+        let download = response::Download::parse(&value["download"], &value["settings"]);
         let search = if login.is_err() {
             Err(Blocker::Authentication)
+        } else if download.is_err() {
+            Err(Blocker::Download)
         } else if value["encoding"]
             .as_str()
             .is_some_and(|s| !s.eq_ignore_ascii_case("utf-8"))
@@ -120,6 +124,7 @@ impl Definition {
             access: access.to_owned(),
             login_method,
             login,
+            download: download.unwrap_or_default(),
             modes,
             id: id.to_owned(),
             name: value["name"].as_str()?.to_owned(),
@@ -190,6 +195,7 @@ pub struct Client {
     base: Url,
     http: crabber_http::Client,
     search: html::Search,
+    download: response::Download,
     session: Session,
     solver: Option<crabber_http::Client>,
 }
@@ -227,6 +233,7 @@ impl Client {
             http,
             search,
             session,
+            download: definition.download.clone(),
             solver,
         })
     }
@@ -258,6 +265,22 @@ impl Client {
         self.search.extract(
             std::str::from_utf8(bytes).map_err(|_| Error::Invalid)?,
             &self.base,
+        )
+    }
+
+    /// Resolve a candidate only after selection. A details page may produce a magnet.
+    /// # Errors
+    /// Invalid or off-origin links, unavailable pages or incompatible markup.
+    pub async fn resolve(&self, link: &str) -> Result<String, Error> {
+        let url = response::safe_link(&self.base, link).ok_or(Error::Invalid)?;
+        if self.download.direct() || url.starts_with("magnet:?") {
+            return Ok(url);
+        }
+        let body = self.page(&url).await?;
+        self.download.resolve(
+            &self.base,
+            &url,
+            std::str::from_utf8(&body).map_err(|_| Error::Invalid)?,
         )
     }
 

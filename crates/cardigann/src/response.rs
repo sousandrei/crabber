@@ -254,3 +254,54 @@ fn bytes(s: &str) -> Option<u64> {
         .checked_add(f.parse::<u128>().unwrap_or_default().checked_mul(factor)? / scale)?;
     u64::try_from(amount).ok().filter(|v| *v != 0)
 }
+
+/// A definition may point at an HTML details page instead of the payload.
+#[derive(Clone, Default)]
+pub(super) struct Download(Vec<Field>);
+
+impl Download {
+    pub fn parse(spec: &Value, settings: &Value) -> Result<Self, Blocker> {
+        if spec.is_null() {
+            return Ok(Self::default());
+        }
+        if !spec["before"].is_null()
+            || !spec["infohash"].is_null()
+            || spec["method"]
+                .as_str()
+                .is_some_and(|s| !s.eq_ignore_ascii_case("get"))
+        {
+            return Err(Blocker::Download);
+        }
+        let Some(selectors) = spec["selectors"].as_sequence() else {
+            return Err(Blocker::Download);
+        };
+        let rows = Rows::Html(Selector::parse("html").map_err(|_| Blocker::Rows)?);
+        let vars = template::defaults(settings);
+        let fields: Vec<_> = selectors
+            .iter()
+            .filter_map(|s| Field::parse(s, &rows, &vars))
+            .collect();
+        if fields.is_empty() {
+            return Err(Blocker::Download);
+        }
+        Ok(Self(fields))
+    }
+
+    pub fn direct(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub fn resolve(&self, base: &Url, page_url: &str, body: &str) -> Result<String, Error> {
+        let page = Url::parse(page_url).map_err(|_| Error::Invalid)?;
+        let document = Html::parse_document(body);
+        let row = Row::Html(document.root_element());
+        self.0
+            .iter()
+            .find_map(|field| {
+                let value = field.read(row)?;
+                let target = page.join(&value).ok()?;
+                safe_link(base, target.as_str()).filter(|s| s != page_url)
+            })
+            .ok_or(Error::Invalid)
+    }
+}

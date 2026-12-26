@@ -158,3 +158,58 @@ async fn shared_solver_preserves_separate_cookies_and_direct_sources_stay_direct
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn resolve_details_only_when_selected_and_keep_credentials_on_origin() -> anyhow::Result<()> {
+    let visits = Arc::new(AtomicUsize::new(0));
+    let pages = visits.clone();
+    let routes = Router::new()
+        .route("/search", get(|| async { PAGE }))
+        .route(
+            "/item",
+            get(move |headers: HeaderMap| {
+                assert_eq!(headers["cookie"], "id=one");
+                pages.fetch_add(1, Ordering::SeqCst);
+                async {
+                    "<a href='//other.test/private'>unsafe</a><a class='real' href='torrent'>ok</a>"
+                }
+            }),
+        )
+        .route(
+            "/torrent",
+            get(|headers: HeaderMap| async move {
+                assert_eq!(headers["cookie"], "id=one");
+                "payload"
+            }),
+        )
+        .route(
+            "/magnet",
+            get(|| async { "<a href='magnet:?xt=urn:btih:example'>magnet</a>" }),
+        )
+        .route(
+            "/bad",
+            get(|| async { "<a href='//other.test/private'>unsafe</a>" }),
+        );
+    let url = serve(routes).await?;
+    let provider = fixture(
+        &url,
+        r"
+login: {method: cookie}
+download:
+  selectors:
+    - {selector: a, attribute: href}
+    - {selector: a.real, attribute: href}
+",
+        json!({"cookie":"id=one"}),
+        None,
+    )?;
+    let hits = provider.search(query("show")).await?;
+    assert_eq!(visits.load(Ordering::SeqCst), 0);
+    let link = provider.resolve(&hits[0].link).await?;
+    assert_eq!(provider.download(&link).await?, b"payload");
+    assert_eq!(visits.load(Ordering::SeqCst), 1);
+    assert!(provider.resolve("/magnet").await?.starts_with("magnet:?"));
+    assert!(provider.resolve("/bad").await.is_err());
+    assert!(provider.resolve("https://other.test/item").await.is_err());
+    Ok(())
+}
