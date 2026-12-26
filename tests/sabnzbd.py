@@ -17,10 +17,11 @@ import zlib
 from pathlib import Path
 
 
-def article():
+def article(*episodes):
     archive = io.BytesIO()
     with zipfile.ZipFile(archive, "w") as pack:
-        pack.writestr("Fixture.S01E01.mkv", b"A" * 16384)
+        for number in episodes:
+            pack.writestr(f"Fixture.S01E{number:02}.mkv", bytes([64 + number]) * 16384)
     data = archive.getvalue()
     lines = [f"=ybegin line=128 size={len(data)} name=Fixture.zip".encode()]
     line = bytearray()
@@ -40,7 +41,11 @@ def article():
 
 
 class Peer(socketserver.StreamRequestHandler):
-    payload = article()
+    articles = {
+        b"<fixture@test>": article(1),
+        b"<next@test>": article(2),
+        b"<pack@test>": article(1, 2),
+    }
 
     def handle(self):
         try:
@@ -55,14 +60,19 @@ class Peer(socketserver.StreamRequestHandler):
             command = line.split()[0].upper()
             if command == b"QUIT":
                 return
-            if command == b"BODY":
-                self.wfile.write(b"222 1 <fixture@test>\r\n" + self.payload)
-            elif command == b"ARTICLE":
-                self.wfile.write(b"220 1 <fixture@test>\r\nSubject: Fixture\r\n\r\n" + self.payload)
+            if command in (b"BODY", b"ARTICLE", b"STAT"):
+                message = line.split()[1]
+                if message not in self.articles:
+                    self.wfile.write(b"430 No such article\r\n")
+                    continue
+                code = {b"BODY": b"222", b"ARTICLE": b"220", b"STAT": b"223"}[command]
+                self.wfile.write(code + b" 1 " + message + b"\r\n")
+                if command == b"ARTICLE":
+                    self.wfile.write(b"Subject: Fixture\r\n\r\n")
+                if command != b"STAT":
+                    self.wfile.write(self.articles[message])
             elif command == b"GROUP":
                 self.wfile.write(b"211 1 1 1 alt.test\r\n")
-            elif command == b"STAT":
-                self.wfile.write(b"223 1 <fixture@test>\r\n")
             else:
                 self.wfile.write(b"500 unsupported\r\n")
 

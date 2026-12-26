@@ -1,3 +1,4 @@
+mod ongoing;
 mod recovery;
 use super::*;
 use crate::{
@@ -94,7 +95,8 @@ async fn sabnzbd_lifecycle() -> anyhow::Result<()> {
     let path = dir.path().join("db");
     let db = Arc::new(Database::open(&path).await?);
     let id = episode(&db).await?;
-    run_live(db, id).await
+    run_live(db, id).await?;
+    ongoing::pack(&dir.path().join("pack.db")).await
 }
 
 async fn episode(db: &Database) -> anyhow::Result<MediaId> {
@@ -113,7 +115,7 @@ async fn episode(db: &Database) -> anyhow::Result<MediaId> {
     Ok(id)
 }
 
-async fn run_live(db: Arc<Database>, id: MediaId) -> anyhow::Result<()> {
+async fn live_client(db: &Arc<Database>) -> anyhow::Result<(Scheduler, Manager)> {
     let mut registry = crate::metrics::registry();
     let mut scheduler = Scheduler::new(db.clone(), SchedulerMetrics::register(&mut registry));
     let metrics = crabber_http::Metrics::register(&mut registry);
@@ -124,15 +126,19 @@ async fn run_live(db: Arc<Database>, id: MediaId) -> anyhow::Result<()> {
             std::env::var("SAB_TEST_PORT")?.parse::<u16>()?
         ),
         key: std::env::var("SAB_TEST_KEY")?,
-        complete: complete.clone(),
+        complete,
         remote: None,
     };
     let manager = Manager::register(db.clone(), Some(settings), &metrics, &mut scheduler)
         .await?
         .unwrap();
-    let nzb = std::fs::read(std::env::var("SAB_TEST_NZB")?)?;
-    let (source, _) =
-        crate::acquisition::tests::source("nzbgeek", nzb, "Fixture.S01E01.1080p.WEB-DL").await?;
+    Ok((scheduler, manager))
+}
+
+async fn run_live(db: Arc<Database>, id: MediaId) -> anyhow::Result<()> {
+    let (mut scheduler, manager) = live_client(&db).await?;
+    let complete = manager.folder();
+    let source = ongoing::sources().await?;
     let (job, selection) = crate::acquisition::tests::acquire(
         &db,
         &mut scheduler,
@@ -174,7 +180,7 @@ async fn run_live(db: Arc<Database>, id: MediaId) -> anyhow::Result<()> {
     })
     .await??;
     drop(view);
-    let job = reacquire_missing(&manager, &db, id, &job, &complete).await?;
+    let job = reacquire_missing(&manager, &db, id, &job, complete).await?;
     let folder = complete.join(format!("crabber-{job}"));
     let video = folder.join("Fixture.S01E01.mkv");
     assert_eq!(std::fs::read(&video)?, vec![b'A'; 16384]);
@@ -182,15 +188,11 @@ async fn run_live(db: Arc<Database>, id: MediaId) -> anyhow::Result<()> {
     std::fs::write(&extra, b"keep")?;
     assert_eq!(manager.removal_preview(&job).await?, [id]);
     crate::acquisition::tests::rpc::remove(&selection, &job, &[id]).await?;
-    tokio::time::timeout(std::time::Duration::from_secs(30), async {
-        while db.nzb_job(&job).await.unwrap().is_some() {
-            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-        }
-    })
-    .await?;
+    ongoing::removed(&db, &job).await?;
     assert!(!video.exists());
     assert_eq!(std::fs::read(extra)?, b"keep");
     assert!(!db.wanted_without_transfer(id).await?);
+    ongoing::next_episode(&manager, id, &selection).await?;
     stop.send(()).unwrap();
     worker.await?;
     db.close().await;
