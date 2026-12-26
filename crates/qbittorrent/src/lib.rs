@@ -1,8 +1,10 @@
 //! qBittorrent Web API client. All clones share one transport and login session.
 mod auth;
 mod capabilities;
+mod metadata;
 #[cfg(test)]
 mod tests;
+mod transfer;
 
 use std::{num::NonZeroU16, sync::Arc, time::Duration};
 
@@ -12,6 +14,8 @@ use semver::Version;
 use auth::Auth;
 pub use auth::Credentials;
 pub use capabilities::Capabilities;
+pub use metadata::{File, Inspection, Metadata};
+pub use transfer::{Destination, Selection, Start, Stopped};
 
 const DEADLINE: Duration = Duration::from_secs(5);
 
@@ -25,6 +29,16 @@ pub enum Error {
     Forbidden,
     #[error("expected a qBittorrent Web API response")]
     InvalidResponse,
+    #[error("expected a single magnet link or nonempty torrent file")]
+    InvalidSource,
+    #[error("expected a nonempty selection of distinct files from this torrent")]
+    InvalidSelection,
+    #[error("this torrent already exists in qBittorrent")]
+    AlreadyPresent,
+    #[error("qBittorrent did not confirm the requested stopped torrent")]
+    Unconfirmed,
+    #[error("the torrent state or file selection changed before start")]
+    Changed,
     #[error("expected an absolute media directory as seen by qBittorrent")]
     InvalidDestination,
     #[error("qBittorrent cannot find the media directory")]

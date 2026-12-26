@@ -1,0 +1,154 @@
+use super::*;
+
+const HASH: &str = "0123456789abcdef0123456789abcdef01234567";
+
+fn destination() -> Destination<'static> {
+    Destination {
+        incomplete: "/data/incomplete",
+        completed: "/data/shows",
+    }
+}
+
+fn upload() -> Router {
+    Router::new().route(
+        "/proxy/api/v2/torrents/parseMetadata",
+        post(async || {
+            format!(
+                r#"[{{"hash":"{HASH}","info":{{"length":100,"files":[
+            {{"path":"episode.mkv","length":90}},{{"path":"sample.mkv","length":10}}
+        ]}}}}]"#
+            )
+        }),
+    )
+}
+
+#[tokio::test]
+async fn pending_magnet_never_creates_a_selection() {
+    let app = Router::new().route(
+        "/proxy/api/v2/torrents/fetchMetadata",
+        post(|body: String| async move {
+            assert!(body.starts_with("source=magnet%3A%3Fxt%3D"));
+            (StatusCode::ACCEPTED, format!(r#"{{"hash":"{HASH}"}}"#))
+        }),
+    );
+    let client = serve(app, Credentials::ApiKey("fixture".into())).await;
+    let response = client
+        .inspect_magnet(&format!("magnet:?xt=urn:btih:{HASH}"))
+        .await
+        .unwrap();
+    assert!(matches!(response,Inspection::Pending { hash } if hash==HASH));
+    assert!(matches!(
+        client.inspect_magnet("file:///input").await,
+        Err(Error::InvalidSource)
+    ));
+}
+
+#[tokio::test]
+async fn uncertain_add_never_returns_a_start_handle_or_replays_the_request() {
+    let calls = Arc::new(AtomicUsize::default());
+    let counter = calls.clone();
+    let app=upload()
+        .route("/proxy/api/v2/torrents/info",get(async || "[]"))
+        .route("/proxy/api/v2/torrents/add",post(move ||async move{
+            counter.fetch_add(1,Ordering::Relaxed);
+            (StatusCode::ACCEPTED,r#"{"success_count":0,"pending_count":1,"failure_count":0,"added_torrent_ids":[]}"#)
+        }));
+    let client = serve(app, Credentials::ApiKey("fixture".into())).await;
+    let selection = client
+        .inspect_file(vec![1])
+        .await
+        .unwrap()
+        .select(&[0])
+        .unwrap();
+    assert!(matches!(
+        client.submit_stopped(selection, destination()).await,
+        Err(Error::Unconfirmed)
+    ));
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+}
+
+#[tokio::test]
+async fn invalid_indices_never_default_to_all_files() {
+    let client = serve(upload(), Credentials::ApiKey("fixture".into())).await;
+    for indices in [&[][..], &[0, 0], &[2]] {
+        let metadata = client.inspect_file(vec![1]).await.unwrap();
+        assert!(matches!(
+            metadata.select(indices),
+            Err(Error::InvalidSelection)
+        ));
+    }
+}
+
+fn routes(starts: Arc<AtomicUsize>, sample_priority: u8) -> Router {
+    let calls = Arc::new(AtomicUsize::default());
+    upload()
+        .route("/proxy/api/v2/torrents/info",get(move |uri:axum::http::Uri|async move{
+            assert_eq!(uri.query().unwrap(),format!("hashes={HASH}"));
+            let state=match calls.fetch_add(1,Ordering::Relaxed){
+                0=>return "[]".to_string(),
+                1=>"checkingResumeData",
+                _=>"stoppedDL",
+            };
+            format!(r#"[{{"hash":"{HASH}","state":"{state}","save_path":"/data/shows","download_path":"/data/incomplete","auto_tmm":false}}]"#)
+        }))
+        .route("/proxy/api/v2/torrents/add",post(|body:String|async move{
+            for field in ["stopped=true","autoTMM=false","filePriorities=1%2C0","downloadPath=%2Fdata%2Fincomplete","savepath=%2Fdata%2Fshows"]{
+                assert!(body.split('&').any(|value|value==field));
+            }
+            assert!(body.contains(&format!("urls={HASH}")));
+            format!(r#"{{"added_torrent_ids":["{HASH}"],"success_count":1,"pending_count":0,"failure_count":0}}"#)
+        }))
+        .route("/proxy/api/v2/torrents/files",get(move ||async move{
+            format!(r#"[{{"index":0,"name":"episode.mkv","priority":1,"size":90}},
+                {{"index":1,"name":"sample.mkv","priority":{sample_priority},"size":10}}]"#)
+        }))
+        .route("/proxy/api/v2/torrents/start",post(move |body:String|async move{
+            assert_eq!(body,format!("hashes={HASH}"));
+            starts.fetch_add(1,Ordering::Relaxed);
+            StatusCode::NO_CONTENT
+        }))
+}
+
+#[tokio::test]
+async fn starts_only_after_checking_and_only_with_the_confirmed_selection() {
+    for priority in [0, 1] {
+        let starts = Arc::new(AtomicUsize::default());
+        let client = serve(
+            routes(starts.clone(), priority),
+            Credentials::ApiKey("fixture".into()),
+        )
+        .await;
+        let metadata = client.inspect_file(vec![1]).await.unwrap();
+        assert_eq!(metadata.total_bytes(), 100);
+        let selection = metadata.select(&[0]).unwrap();
+        assert_eq!(selection.selected_bytes(), 90);
+
+        let job = client
+            .submit_stopped(selection, destination())
+            .await
+            .unwrap();
+        let Start::Checking(job) = job.start().await.unwrap() else {
+            panic!("started during resume check")
+        };
+        assert_eq!(starts.load(Ordering::Relaxed), 0);
+        let result = job.start().await;
+        if priority == 0 {
+            assert!(matches!(result, Ok(Start::Started)));
+            assert_eq!(starts.load(Ordering::Relaxed), 1);
+        } else {
+            assert!(matches!(result, Err(Error::Changed)));
+            assert_eq!(starts.load(Ordering::Relaxed), 0);
+        }
+
+        let duplicate = client
+            .inspect_file(vec![1])
+            .await
+            .unwrap()
+            .select(&[1])
+            .unwrap();
+        assert!(matches!(
+            client.submit_stopped(duplicate, destination()).await,
+            Err(Error::AlreadyPresent)
+        ));
+    }
+}
