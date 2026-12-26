@@ -25,7 +25,7 @@ Start with Base UI Form and Field. Use Zod for input validation and data that ne
 
 ## Design system and review
 
-Build Crabber's own controls on Base UI. Keep each component's CSS Module beside it and use shared tokens for common values. Keep media rules in features so a reusable dialog can handle focus and dismissal while the deletion flow determines which episodes the user must confirm.
+Follow the [design and user experience decisions](design.md). Build Crabber's own controls on Base UI. Keep each component's CSS Module beside it and use shared tokens for common values. Keep media rules in features so a reusable dialog can handle focus and dismissal while the deletion flow determines which episodes the user must confirm.
 
 Use Storybook to review components in isolation before assembling screens. Show the states each feature needs, including loading, errors and disabled actions where applicable. The user decides the visual direction using these previews. Verify Storybook runs with Bun and Rsbuild during initial setup.
 
