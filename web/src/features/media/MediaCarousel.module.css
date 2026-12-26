@@ -1,0 +1,61 @@
+.carousel {
+  container-type: inline-size;
+  min-width: 0;
+  width: 100%;
+  isolation: isolate;
+}
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+.heading h2 {
+  margin: 0;
+  font: clamp(1.6rem, 3.8cqi, 2.125rem) / 1.1 var(--display);
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.controls {
+  display: flex;
+  gap: 4px;
+}
+.controls button {
+  background: transparent;
+  border-color: transparent;
+}
+.viewport {
+  margin-inline: -8px;
+  scroll-padding-inline: 8px;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+}
+.track {
+  display: flex;
+  list-style: none;
+  padding: 14px 8px 24px;
+  margin: 0;
+  --gap: clamp(12px, 2cqi, 20px);
+  gap: var(--gap);
+}
+.track li {
+  flex: none;
+  width: min(84cqi, 340px);
+  scroll-snap-align: start;
+}
+@container (min-width: 34rem) {
+  .track li {
+    width: calc((100cqi - var(--gap)) / 2);
+  }
+}
+@container (min-width: 49rem) {
+  .track li {
+    width: calc((100cqi - 2 * var(--gap)) / 3);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .viewport {
+    scroll-behavior: smooth;
+  }
+}
