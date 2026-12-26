@@ -78,6 +78,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 pub(crate) async fn account_fixture(db: &Database, logins: Arc<AtomicUsize>) -> Result<Router> {
     let id = "d91ea3078164489f9ee88c8df74ca004";
     let account = super::account::Account {
+        administrator: true,
         id: id.into(),
         name: "crabber-fixture".into(),
         password: "fixture-secret".into(),
@@ -85,7 +86,7 @@ pub(crate) async fn account_fixture(db: &Database, logins: Arc<AtomicUsize>) -> 
     let encrypted = crate::secret::seal(&db.credential_file(), "jellyfin-account:test", &account)?;
     db.pin_jellyfin("test", &encrypted, None).await?;
 
-    let user = json!({"Id":id,"Policy":{"IsAdministrator":false,"IsHidden":true,"IsDisabled":false,"EnableAllFolders":false,"EnabledFolders":["movies"],"EnableContentDeletion":false}});
+    let user = json!({"Id":id,"Policy":{"IsAdministrator":true,"IsHidden":true,"IsDisabled":false,"EnableAllFolders":false,"EnabledFolders":["movies"],"EnableContentDeletion":false}});
     let info = user.to_string();
     Ok(Router::new()
         .route(
@@ -210,3 +211,5 @@ async fn missing_socket_rechecks_only_tracked_items_without_a_viewer() -> Result
     );
     Ok(())
 }
+
+mod upgrade;

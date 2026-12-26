@@ -11,7 +11,6 @@ struct User {
 }
 
 const DISABLED: &[&str] = &[
-    "IsAdministrator",
     "EnableContentDeletion",
     "EnableContentDownloading",
     "EnableLiveTvManagement",
@@ -32,6 +31,41 @@ const DISABLED: &[&str] = &[
 ];
 
 impl Login {
+    /// Promote only the verified legacy account during an administrator sign-in.
+    /// # Errors
+    /// Rejects different servers, users, disabled accounts and unexpected policies.
+    pub async fn upgrade_service(
+        &self,
+        server: &str,
+        id: &str,
+        name: &str,
+        password: &str,
+    ) -> Result<(), Error> {
+        if !self.administrator
+            || self.client.id != server
+            || self.user_id == id
+            || Uuid::parse_str(id).is_err()
+        {
+            return Err(Error::Identity);
+        }
+
+        let legacy = self.client.server.login(server, name, password).await?;
+        let verified = legacy.client.service_policy(id).await;
+        let _ = legacy.client.logout().await;
+        let mut policy = verified?;
+        if legacy.user_id != id || policy["IsAdministrator"] != legacy.administrator {
+            return Err(Error::Identity);
+        }
+        // A crash after promotion can leave the old encrypted record in place.
+        if !legacy.administrator {
+            policy["IsAdministrator"] = json!(true);
+            self.client
+                .post(&format!("Users/{id}/Policy"), &policy)
+                .await?;
+        }
+        Ok(())
+    }
+
     /// Provision a new user without modifying any pre-existing Jellyfin account.
     /// # Errors
     /// Requires an administrator and at least one video library.
@@ -76,6 +110,7 @@ impl Login {
         for flag in DISABLED {
             policy[*flag] = json!(false);
         }
+        policy["IsAdministrator"] = json!(true);
         policy["IsHidden"] = json!(true);
         policy["EnabledFolders"] = json!(folders);
         policy["EnableContentDeletionFromFolders"] = json!([]);
@@ -90,7 +125,7 @@ impl Login {
 impl Server {
     /// Sign in using a stable device ID for this installation only.
     /// # Errors
-    /// Rejects a different server, substituted account or elevated permissions.
+    /// Rejects a different server, substituted account or missing administrator privileges.
     pub async fn service_login(
         &self,
         server: &str,
@@ -105,7 +140,7 @@ impl Server {
                 .simple()
         );
         let login = self.authenticate(server, name, password, &device).await?;
-        if login.administrator || login.user_id != user_id {
+        if !login.administrator || login.user_id != user_id {
             let _ = login.client.logout().await;
             return Err(Error::Identity);
         }
@@ -119,8 +154,15 @@ impl Server {
 
 impl Client {
     /// # Errors
-    /// Only a hidden, enabled and restricted service account is suitable.
+    /// Require a hidden, enabled service administrator.
     pub async fn check_account(&self, expected: &str) -> Result<(), Error> {
+        if self.service_policy(expected).await?["IsAdministrator"] != true {
+            return Err(Error::Identity);
+        }
+        Ok(())
+    }
+
+    async fn service_policy(&self, expected: &str) -> Result<Value, Error> {
         if self.server.identity().await? != self.id {
             return Err(Error::Identity);
         }
@@ -129,7 +171,6 @@ impl Client {
         if id != expected
             || policy["IsHidden"] != true
             || policy["IsDisabled"] != false
-            || policy["IsAdministrator"] != false
             || policy["EnableContentDeletion"] != false
             || policy["EnableAllFolders"] != false
             || policy["EnabledFolders"]
@@ -142,6 +183,6 @@ impl Client {
         {
             return Err(Error::Identity);
         }
-        Ok(())
+        Ok(policy)
     }
 }

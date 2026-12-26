@@ -41,7 +41,7 @@ impl Database {
             library.server.identity().await?
         };
         let login = Arc::new(library.server.login(&id, username, password).await?);
-        if saved.is_none_or(|s| s.encrypted_account.is_none())
+        if (login.administrator || saved.is_none_or(|s| s.encrypted_account.is_none()))
             && let Err(error) = library.setup(self, &id, &login, None).await
         {
             let _ = login.client.logout().await;

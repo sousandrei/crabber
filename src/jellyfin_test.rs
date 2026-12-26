@@ -1,7 +1,7 @@
 use crate::metrics;
 
 #[tokio::test]
-#[ignore = "requires a disposable Jellyfin instance and creates a restricted test user"]
+#[ignore = "requires a disposable Jellyfin instance and creates a dedicated administrator"]
 async fn jellyfin_lifecycle() -> anyhow::Result<()> {
     let url = std::env::var("JELLYFIN_TEST_URL")?;
     let metrics = crabber_http::Metrics::register(&mut metrics::registry());
@@ -26,10 +26,7 @@ async fn jellyfin_lifecycle() -> anyhow::Result<()> {
     login.client.logout().await?;
 
     let client = server.service_login(&id, &user, &name, &password).await?;
-    assert!(matches!(
-        client.libraries().await,
-        Err(jellyfin::Error::Credentials)
-    ));
+    assert!(!client.libraries().await?.is_empty());
     let mut events = client.events().await?;
     let path = "/media/test/Fixture.mp4";
     client.updated(path, jellyfin::Update::Created).await?;

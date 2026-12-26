@@ -8,6 +8,8 @@ use tokio::{sync::Mutex, time::Instant};
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Account {
+    #[serde(default)]
+    pub administrator: bool,
     pub id: String,
     pub name: String,
     pub password: String,
@@ -56,7 +58,21 @@ impl Library {
         let _setup = self.service.connecting.lock().await;
         if let Some(saved) = db.jellyfin_connection().await? {
             ensure!(saved.server_id == server, jellyfin::Error::Identity);
-            if saved.encrypted_account.is_some() {
+            if let Some(blob) = saved.encrypted_account {
+                let context = format!("jellyfin-account:{server}");
+                let mut account = secret::open::<Account>(&self.keyfile, &context, blob)?;
+                if account.administrator {
+                    return Ok(());
+                }
+                admin
+                    .upgrade_service(server, &account.id, &account.name, &account.password)
+                    .await?;
+                let session = self.authenticate(server, &account).await?;
+                account.administrator = true;
+                let blob = secret::seal(&self.keyfile, &context, &account)?;
+                db.upgrade_jellyfin(server, &blob).await?;
+                self.service.state.lock().await.current = Some(session);
+                self.reconnect.notify_one();
                 return Ok(());
             }
         }
@@ -64,7 +80,12 @@ impl Library {
         let name = format!("crabber-{}", uuid::Uuid::now_v7().simple());
         let password = password()?;
         let id = admin.create_account(&name, &password).await?;
-        let account = Account { id, name, password };
+        let account = Account {
+            administrator: true,
+            id,
+            name,
+            password,
+        };
         let session = self.authenticate(server, &account).await?;
         let blob = secret::seal(
             &self.keyfile,

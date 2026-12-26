@@ -17,6 +17,15 @@ impl Database {
         .await
     }
 
+    pub(crate) async fn upgrade_jellyfin(&self, server: &str, blob: &[u8]) -> sqlx::Result<()> {
+        let saved = sqlx::query!("UPDATE jellyfin_server SET encrypted_account=? WHERE server_id=? AND encrypted_account IS NOT NULL",blob,server)
+            .execute(&self.pool).await?;
+        if saved.rows_affected() != 1 {
+            return Err(sqlx::Error::RowNotFound);
+        }
+        Ok(())
+    }
+
     pub(crate) async fn pin_jellyfin(
         &self,
         id: &str,

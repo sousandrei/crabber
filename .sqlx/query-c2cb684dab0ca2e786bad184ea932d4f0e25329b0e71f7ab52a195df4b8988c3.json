@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE jellyfin_server SET encrypted_account=? WHERE server_id=? AND encrypted_account IS NOT NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "c2cb684dab0ca2e786bad184ea932d4f0e25329b0e71f7ab52a195df4b8988c3"
+}
