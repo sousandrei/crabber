@@ -62,7 +62,7 @@ impl Definition {
                 .as_str()
                 .is_none_or(|s| s.eq_ignore_ascii_case("utf-8"))
         {
-            html::Search::parse(&value["search"])
+            html::Search::parse(&value["search"], &value["settings"])
         } else {
             None
         };

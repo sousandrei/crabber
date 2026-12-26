@@ -58,14 +58,49 @@ fn bytes(s: &str) -> Option<u64> {
     u64::try_from(amount).ok().filter(|v| *v != 0)
 }
 
+fn input(value: &Value, settings: &Value) -> Option<String> {
+    let Some(text) = value.as_str() else {
+        return value.as_u64().map(|n| n.to_string());
+    };
+    let Some(name) = text
+        .strip_prefix("{{ .Config.")
+        .and_then(|v| v.strip_suffix(" }}"))
+    else {
+        return Some(text.to_owned());
+    };
+
+    let option = settings
+        .as_sequence()?
+        .iter()
+        .find(|setting| setting["name"] == name && setting["type"] == "select")?;
+    let default = &option["default"];
+    default
+        .as_str()
+        .map(str::to_owned)
+        .or_else(|| default.as_u64().map(|n| n.to_string()))
+}
+
+const KEYWORDS: &str = "{{ .Keywords }}";
+
+fn search_path(path: &str) -> Option<String> {
+    let mut path = path.to_owned();
+    if let Some((before, rest)) = path.split_once("{{ if .Keywords }}") {
+        let (branches, after) = rest.split_once("{{ end }}")?;
+        let search = branches
+            .split_once("{{ else }}")
+            .map_or(branches, |(yes, _)| yes);
+        path = format!("{before}{search}{after}");
+    }
+    (!path.replace(KEYWORDS, "").contains("{{")).then_some(path)
+}
+
 impl Search {
-    pub fn parse(v: &Value) -> Option<Self> {
+    pub fn parse(v: &Value, settings: &Value) -> Option<Self> {
         let first = &v["paths"][0];
-        let path = first["path"].as_str()?;
-        if path.contains("{{")
-            || !first["method"]
-                .as_str()
-                .is_none_or(|m| m.eq_ignore_ascii_case("get"))
+        let path = search_path(first["path"].as_str()?)?;
+        if !first["method"]
+            .as_str()
+            .is_none_or(|m| m.eq_ignore_ascii_case("get"))
         {
             return None;
         }
@@ -73,10 +108,7 @@ impl Search {
         for inputs in [&v["inputs"], &first["inputs"]] {
             if let Some(map) = inputs.as_mapping() {
                 for (k, v) in map {
-                    let s = v
-                        .as_str()
-                        .map(str::to_owned)
-                        .or_else(|| v.as_u64().map(|n| n.to_string()))?;
+                    let s = input(v, settings)?;
                     if s.replace("{{ .Keywords }}", "").contains("{{") {
                         return None;
                     }
@@ -84,12 +116,12 @@ impl Search {
                 }
             }
         }
-        if !params.iter().any(|(_, v)| v.contains("{{ .Keywords }}")) {
+        if !path.contains(KEYWORDS) && !params.iter().any(|(_, v)| v.contains("{{ .Keywords }}")) {
             return None;
         }
         let fields = &v["fields"];
         Some(Self {
-            path: path.to_owned(),
+            path,
             params,
             rows: Selector::parse(v["rows"]["selector"].as_str()?).ok()?,
             title: Field::parse(&fields["title"])?,
@@ -100,7 +132,15 @@ impl Search {
     }
 
     pub fn url(&self, base: &Url, keywords: &str) -> Result<String, Error> {
-        let mut url = base.join(&self.path).map_err(|_| Error::Invalid)?;
+        let encoded = url::form_urlencoded::byte_serialize(keywords.as_bytes())
+            .collect::<String>()
+            .replace('+', "%20");
+        if self.path.contains(KEYWORDS) && matches!(keywords, "." | "..") {
+            return Err(Error::Invalid);
+        }
+        let mut url = base
+            .join(&self.path.replace(KEYWORDS, &encoded))
+            .map_err(|_| Error::Invalid)?;
         if url.origin() != base.origin()
             || !url.path().starts_with(base.path())
             || !url.username().is_empty()
@@ -160,7 +200,7 @@ fields:
 ",
     )
     .unwrap();
-    let search = Search::parse(&definition).unwrap();
+    let search = Search::parse(&definition, &Value::Null).unwrap();
     let base = Url::parse("https://example.test/").unwrap();
     assert_eq!(
         search.url(&base, "A & B").unwrap(),
@@ -178,6 +218,39 @@ fields:
     assert_eq!(hits[0].size, 3 << 29);
     assert_eq!(hits[0].link, "https://example.test/one");
 
+    definition["inputs"]["f"] = Value::String("{{ .Config.filter-id }}".into());
+    let settings =
+        serde_yaml_ng::from_str("[{name: filter-id, type: select, default: 0}]").unwrap();
+    let configured = Search::parse(&definition, &settings).unwrap();
+    assert!(configured.url(&base, "example").unwrap().contains("&f=0"));
+    assert!(Search::parse(&definition, &Value::Null).is_none());
+    definition["inputs"].as_mapping_mut().unwrap().remove("f");
     definition["inputs"]["q"] = Value::String("{{ .Config.key }} {{ .Keywords }}".into());
-    assert!(Search::parse(&definition).is_none());
+    assert!(Search::parse(&definition, &Value::Null).is_none());
+}
+
+#[test]
+fn template_keywords_cannot_inject_query_parameters_or_change_hosts() {
+    let definition: Value = serde_yaml_ng::from_str(
+        r"
+paths: [{path: '{{ if .Keywords }}search/?q={{ .Keywords }}{{ else }}latest/{{ end }}'}]
+rows: {selector: article}
+fields:
+  title: {selector: a}
+  size: {selector: span}
+  magnet: {selector: a, attribute: href}
+",
+    )
+    .unwrap();
+    let mut search = Search::parse(&definition, &Value::Null).unwrap();
+    let base = Url::parse("https://example.test/").unwrap();
+    let url = Url::parse(&search.url(&base, "//evil.test/?x=1 &key=y").unwrap()).unwrap();
+    assert_eq!(url.query_pairs().count(), 1);
+    assert_eq!(
+        url.query_pairs().next().unwrap().1,
+        "//evil.test/?x=1 &key=y"
+    );
+    search.path = "//other.test/{{ .Keywords }}".to_owned();
+    assert!(search.url(&base, "example").is_err());
+    assert!(search_path("{{ if .Keywords }}{{ .Config.key }}{{ end }}").is_none());
 }
