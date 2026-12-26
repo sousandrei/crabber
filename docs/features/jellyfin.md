@@ -4,9 +4,15 @@ Jellyfin owns library availability and playback. Crabber coordinates downloads a
 
 ## Connection and sign-in
 
-Set `jellyfin.url` and sign in once through [SignIn](../../proto/crabber/v1/access.proto) with an existing Jellyfin administrator. Crabber discovers video libraries, creates a hidden `crabber-<id>` service account and signs the administrator into Crabber. Subsequent [user sign-ins](access.md#sign-in) use individual Jellyfin accounts. Only a signed-in administrator can list the server's library folders.
+Connect an existing Jellyfin administrator through [first-run setup](setup.md), or use [SignIn](../../proto/crabber/v1/access.proto) if `jellyfin.url` is already configured. Crabber discovers video libraries, creates a dedicated **hidden Jellyfin administrator** named `crabber-<id>` and signs the human administrator into Crabber. Subsequent [user sign-ins](access.md#sign-in) use individual Jellyfin accounts. Only a signed-in administrator can list the server's library folders.
 
-The service account can read the video libraries selected during provisioning and report file changes. It has no administrator, playback, download or deletion privileges. Crabber generates a random password and [encrypts the service credentials](configuration.md#credentials) in SQLite. It discards the human user's password. Verify the server identity before sending saved credentials and the service account identity and permissions before using the session.
+The service account needs administrator access to check watch history and active playback across users for [retention and cleanup](retention.md). It also handles library queries and file notifications without a human session. Keep the account enabled. Hiding it removes it from the login screen while preserving background access.
+
+Crabber configures access to specific video libraries and disables playback, downloading and content deletion in the account policy. Treat the credentials as administrator credentials. Crabber generates a random password and [encrypts the service credentials](configuration.md#credentials) in SQLite. It discards the human user's password. Verify the server identity before sending saved credentials and the service account identity and permissions before using the session.
+
+### Upgrading an existing service account
+
+If Crabber previously created a non-administrator account, sign in once with a separate Jellyfin administrator. Crabber verifies the server, stored account identity and policy before promoting that same account. It then verifies the new session and records the upgrade. A disabled account or a failed identity or policy check blocks the upgrade.
 
 ### Upgrading from API keys
 

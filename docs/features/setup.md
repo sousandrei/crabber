@@ -18,7 +18,7 @@ Test proposed settings automatically. Enable Save only after the current values 
 
 | Area | Checks |
 | --- | --- |
-| Jellyfin | Server identity, administrator access for setup, library discovery and restricted service account access |
+| Jellyfin | Server identity, administrator access for setup, library discovery and the [hidden administrator account's identity and policy](jellyfin.md#connection-and-sign-in) |
 | Storage | Folder access, write permissions, available space and path mappings where verifiable |
 | Download client | Connection, authentication, supported version, destination and applicable categories |
 | Indexer | Connection, credentials and compatible search capabilities where available |
