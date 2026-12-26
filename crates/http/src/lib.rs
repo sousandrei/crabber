@@ -28,6 +28,7 @@ struct Source {
     base: Url,
     http: reqwest::Client,
     gate: Gate,
+    shared: Option<Budget>,
     metrics: Metrics,
     timeout: Duration,
 }
@@ -54,6 +55,17 @@ impl Limits {
     }
 }
 
+/// An admission budget shared across sources. Backoff remains source-specific.
+#[derive(Clone)]
+pub struct Budget(Arc<Gate>);
+
+impl Budget {
+    #[must_use]
+    pub fn new(concurrency: NonZeroU16, spacing: Duration) -> Self {
+        Self(Arc::new(Gate::new(Limits::metadata(concurrency, spacing))))
+    }
+}
+
 impl Client {
     /// Construct once per integration. Use a fixed provider name for metrics.
     ///
@@ -64,6 +76,18 @@ impl Client {
         base: &str,
         limits: Limits,
         metrics: &Metrics,
+    ) -> Result<Self, Error> {
+        Self::with_budget(name, base, limits, metrics, None)
+    }
+
+    /// # Errors
+    /// Invalid source URL or transport initialization error.
+    pub fn with_budget(
+        name: &'static str,
+        base: &str,
+        limits: Limits,
+        metrics: &Metrics,
+        shared: Option<Budget>,
     ) -> Result<Self, Error> {
         let base = Url::parse(base).map_err(|_| Error::InvalidUrl)?;
         if !matches!(base.scheme(), "http" | "https")
@@ -88,6 +112,7 @@ impl Client {
             base,
             http,
             gate: Gate::new(limits),
+            shared,
             metrics: metrics.clone(),
             timeout: limits.timeout,
         })))
@@ -223,6 +248,14 @@ impl Client {
         let permit = timeout_at(deadline, source.gate.enter())
             .await
             .map_err(|_| Error::Deadline)?;
+        let _shared = match &source.shared {
+            Some(budget) => Some(
+                timeout_at(deadline, budget.0.enter())
+                    .await
+                    .map_err(|_| Error::Deadline)?,
+            ),
+            None => None,
+        };
         let start = Instant::now();
         if start >= deadline {
             return Err(Error::Deadline);
