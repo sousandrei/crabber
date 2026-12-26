@@ -137,7 +137,7 @@ async fn wait(next: Option<&Job>, database: &super::Database) -> bool {
         return deadline <= OffsetDateTime::now_utc();
     }
 
-    tracing::error!("database unavailable, pausing scheduled work");
+    tracing::error!("database or media storage unavailable, pausing scheduled work");
     sleep(RECOVERY_DELAY).await;
     false
 }

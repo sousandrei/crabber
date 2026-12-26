@@ -2,6 +2,7 @@ pub(crate) mod acquisition;
 pub(crate) mod backup;
 mod catalog;
 pub(crate) mod collections;
+mod health;
 mod indexers;
 mod installation;
 pub(crate) mod jobs;
@@ -35,6 +36,7 @@ pub(crate) use settings::{DatabaseSettings, SharedSetting};
 static MIGRATIONS: Migrator = sqlx::migrate!();
 
 pub struct Database {
+    pub(crate) storage: health::Storage,
     path: PathBuf,
     pool: SqlitePool,
     pub(crate) jobs_changed: std::sync::Arc<tokio::sync::Notify>,
@@ -84,6 +86,7 @@ impl Database {
                 .execute(&pool).await?;
         }
         Ok(Self {
+            storage: health::Storage::default(),
             retention: std::sync::OnceLock::new(),
             history: std::sync::OnceLock::new(),
             retention_changes: tokio::sync::Mutex::new(()),
@@ -95,7 +98,7 @@ impl Database {
         })
     }
 
-    pub(crate) async fn available(&self) -> bool {
+    async fn sqlite_available(&self) -> bool {
         let check = async {
             if !fs::metadata(&self.path)
                 .await

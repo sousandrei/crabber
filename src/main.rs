@@ -73,7 +73,7 @@ async fn run(deployment: Deployment) -> Result<()> {
 }
 
 async fn serve(deployment: Deployment, first: bool) -> Result<bool> {
-    let database = Database::open(&deployment.path).await.with_context(|| {
+    let mut database = Database::open(&deployment.path).await.with_context(|| {
         format!(
             "cannot initialize database at {}",
             deployment.path.display()
@@ -95,6 +95,22 @@ async fn serve(deployment: Deployment, first: bool) -> Result<bool> {
     let http_metrics = server::HttpMetrics::register(registry.sub_registry_with_prefix("http"));
     let job_metrics =
         scheduler::SchedulerMetrics::register(registry.sub_registry_with_prefix("scheduler"));
+    let torrent_root = settings
+        .qbittorrent
+        .as_ref()
+        .and(settings.indexers.media.as_ref())
+        .map(PathBuf::from);
+    let nzb_root = settings
+        .sabnzbd
+        .as_ref()
+        .map(|client| client.complete.clone());
+    database
+        .storage
+        .configure(torrent_root.into_iter().chain(nzb_root));
+    if !database.available().await {
+        tracing::error!("Database or media storage unavailable, pausing normal work");
+    }
+
     let database = Arc::new(database);
     let mut scheduler = scheduler::Scheduler::new(database.clone(), job_metrics);
     library::Library::register(

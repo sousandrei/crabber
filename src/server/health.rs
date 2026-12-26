@@ -62,6 +62,33 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_replacement_mount_stays_unready_until_the_original_returns() -> anyhow::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let media = dir.path().join("media");
+        let offline = dir.path().join("offline");
+        let mut db = Database::open(&dir.path().join("crabber.db")).await?;
+        db.storage.configure([media.clone()]);
+        let db = Arc::new(db);
+        let readiness = Readiness::default();
+        readiness.set(true);
+        let app = routes(readiness, db.clone());
+
+        assert_probes(&app, StatusCode::SERVICE_UNAVAILABLE).await;
+        std::fs::create_dir(&media)?;
+        assert_probes(&app, StatusCode::OK).await;
+        std::fs::rename(&media, &offline)?;
+        assert_probes(&app, StatusCode::SERVICE_UNAVAILABLE).await;
+
+        std::fs::create_dir(&media)?;
+        assert_probes(&app, StatusCode::SERVICE_UNAVAILABLE).await;
+        std::fs::rename(&media, dir.path().join("replacement"))?;
+        std::fs::rename(offline, media)?;
+        assert_probes(&app, StatusCode::OK).await;
+        db.close().await;
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn liveness_is_independent_of_readiness() -> anyhow::Result<()> {
         let dir = tempfile::tempdir()?;
         let db = Arc::new(Database::open(&dir.path().join("crabber.db")).await?);

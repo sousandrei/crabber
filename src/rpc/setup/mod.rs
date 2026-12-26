@@ -168,8 +168,15 @@ impl SetupService for Service {
         let state = state(&ctx)?;
         let mut status = state.status.clone();
         status.complete = state.complete();
-        status.jellyfin_configured = database(&ctx)?.library.get().is_some();
-        status.service_account_ready = database(&ctx)?
+        let db = database(&ctx)?;
+        status.jellyfin_configured = db.library.get().is_some();
+        let (database, storage_ready) = db.health().await;
+        status.database_unavailable = !database;
+        status.storage_unavailable = !storage_ready;
+        if !database {
+            return Response::ok(status);
+        }
+        status.service_account_ready = db
             .jellyfin_connection()
             .await
             .map_err(storage)?

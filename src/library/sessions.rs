@@ -195,6 +195,13 @@ pub(crate) async fn authorize(
     let Some(identity) = login else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
+    if !path.starts_with("/crabber.v1.AccessService/")
+        && !path.starts_with("/crabber.v1.SystemService/")
+        && !path.starts_with("/crabber.v1.SetupService/")
+        && !db.available().await
+    {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    }
     req.extensions_mut().insert(identity);
     next.run(req).await
 }

@@ -26,6 +26,8 @@ message GetSetupResponse {
   bool requester_only = 7;
   bool adult_enabled = 8;
   bool development_auth = 9;
+  bool database_unavailable = 10;
+  bool storage_unavailable = 11;
 }
 
 message ConnectJellyfinRequest {
