@@ -1,9 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { Check, Download, Info, Pin, UserRound } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { movies } from "../../.storybook/artwork/feeds";
 import { titles } from "../../.storybook/artwork/titles";
 import { Board } from "../../.storybook/Board";
 import { MediaCard } from "../features/media/MediaCard";
+import { MediaCarousel } from "../features/media/MediaCarousel";
 import { Artwork } from "./Artwork/Artwork";
 import { Badge } from "./Badge/Badge";
 import { Button } from "./Button/Button";
@@ -205,6 +207,7 @@ function Gallery() {
           <Skeleton height={46} borderRadius={14} />
         </Sample>
       </div>
+      <MediaCarousel title="Media Carousel" items={movies} />
     </Board>
   );
 }
