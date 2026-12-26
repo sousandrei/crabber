@@ -1,5 +1,8 @@
 //! Read community definitions as data. Never execute scripts or follow arbitrary hosts.
+mod filters;
 mod html;
+#[cfg(test)]
+mod tests;
 
 use crabber_http::{Budget, Limits, Metrics};
 use serde_yaml_ng::Value;
@@ -19,6 +22,19 @@ pub enum Error {
     Unavailable,
 }
 
+/// First feature preventing direct search. Catalog entries remain browseable.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum Blocker {
+    Authentication,
+    Encoding,
+    Request,
+    Response,
+    Rows,
+    Title,
+    Download,
+    Size,
+}
+
 #[derive(Clone)]
 pub struct Definition {
     pub id: String,
@@ -26,8 +42,11 @@ pub struct Definition {
     pub language: String,
     pub categories: Vec<String>,
     pub homepage: String,
-    pub delay: u64,
-    search: Option<html::Search>,
+    pub delay: std::time::Duration,
+    pub access: String,
+    pub login_method: Option<String>,
+    pub modes: Vec<String>,
+    search: Result<html::Search, Blocker>,
 }
 
 impl Definition {
@@ -56,30 +75,51 @@ impl Definition {
         );
         categories.sort();
         categories.dedup();
-        let search = if value["type"] == "public"
-            && value["login"].is_null()
-            && value["encoding"]
-                .as_str()
-                .is_none_or(|s| s.eq_ignore_ascii_case("utf-8"))
+        let access = value["type"].as_str()?;
+        let login_method = value["login"]["method"].as_str().map(str::to_owned);
+        let modes = caps["modes"]
+            .as_mapping()
+            .into_iter()
+            .flat_map(|m| m.keys())
+            .filter_map(Value::as_str)
+            .map(str::to_owned)
+            .collect();
+        let search = if access != "public" || !value["login"].is_null() {
+            Err(Blocker::Authentication)
+        } else if value["encoding"]
+            .as_str()
+            .is_some_and(|s| !s.eq_ignore_ascii_case("utf-8"))
         {
-            html::Search::parse(&value["search"], &value["settings"])
+            Err(Blocker::Encoding)
         } else {
-            None
+            html::Search::compile(&value["search"], &value["settings"])
         };
+        let delay = std::time::Duration::try_from_secs_f64(
+            value["requestDelay"].as_f64().unwrap_or_default(),
+        )
+        .ok()?;
         Some(Self {
+            access: access.to_owned(),
+            login_method,
+            modes,
             id: id.to_owned(),
             name: value["name"].as_str()?.to_owned(),
             language: value["language"].as_str()?.to_owned(),
             categories,
             homepage: url.into(),
-            delay: value["requestDelay"].as_u64().unwrap_or_default(),
+            delay,
             search,
         })
     }
 
     #[must_use]
     pub fn supported(&self) -> bool {
-        self.search.is_some()
+        self.search.is_ok()
+    }
+
+    #[must_use]
+    pub fn blocker(&self) -> Option<Blocker> {
+        self.search.as_ref().err().copied()
     }
 }
 
@@ -109,12 +149,10 @@ pub fn catalog(bytes: &[u8]) -> Result<Catalog, Error> {
         if total > 32 << 20 || data.len() > 524_288 {
             return Err(Error::Invalid);
         }
-        let Ok(value) = serde_yaml_ng::from_str::<Value>(&data) else {
-            continue;
-        };
-        if let Some(def) = Definition::parse(&value)
-            && definitions.insert(def.id.clone(), def).is_some()
-        {
+        let value = serde_yaml_ng::from_str::<Value>(data.trim_start_matches('\u{feff}'))
+            .map_err(|_| Error::Invalid)?;
+        let def = Definition::parse(&value).ok_or(Error::Invalid)?;
+        if definitions.insert(def.id.clone(), def).is_some() {
             return Err(Error::Invalid);
         }
     }
@@ -147,10 +185,8 @@ impl Client {
         metrics: &Metrics,
         budget: Budget,
     ) -> Result<Self, Error> {
-        let search = definition.search.clone().ok_or(Error::Unsupported)?;
-        limits.spacing = limits
-            .spacing
-            .max(std::time::Duration::from_secs(definition.delay));
+        let search = definition.search.clone().map_err(|_| Error::Unsupported)?;
+        limits.spacing = limits.spacing.max(definition.delay);
         let base = Url::parse(endpoint).map_err(|_| Error::Invalid)?;
         let http = crabber_http::Client::with_budget(
             "cardigann",

@@ -1,4 +1,5 @@
-use super::{Error, Hit, Url, Value};
+use super::filters::Filter;
+use super::{Blocker, Error, Hit, Url, Value};
 use scraper::{ElementRef, Html, Selector};
 
 #[derive(Clone)]
@@ -13,24 +14,40 @@ pub(super) struct Search {
 }
 
 #[derive(Clone)]
-struct Field(Selector, Option<String>);
+struct Field {
+    selector: Selector,
+    attribute: Option<String>,
+    filters: Vec<Filter>,
+}
 
 impl Field {
     fn parse(v: &Value) -> Option<Self> {
-        if !v["filters"].is_null() {
-            return None;
-        }
-        Some(Self(
-            Selector::parse(v["selector"].as_str()?).ok()?,
-            v["attribute"].as_str().map(str::to_owned),
-        ))
+        let filters = if v["filters"].is_null() {
+            Vec::new()
+        } else {
+            let steps = v["filters"].as_sequence()?;
+            if steps.len() > 32 {
+                return None;
+            }
+            steps.iter().map(Filter::parse).collect::<Option<_>>()?
+        };
+        Some(Self {
+            selector: Selector::parse(v["selector"].as_str()?).ok()?,
+            attribute: v["attribute"].as_str().map(str::to_owned),
+            filters,
+        })
     }
+
     fn read(&self, row: ElementRef<'_>) -> Option<String> {
-        let node = row.select(&self.0).next()?;
-        if let Some(attr) = &self.1 {
-            return node.attr(attr).map(str::to_owned);
-        }
-        Some(node.text().collect::<String>().trim().to_owned())
+        let node = row.select(&self.selector).next()?;
+        let text = if let Some(attr) = &self.attribute {
+            node.attr(attr)?.to_owned()
+        } else {
+            node.text().collect::<String>().trim().to_owned()
+        };
+        self.filters
+            .iter()
+            .try_fold(text, |value, filter| filter.apply(value))
     }
 }
 
@@ -94,8 +111,10 @@ fn search_path(path: &str) -> Option<String> {
     (!path.replace(KEYWORDS, "").contains("{{")).then_some(path)
 }
 
+type RequestParts = (String, Vec<(String, String)>);
+
 impl Search {
-    pub fn parse(v: &Value, settings: &Value) -> Option<Self> {
+    fn request(v: &Value, settings: &Value) -> Option<RequestParts> {
         let first = &v["paths"][0];
         let path = search_path(first["path"].as_str()?)?;
         if !first["method"]
@@ -108,7 +127,7 @@ impl Search {
         for inputs in [&v["inputs"], &first["inputs"]] {
             if let Some(map) = inputs.as_mapping() {
                 for (k, v) in map {
-                    let s = input(v, settings)?;
+                    let s = search_path(&input(v, settings)?)?;
                     if s.replace("{{ .Keywords }}", "").contains("{{") {
                         return None;
                     }
@@ -119,14 +138,28 @@ impl Search {
         if !path.contains(KEYWORDS) && !params.iter().any(|(_, v)| v.contains("{{ .Keywords }}")) {
             return None;
         }
+        Some((path, params))
+    }
+
+    pub fn compile(v: &Value, settings: &Value) -> Result<Self, Blocker> {
+        let (path, params) = Self::request(v, settings).ok_or(Blocker::Request)?;
+        if v["paths"][0]["response"]["type"]
+            .as_str()
+            .is_some_and(|s| !s.eq_ignore_ascii_case("html"))
+        {
+            return Err(Blocker::Response);
+        }
         let fields = &v["fields"];
-        Some(Self {
+        Ok(Self {
             path,
             params,
-            rows: Selector::parse(v["rows"]["selector"].as_str()?).ok()?,
-            title: Field::parse(&fields["title"])?,
-            size: Field::parse(&fields["size"])?,
-            link: Field::parse(&fields["download"]).or_else(|| Field::parse(&fields["magnet"]))?,
+            rows: Selector::parse(v["rows"]["selector"].as_str().ok_or(Blocker::Rows)?)
+                .map_err(|_| Blocker::Rows)?,
+            title: Field::parse(&fields["title"]).ok_or(Blocker::Title)?,
+            size: Field::parse(&fields["size"]).ok_or(Blocker::Size)?,
+            link: Field::parse(&fields["download"])
+                .or_else(|| Field::parse(&fields["magnet"]))
+                .ok_or(Blocker::Download)?,
             seeders: Field::parse(&fields["seeders"]),
         })
     }
@@ -200,7 +233,7 @@ fields:
 ",
     )
     .unwrap();
-    let search = Search::parse(&definition, &Value::Null).unwrap();
+    let search = Search::compile(&definition, &Value::Null).unwrap();
     let base = Url::parse("https://example.test/").unwrap();
     assert_eq!(
         search.url(&base, "A & B").unwrap(),
@@ -221,12 +254,12 @@ fields:
     definition["inputs"]["f"] = Value::String("{{ .Config.filter-id }}".into());
     let settings =
         serde_yaml_ng::from_str("[{name: filter-id, type: select, default: 0}]").unwrap();
-    let configured = Search::parse(&definition, &settings).unwrap();
+    let configured = Search::compile(&definition, &settings).unwrap();
     assert!(configured.url(&base, "example").unwrap().contains("&f=0"));
-    assert!(Search::parse(&definition, &Value::Null).is_none());
+    assert!(Search::compile(&definition, &Value::Null).is_err());
     definition["inputs"].as_mapping_mut().unwrap().remove("f");
     definition["inputs"]["q"] = Value::String("{{ .Config.key }} {{ .Keywords }}".into());
-    assert!(Search::parse(&definition, &Value::Null).is_none());
+    assert!(Search::compile(&definition, &Value::Null).is_err());
 }
 
 #[test]
@@ -242,7 +275,7 @@ fields:
 ",
     )
     .unwrap();
-    let mut search = Search::parse(&definition, &Value::Null).unwrap();
+    let mut search = Search::compile(&definition, &Value::Null).unwrap();
     let base = Url::parse("https://example.test/").unwrap();
     let url = Url::parse(&search.url(&base, "//evil.test/?x=1 &key=y").unwrap()).unwrap();
     assert_eq!(url.query_pairs().count(), 1);
