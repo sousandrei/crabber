@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="#9a3016">
+  <title>Crabber</title>
+  <style>@media (prefers-color-scheme: dark) { svg { fill: #ff7f55 } }</style>
+  <path d="M8 16Q9 12 12 15L22 26 28 16Q30 13 32 17C39 32 32 42 21 44 9 44 3 29 8 16Z M24 51Q10 46 4 59Q2 65 7 63Q15 58 24 61Z M25 64Q12 65 11 77Q11 82 15 79Q20 73 31 71Z M32 74Q23 79 25 87Q26 91 29 88L41 79Z"/>
+  <path transform="translate(100 0) scale(-1 1)" d="M8 16Q9 12 12 15L22 26 28 16Q30 13 32 17C39 32 32 42 21 44 9 44 3 29 8 16Z M24 51Q10 46 4 59Q2 65 7 63Q15 58 24 61Z M25 64Q12 65 11 77Q11 82 15 79Q20 73 31 71Z M32 74Q23 79 25 87Q26 91 29 88L41 79Z"/>
+  <path fill-rule="evenodd" d="M21 55C25 42 37 34 50 34S75 42 79 55Q75 79 50 80Q25 79 21 55ZM33 55a5 5 0 1 0 10 0a5 5 0 1 0-10 0M57 55a5 5 0 1 0 10 0a5 5 0 1 0-10 0"/>
+</svg>
