@@ -252,7 +252,7 @@ async fn confirmed_removal_wakes_only_space_blocked_searches() -> anyhow::Result
     db.request_media("done", "{}", &[removed]).await?;
     db.reserve_nzb("one", &[selection(removed)]).await?;
     db.update_nzb("one", "remote", "Downloading", &[]).await?;
-    assert!(db.remove_nzb("one", &[removed]).await?);
+    assert!(db.remove_nzb("one", &[removed], None).await?);
     assert_eq!(db.upcoming_jobs(1).await?[0].next_run, future);
 
     db.finish_nzb("one").await?;

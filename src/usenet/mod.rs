@@ -195,7 +195,16 @@ impl Manager {
     /// # Errors
     /// Rejects stale, partial or unconfirmed deletions.
     pub async fn remove(&self, id: &str, confirmed: &[MediaId]) -> Result<(), Error> {
-        if !self.db.remove_nzb(id, confirmed).await? {
+        self.queue_removal(id, confirmed, None).await
+    }
+
+    pub(crate) async fn queue_removal(
+        &self,
+        id: &str,
+        confirmed: &[MediaId],
+        guard: Option<&str>,
+    ) -> Result<(), Error> {
+        if !self.db.remove_nzb(id, confirmed, guard).await? {
             return Err(Error::Confirmation);
         }
         self.jobs

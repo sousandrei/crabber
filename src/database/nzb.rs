@@ -121,7 +121,12 @@ impl Database {
         tx.commit().await
     }
 
-    pub(crate) async fn remove_nzb(&self, id: &str, confirmed: &[MediaId]) -> sqlx::Result<bool> {
+    pub(crate) async fn remove_nzb(
+        &self,
+        id: &str,
+        confirmed: &[MediaId],
+        guard: Option<&str>,
+    ) -> sqlx::Result<bool> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let stored = sqlx::query_scalar!(
             "SELECT title_id FROM nzb_titles WHERE job_id=? ORDER BY title_id",
@@ -135,7 +140,7 @@ impl Database {
             return Ok(false);
         }
         let result = sqlx::query!(
-            "UPDATE nzb_jobs SET removing=1 WHERE id=? AND client_id IS NOT NULL AND removing=0",
+            "UPDATE nzb_jobs SET removing=1,playback_guard=? WHERE id=? AND client_id IS NOT NULL AND removing=0",guard,
             id
         )
         .execute(&mut *tx)

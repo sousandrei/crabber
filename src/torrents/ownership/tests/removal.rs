@@ -137,7 +137,7 @@ async fn stale_identity_blocks_cleanup_even_if_replacement_has_the_same_length()
     let db = Database::open(&dir.path().join("db")).await?;
     let (job, ids) = pack(&db, dir.path()).await?;
     record_complete(&db, &job).await?;
-    db.begin_removal(&job.id, &ids).await?;
+    db.begin_removal(&job.id, &ids, None).await?;
 
     let file = Path::new(&job.completed).join("renamed.mkv");
     std::fs::rename(&file, dir.path().join("original"))?;

@@ -196,17 +196,19 @@ impl Manager {
                 .await?;
             return Ok(false);
         }
+        let guard =
+            serde_json::to_string(&review.targets.iter().map(|t| &t.item).collect::<Vec<_>>())?;
         if review.torrent {
             self.torrents
                 .as_ref()
                 .context("torrent client unavailable")?
-                .remove(job, ids)
+                .queue_removal(job, ids, Some(&guard))
                 .await?;
         } else {
             self.usenet
                 .as_ref()
                 .context("Usenet client unavailable")?
-                .remove(job, ids)
+                .queue_removal(job, ids, Some(&guard))
                 .await?;
         }
         Ok(true)

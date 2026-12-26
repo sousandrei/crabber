@@ -81,3 +81,20 @@ impl Library {
             .any(|id| targets.iter().any(|t| t.item == *id)))
     }
 }
+
+impl Database {
+    // Cleanup can be retried long after intent was cleared. The guard survives
+    // removal of the selection and disappears with the client job.
+    pub(crate) async fn removal_safe(&self, job: &str) -> Result<bool> {
+        let Some(raw) = self.removal_guard(job).await? else {
+            return Ok(true);
+        };
+        let items: Vec<String> = serde_json::from_str(&raw)?;
+        ensure!(!items.is_empty(), "missing playback guard");
+        let library = self.library.get().context("Jellyfin unavailable")?;
+        let active = library
+            .request(self, |client| async move { client.playing().await })
+            .await?;
+        Ok(!active.iter().any(|id| items.contains(id)))
+    }
+}

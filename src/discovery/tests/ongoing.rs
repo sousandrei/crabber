@@ -248,7 +248,7 @@ async fn retention_inherits_without_restarting_the_completion_timer() -> anyhow:
     db.set_retention(&key, None).await?;
     db.set_retention(&season, None).await?;
     assert_eq!(db.retention_status(&key).await?.1, Some(deadline));
-    assert!(db.remove_nzb("one", &[id]).await?);
+    assert!(db.remove_nzb("one", &[id], None).await?);
     assert_eq!(db.retention_status(&key).await?.1, None);
     Ok(())
 }

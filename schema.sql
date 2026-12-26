@@ -94,6 +94,7 @@ CREATE TABLE wanted_media (
 );
 
 CREATE TABLE torrent_removals (
+    playback_guard TEXT,
     job_id TEXT PRIMARY KEY NOT NULL REFERENCES torrent_jobs(id) ON DELETE CASCADE
 );
 
@@ -107,6 +108,7 @@ CREATE TABLE torrent_recovery (
 );
 
 CREATE TABLE nzb_jobs (
+    playback_guard TEXT,
     id TEXT PRIMARY KEY NOT NULL,
     client_id TEXT UNIQUE,
     state TEXT NOT NULL,

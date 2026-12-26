@@ -33,6 +33,7 @@ impl Database {
         &self,
         id: &str,
         confirmed: &[MediaId],
+        guard: Option<&str>,
     ) -> sqlx::Result<Option<String>> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let Some(hash) = sqlx::query_scalar!(
@@ -58,7 +59,7 @@ impl Database {
         }
 
         let new = sqlx::query!(
-            "INSERT INTO torrent_removals(job_id) VALUES (?) ON CONFLICT DO NOTHING",
+            "INSERT INTO torrent_removals(playback_guard,job_id) VALUES (?,?) ON CONFLICT DO NOTHING",guard,
             id
         )
         .execute(&mut *tx)

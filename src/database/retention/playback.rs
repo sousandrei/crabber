@@ -12,6 +12,17 @@ pub(crate) struct Unit {
 }
 
 impl Database {
+    pub(crate) async fn removal_guard(&self, job: &str) -> sqlx::Result<Option<String>> {
+        Ok(sqlx::query_scalar!(
+            "SELECT playback_guard FROM torrent_removals WHERE job_id=?1
+            UNION ALL SELECT playback_guard FROM nzb_jobs WHERE id=?1",
+            job
+        )
+        .fetch_optional(&self.pool)
+        .await?
+        .flatten())
+    }
+
     pub(super) async fn queue_retention(
         tx: &mut SqliteConnection,
         title: &str,

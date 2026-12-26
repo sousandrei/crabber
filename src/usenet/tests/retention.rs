@@ -153,6 +153,12 @@ async fn pack_cleanup_rechecks_protection_history_playback_and_confirmation() ->
     db.set_retention(&key, None).await?;
     assert!(service.cleanup("abc", None).await?);
     assert!(db.nzb_job("abc").await?.unwrap().removing);
+
+    // A viewer starts playback after expiry but before the client retry.
+    state.store(2, Ordering::SeqCst);
+    assert!(!db.removal_safe("abc").await?);
+    state.store(3, Ordering::SeqCst);
+    assert!(db.removal_safe("abc").await?);
     for id in ids {
         assert!(db.request_for(id).await?.is_none());
     }

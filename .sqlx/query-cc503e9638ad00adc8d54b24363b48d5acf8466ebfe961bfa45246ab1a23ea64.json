@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO torrent_removals(playback_guard,job_id) VALUES (?,?) ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "cc503e9638ad00adc8d54b24363b48d5acf8466ebfe961bfa45246ab1a23ea64"
+}

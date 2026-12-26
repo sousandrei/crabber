@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT playback_guard FROM torrent_removals WHERE job_id=?1\n            UNION ALL SELECT playback_guard FROM nzb_jobs WHERE id=?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "playback_guard",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent_removals",
+            "name": "playback_guard"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "920505d212972a3108795978aac9dd5bc75a13628530f4f81eb486a095e932a6"
+}

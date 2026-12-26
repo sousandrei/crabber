@@ -21,9 +21,18 @@ impl Manager {
     /// # Errors
     /// Rejects partial packs, stale job IDs and unconfirmed submissions.
     pub async fn remove(&self, job_id: &str, confirmed: &[MediaId]) -> Result<(), Error> {
+        self.queue_removal(job_id, confirmed, None).await
+    }
+
+    pub(crate) async fn queue_removal(
+        &self,
+        job_id: &str,
+        confirmed: &[MediaId],
+        guard: Option<&str>,
+    ) -> Result<(), Error> {
         let hash = self
             .db
-            .begin_removal(job_id, confirmed)
+            .begin_removal(job_id, confirmed, guard)
             .await?
             .ok_or(Error::Confirmation)?;
         self.progress.forget(&hash, job_id).await;
@@ -107,6 +116,9 @@ pub(super) async fn cleanup(
     let files = db.torrent_files(&job.id).await?;
     storage::preflight(&local, &files).await?;
     let expected = metadata(job, &files)?;
+    if !db.removal_safe(&job.id).await.unwrap_or(false) {
+        return Err(Error::Pending);
+    }
     client.remove(&expected, destination(job)).await?;
 
     if storage::absent(&local, &files, true).await? {

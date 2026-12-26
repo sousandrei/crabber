@@ -133,6 +133,9 @@ impl Manager {
             .observe(job.client_id.as_deref(), &name, counter)
             .await?;
         if job.removing {
+            if !self.db.removal_safe(id).await.unwrap_or(false) {
+                return Err(Error::Pending);
+            }
             self.cleanup(job, titles, &name, observed).await?;
             self.counters.lock().await.remove(id);
             self.feed.forget(id);
@@ -272,6 +275,9 @@ impl Manager {
             self.client.observe(Some(remote), name, None).await?,
             Observation::Missing
         ) {
+            return Err(Error::Pending);
+        }
+        if !self.db.removal_safe(&job.id).await.unwrap_or(false) {
             return Err(Error::Pending);
         }
         let files = self.db.nzb_titles(&job.id).await?;

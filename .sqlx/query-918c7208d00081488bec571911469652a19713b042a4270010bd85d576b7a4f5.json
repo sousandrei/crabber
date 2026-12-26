@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE nzb_jobs SET removing=1,playback_guard=? WHERE id=? AND client_id IS NOT NULL AND removing=0",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "918c7208d00081488bec571911469652a19713b042a4270010bd85d576b7a4f5"
+}
