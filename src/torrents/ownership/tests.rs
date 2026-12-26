@@ -155,6 +155,12 @@ async fn reservation_is_atomic_and_maps_titles_by_file_index() -> anyhow::Result
 type Writes = Arc<Mutex<Vec<String>>>;
 
 async fn fixture(incomplete: String) -> anyhow::Result<(Client, Writes)> {
+    let completed = json!({"rid": 1, "full_update": true, "torrents": {
+        (HASH): {"state":"stalledUP", "tags":"crabber", "auto_tmm":false,
+            "download_path":incomplete,"save_path":"/data/shows","size":20,
+            "amount_left":0,"progress":1,"dlspeed":0,"eta":0}
+    }})
+    .to_string();
     let writes = Writes::default();
     let log = writes.clone();
     let info = get(move |uri: axum::http::Uri| async move {
@@ -183,6 +189,7 @@ async fn fixture(incomplete: String) -> anyhow::Result<(Client, Writes)> {
         log.lock().unwrap().push(format!("{action} {body}"));
     });
     let routes = Router::new()
+        .route("/api/v2/sync/maindata", get(async move || completed))
         .route("/api/v2/torrents/info", info)
         .route("/api/v2/torrents/files", files)
         .route("/api/v2/torrents/{action}", action);

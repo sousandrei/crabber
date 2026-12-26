@@ -50,6 +50,10 @@ impl Scheduler {
             "duplicate job handler {kind}"
         );
 
+        self.jobs(kind)
+    }
+
+    pub(crate) fn jobs(&self, kind: &'static str) -> Jobs {
         Jobs {
             kind,
             database: self.database.clone(),

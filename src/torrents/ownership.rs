@@ -5,20 +5,22 @@ mod tests;
 use qbittorrent::{Client, Destination, Metadata, Start};
 use uuid::Uuid;
 
-use super::{Error, Plan};
+use super::{Error, Plan, View, Viewer, progress::Tracker};
 use crate::{
     Database,
     database::torrents::{File, Job, Stage},
     scheduler::{Jobs, Scheduler},
 };
 
-const TAG: &str = "crabber";
+pub(super) const TAG: &str = "crabber";
+const KIND: &str = "torrent_ownership";
 
 #[derive(Clone)]
 pub struct Manager {
     db: Arc<Database>,
     client: Client,
     jobs: Jobs,
+    progress: Tracker,
 }
 
 impl Manager {
@@ -29,7 +31,10 @@ impl Manager {
     ) -> Result<Option<Self>, Error> {
         let database = db.clone();
         let configured = client.clone();
-        let jobs = scheduler.register("torrent_ownership", move |hash| {
+        let progress = Tracker::register(scheduler, client.clone(), scheduler.jobs(KIND));
+        let tracker = progress.clone();
+        let jobs = scheduler.register(KIND, move |hash| {
+            let tracker = tracker.clone();
             let db = database.clone();
             let client = configured.clone();
             async move {
@@ -38,6 +43,9 @@ impl Manager {
                         clean_tags(&db, &client).await?;
                     } else {
                         reconcile(&db, &client, &hash).await?;
+                        if let Some(job) = db.torrent(&hash).await? {
+                            tracker.track(&db, job, false).await?;
+                        }
                     }
                 }
                 Ok(())
@@ -48,10 +56,29 @@ impl Manager {
             return Ok(None);
         };
         for hash in db.torrent_hashes().await? {
-            jobs.enqueue(&hash).await?;
+            if let Some(job) = db.torrent(&hash).await? {
+                if job.stage == Stage::Managed {
+                    progress.track(&db, job, true).await?;
+                } else {
+                    jobs.enqueue(&hash).await?;
+                }
+            }
         }
         jobs.enqueue("").await?;
-        Ok(Some(Self { db, client, jobs }))
+        Ok(Some(Self {
+            db,
+            client,
+            jobs,
+            progress,
+        }))
+    }
+
+    /// Share a progress refresh while this view is open.
+    ///
+    /// # Errors
+    /// Reports failures to schedule the initial refresh.
+    pub async fn observe(&self, view: View) -> sqlx::Result<Viewer> {
+        self.progress.open(view).await
     }
 
     /// Reserve the inspected release before asking the client to add it stopped.
@@ -123,7 +150,7 @@ impl Plan {
     }
 }
 
-fn destination(job: &Job) -> Destination<'_> {
+pub(super) fn destination(job: &Job) -> Destination<'_> {
     Destination {
         incomplete: &job.incomplete,
         completed: &job.completed,

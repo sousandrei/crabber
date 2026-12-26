@@ -59,6 +59,12 @@ impl Client {
 }
 
 impl Changes {
+    /// Full updates also invalidate hashes omitted from the new baseline.
+    #[must_use]
+    pub fn affects(&self, hash: &str) -> bool {
+        self.full_update || self.torrents.contains_key(hash) || self.torrents_removed.contains(hash)
+    }
+
     /// Resolve a single tracked hash, discarding the old baseline on a server reset.
     ///
     /// # Errors
