@@ -30,7 +30,25 @@ The [discovery API](../proto/crabber/v1/discovery.proto) supports search, title 
 ## Remaining work
 
 3. Connect [SABnzbd](features/usenet.md) and verify NZB submission, post-processing, failure recovery and removal.
-4. Build [direct indexer search](features/indexers.md) and [release selection](features/release-selection.md) with Newznab, Torznab, Cardigann and NZBGeek. Connect replacement and reacquisition to this flow.
+
+### 4. Direct indexer search and release selection
+
+Crabber searches enabled sources directly and passes candidates to [release selection](features/release-selection.md). Add sources through Newznab, Torznab or [community Cardigann definitions](features/indexers.md#community-catalog). Users can run Crabber without Prowlarr.
+
+| Milestone | Scope | Status |
+| --- | --- | --- |
+| 4.1 | Search concurrently, share cached results, rank releases and reserve space. Handle season fallback, replacement and reacquisition. | Backend implemented. NZBGeek search verified live. Torznab tested with local feeds. |
+| 4.2 | Interpret Cardigann variables, conditions, search paths and request parameters. | Next. Basic keyword templates and select defaults work. |
+| 4.3 | Parse HTML, JSON and XML responses. Apply selectors and ordered field filters to extract release details. | Partial. Basic HTML extraction and filters work. |
+| 4.4 | Support API keys, simple username/password sign-in, cookies and reusable sessions. Configure [FlareSolverr](features/indexers.md#flaresolverr) once and enable it per source. | Partial. NZBGeek API keys work. The existing per-source FlareSolverr integration still needs shared configuration and verification. |
+| 4.5 | Resolve direct links and definition-driven intermediate pages to torrents, magnets or NZBs. Audit compatibility and report unsupported features. | Partial. Direct downloads and an offline catalog checker exist. |
+
+Track catalog entries, executable search definitions and live-verified sources separately. Measure coverage against the current archive without setting a percentage target.
+
+Exclude site-specific Rust clients, complex multi-step authentication, interactive CAPTCHAs, browser automation inside Crabber and custom JavaScript execution. UNIT3D and Gazelle sources follow the same API or community-definition path as other sources.
+
+### Later milestones
+
 5. Choose the UI technology and build the homepage, live search and compact [title details](features/metadata.md#title-details-and-actions).
 6. Connect [first-run setup](features/setup.md), Download, Watch and Delete end to end. Check interactive and preconfigured installations. Compare peak disk usage with the size of the media. Open the correct item from Watch and check that removal is reflected in Jellyfin.
 7. Select an ongoing season and remove one separately downloaded episode. Verify the next wanted episode downloads when released and the removed one is no longer wanted. Check whole-pack removal for torrents and NZBs.
