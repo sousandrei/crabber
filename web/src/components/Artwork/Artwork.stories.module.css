@@ -1,0 +1,7 @@
+.frame {
+  width: min(100%, 320px);
+  aspect-ratio: 16 / 9;
+}
+.poster {
+  width: min(100%, 160px);
+}
