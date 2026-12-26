@@ -136,6 +136,31 @@ fn rejects_partial_episode_coverage() {
     assert!(!request.valid());
 }
 
+pub(crate) async fn acquire(
+    db: &Arc<Database>,
+    scheduler: &mut Scheduler,
+    settings: indexers::Settings,
+    ids: &[MediaId],
+    torrent: Option<torrents::Manager>,
+    nzb: Option<usenet::Manager>,
+) -> anyhow::Result<String> {
+    let metrics = crabber_http::Metrics::register(&mut crate::metrics::registry());
+    let manager =
+        Manager::register(db.clone(), settings, &metrics, scheduler, torrent, nzb).await?;
+    let request = request(ids);
+    let id = manager.request(&request).await?;
+    manager.reconcile(&id).await?;
+    assert_eq!(
+        manager.status(&id).await?.unwrap().quality,
+        Some(Quality::FullHd)
+    );
+    assert!(matches!(
+        manager.request(&request).await,
+        Err(Error::Invalid)
+    ));
+    Ok(db.current_transfer(&id).await?.unwrap().id)
+}
+
 #[tokio::test]
 async fn simultaneous_reservations_cannot_overcommit_and_removal_releases_space()
 -> anyhow::Result<()> {

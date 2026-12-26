@@ -131,14 +131,17 @@ async fn run_live(db: Arc<Database>, id: MediaId) -> anyhow::Result<()> {
         .await?
         .unwrap();
     let nzb = std::fs::read(std::env::var("SAB_TEST_NZB")?)?;
-    let titles = BTreeMap::from([(
-        Episode {
-            season: 1,
-            number: 1,
-        },
-        id,
-    )]);
-    let job = manager.submit(nzb, &Wanted::Episodes(&titles)).await?;
+    let (source, _) =
+        crate::acquisition::tests::source("nzbgeek", nzb, "Fixture.S01E01.1080p.WEB-DL").await?;
+    let job = crate::acquisition::tests::acquire(
+        &db,
+        &mut scheduler,
+        source,
+        &[id],
+        None,
+        Some(manager.clone()),
+    )
+    .await?;
     let (_shutdown, rx) = tokio::sync::watch::channel(());
     let app = crate::rpc::routes(rx).layer(axum::Extension(manager.clone()));
     let rpc = crate::rpc::services::crabber::v1::DownloadServiceClient::new(

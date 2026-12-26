@@ -121,3 +121,69 @@ async fn lost_response_recovers_once_then_tracks_pause_unpack_and_failure() -> a
     server.abort();
     Ok(())
 }
+
+#[tokio::test]
+async fn replacement_waits_for_space_and_cleanup_then_resubmits_once() -> anyhow::Result<()> {
+    use crate::acquisition::{
+        self,
+        tests::{request, source},
+    };
+
+    let dir = tempfile::tempdir()?;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let url = format!("http://{}", listener.local_addr()?);
+    let submitted = Arc::new(AtomicUsize::new(0));
+    let calls = submitted.clone();
+    let route = post(move |body: String| {
+        let response = if body.contains("addfile") {
+            calls.fetch_add(1, Ordering::SeqCst);
+            json!({"status":true,"nzo_ids":["SABnzbd_nzo_43"]})
+        } else if body.contains("mode=history") {
+            json!({"history":{"slots":[{"nzo_id":"SABnzbd_nzo_42","status":"Failed","fail_message":"Repair failed"}],"last_history_update":1}})
+        } else {
+            json!({"queue":{"slots":[]}})
+        };
+        async move { response.to_string() }
+    });
+    let server =
+        tokio::spawn(axum::serve(listener, Router::new().route("/api", route)).into_future());
+
+    let client = open(&dir.path().join("db"), &url).await?;
+    let db = client.db.clone();
+    let title = episode(&db).await?;
+    let mut registry = crate::metrics::registry();
+    let mut scheduler = Scheduler::new(db.clone(), SchedulerMetrics::register(&mut registry));
+    let metrics = crabber_http::Metrics::register(&mut registry);
+    let data = b"<nzb><file><segments><segment bytes='10'>msg</segment></segments></file></nzb>";
+    let (settings, _) = source("nzbgeek", data.to_vec(), "Fixture.S01E01.1080p.WEB-DL").await?;
+    let manager = acquisition::Manager::register(
+        db.clone(),
+        settings,
+        &metrics,
+        &mut scheduler,
+        None,
+        Some(client),
+    )
+    .await?;
+
+    let id = manager.request(&request(&[title])).await?;
+    assert!(db.reserve_nzb("old", &[selection(title)]).await?);
+    db.update_nzb("old", "SABnzbd_nzo_42", "Needs replacement", &[])
+        .await?;
+    assert_eq!(db.reserve_space(&id, 100, 10, "{}", Some("old")).await?, 10);
+    assert!(!db.nzb_job("old").await?.unwrap().removing);
+
+    manager.reconcile(&id).await?;
+    assert!(db.nzb_job("old").await?.unwrap().removing);
+    assert_eq!(submitted.load(Ordering::SeqCst), 0);
+    db.finish_nzb("old").await?;
+    assert!(db.wanted_without_transfer(title).await?);
+
+    manager.reconcile(&id).await?;
+    manager.reconcile(&id).await?;
+    assert_eq!(submitted.load(Ordering::SeqCst), 1);
+    assert_eq!(db.current_transfer(&id).await?.unwrap().state, "Queued");
+    db.close().await;
+    server.abort();
+    Ok(())
+}

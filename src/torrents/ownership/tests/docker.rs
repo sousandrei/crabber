@@ -20,30 +20,12 @@ async fn docker_torrent_lifecycle() -> anyhow::Result<()> {
     let path = root.join("db");
     let db = Arc::new(Database::open(&path).await?);
     let ids = [episode(&db).await?, episode(&db).await?];
-    let titles = BTreeMap::from([
-        (
-            Episode {
-                season: 1,
-                number: 1,
-            },
-            ids[0],
-        ),
-        (
-            Episode {
-                season: 1,
-                number: 2,
-            },
-            ids[1],
-        ),
-    ]);
-
     let metadata = client
         .inspect_file(fixture::torrent())
         .await
         .context("inspect")?;
     assert!(client.lookup(metadata.hash()).await?.is_none());
-    let plan = Plan::prepare(metadata, &Wanted::Episodes(&titles))?;
-    assert_eq!(plan.selected_bytes(), 32768);
+    let hash = metadata.hash().to_owned();
     let mut runner = scheduler(&db);
     let manager = Manager::register(
         db.clone(),
@@ -53,8 +35,24 @@ async fn docker_torrent_lifecycle() -> anyhow::Result<()> {
     )
     .await?
     .unwrap();
-    let hash = manager.submit(plan, &paths.local).await.context("submit")?;
+    let (mut source, _) = crate::acquisition::tests::source(
+        "torznab",
+        fixture::torrent(),
+        "Fixture.S01.1080p.WEB-DL",
+    )
+    .await?;
+    source.media = Some(paths.local.clone());
+    let transfer_id = crate::acquisition::tests::acquire(
+        &db,
+        &mut runner,
+        source,
+        &ids,
+        Some(manager.clone()),
+        None,
+    )
+    .await?;
     let job = db.torrent(&hash).await?.unwrap();
+    assert_eq!(job.id, transfer_id);
     let (stop, rx) = oneshot::channel();
     let worker = tokio::spawn(runner.run(rx));
     timeout(Duration::from_secs(60), watch(&manager, ids[0], &job.id))
