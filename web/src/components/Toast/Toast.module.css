@@ -45,7 +45,7 @@
   color: var(--success);
 }
 .toast[data-type="warning"] .icon {
-  color: light-dark(#875006, #ffc36d);
+  color: var(--warning);
 }
 .toast[data-type="error"] .icon {
   color: var(--danger);

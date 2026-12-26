@@ -1,0 +1,15 @@
+.placeholder {
+  display: block;
+  max-width: 100%;
+  background: color-mix(in srgb, var(--ink) 13%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .placeholder {
+    animation: pulse 1.35s ease-in-out infinite alternate;
+  }
+}
+@keyframes pulse {
+  to {
+    opacity: 0.52;
+  }
+}

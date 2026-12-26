@@ -1,0 +1,35 @@
+.badges,
+.samples,
+.loading {
+  width: min(100%, 33rem);
+}
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.samples {
+  display: grid;
+  gap: 24px;
+}
+.line {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 550;
+  margin-bottom: 8px;
+}
+.line span {
+  font-size: 0.875rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.loading {
+  display: grid;
+  grid-template-columns: minmax(0, 120px) 1fr;
+  align-items: center;
+  gap: 18px;
+}
+.loading div {
+  display: grid;
+  gap: 12px;
+}

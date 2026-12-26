@@ -1,0 +1,43 @@
+.track {
+  height: 6px;
+  border-radius: 6px;
+  background: var(--line);
+  overflow: hidden;
+}
+.indicator {
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+}
+.indicator[data-complete] {
+  background: var(--success);
+}
+.indicator[data-indeterminate] {
+  background: repeating-linear-gradient(115deg, var(--accent) 0 4px, transparent 4px 10px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .indicator {
+    transition:
+      width 320ms ease-out,
+      background-color 220ms;
+  }
+  .indicator[data-indeterminate] {
+    width: 35%;
+    background: var(--accent);
+    animation: scan 1.65s ease-in-out infinite alternate;
+  }
+}
+@keyframes scan {
+  to {
+    transform: translateX(185%);
+  }
+}
+@media (forced-colors: active) {
+  .track {
+    outline: 1px solid CanvasText;
+  }
+  .indicator {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}
