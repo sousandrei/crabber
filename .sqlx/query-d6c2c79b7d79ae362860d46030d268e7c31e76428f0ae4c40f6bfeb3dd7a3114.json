@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id,hash,stage AS \"stage: Stage\",incomplete,completed\n            FROM torrent_jobs WHERE hash=?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent_jobs",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "hash",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent_jobs",
+            "name": "hash"
+          }
+        }
+      },
+      {
+        "name": "stage: Stage",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent_jobs",
+            "name": "stage"
+          }
+        }
+      },
+      {
+        "name": "incomplete",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent_jobs",
+            "name": "incomplete"
+          }
+        }
+      },
+      {
+        "name": "completed",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent_jobs",
+            "name": "completed"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d6c2c79b7d79ae362860d46030d268e7c31e76428f0ae4c40f6bfeb3dd7a3114"
+}

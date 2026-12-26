@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM torrent_jobs WHERE id=? AND stage='pending'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "b50353f334750adf7c2be118d5d30d88995b1b0b159bea7a0571661ca667570b"
+}

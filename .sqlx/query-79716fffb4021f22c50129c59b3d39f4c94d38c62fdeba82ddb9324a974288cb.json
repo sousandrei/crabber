@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE torrent_jobs SET stage=? WHERE id=? AND stage=?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "79716fffb4021f22c50129c59b3d39f4c94d38c62fdeba82ddb9324a974288cb"
+}

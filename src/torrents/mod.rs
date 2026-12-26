@@ -1,11 +1,16 @@
 //! Choose media within an already matched release. The client owns wire operations.
+mod ownership;
 mod selection;
+mod settings;
+pub use ownership::Manager;
+pub(crate) use settings::Settings;
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
-use qbittorrent::{Client, Destination, Metadata, Selection, Stopped};
+use crate::media::MediaId;
+use qbittorrent::{Metadata, Selection};
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct Episode {
@@ -14,8 +19,8 @@ pub struct Episode {
 }
 
 pub enum Wanted<'a> {
-    Movie,
-    Episodes(&'a BTreeSet<Episode>),
+    Movie(MediaId),
+    Episodes(&'a BTreeMap<Episode, MediaId>),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -28,12 +33,19 @@ pub enum Error {
     Coverage(Episode),
     #[error(transparent)]
     Client(#[from] qbittorrent::Error),
+    #[error(transparent)]
+    Database(#[from] sqlx::Error),
+    #[error("torrent is already reserved")]
+    Reserved,
+    #[error("torrent ownership or start is not yet confirmed")]
+    Pending,
 }
 
 /// One torrent is one removal unit, even when it contains several wanted episodes.
 pub struct Plan {
     selection: Selection,
     folder: &'static str,
+    titles: BTreeMap<usize, MediaId>,
 }
 
 impl Plan {
@@ -41,34 +53,26 @@ impl Plan {
     /// Rejects missing or ambiguous coverage before any torrent is added.
     pub fn prepare(metadata: Metadata, wanted: &Wanted<'_>) -> Result<Self, Error> {
         let indices = selection::indices(metadata.files(), wanted)?;
-        let folder = match wanted {
-            Wanted::Movie => "movies",
-            Wanted::Episodes(_) => "shows",
+        let (folder, titles) = match wanted {
+            Wanted::Movie(id) => ("movies", BTreeMap::from([(indices[0], *id)])),
+            Wanted::Episodes(episodes) => (
+                "shows",
+                indices
+                    .iter()
+                    .copied()
+                    .zip(episodes.values().copied())
+                    .collect(),
+            ),
         };
         Ok(Self {
             selection: metadata.select(&indices)?,
             folder,
+            titles,
         })
     }
 
     #[must_use]
     pub fn selected_bytes(&self) -> u64 {
         self.selection.selected_bytes()
-    }
-
-    /// Supply the configured media root as seen by qBittorrent.
-    ///
-    /// # Errors
-    /// Returns client validation, duplicate or submission errors.
-    pub async fn submit(self, client: &Client, media_root: &str) -> Result<Stopped, Error> {
-        let root = media_root.trim_end_matches(['/', '\\']);
-        if media_root.trim().is_empty() {
-            return Err(qbittorrent::Error::InvalidDestination.into());
-        }
-        let paths = Destination {
-            incomplete: &format!("{root}/incomplete"),
-            completed: &format!("{root}/{}", self.folder),
-        };
-        Ok(client.submit_stopped(self.selection, paths).await?)
     }
 }

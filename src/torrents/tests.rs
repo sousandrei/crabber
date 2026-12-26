@@ -19,10 +19,11 @@ fn movie_requires_one_main_video() {
         "Film/Extras/short.mkv",
         "Film/cover.jpg",
     ]);
-    assert_eq!(selection::indices(&movie, &Wanted::Movie).unwrap(), [1]);
+    let wanted = Wanted::Movie(MediaId::generate());
+    assert_eq!(selection::indices(&movie, &wanted).unwrap(), [1]);
     for paths in [&["Film.mkv", "Film.avi"], &["S01E01.mp4", "sample.mkv"]] {
         assert!(matches!(
-            selection::indices(&files(paths), &Wanted::Movie),
+            selection::indices(&files(paths), &wanted),
             Err(Error::Movie)
         ));
     }
@@ -37,15 +38,21 @@ fn selects_just_the_requested_episodes_from_a_series_pack() {
         "Show.s02e01.mp4",
         "Show.S02E03.mkv",
     ]);
-    let wanted = BTreeSet::from([
-        Episode {
-            season: 2,
-            number: 1,
-        },
-        Episode {
-            season: 2,
-            number: 2,
-        },
+    let wanted = BTreeMap::from([
+        (
+            Episode {
+                season: 2,
+                number: 1,
+            },
+            MediaId::generate(),
+        ),
+        (
+            Episode {
+                season: 2,
+                number: 2,
+            },
+            MediaId::generate(),
+        ),
     ]);
     assert_eq!(
         selection::indices(&pack, &Wanted::Episodes(&wanted)).unwrap(),
@@ -59,7 +66,7 @@ fn rejects_unknown_duplicate_and_combined_episodes() {
         season: 1,
         number: 1,
     };
-    let wanted = BTreeSet::from([key]);
+    let wanted = BTreeMap::from([(key, MediaId::generate())]);
     for pack in [
         &["S01E02.mkv", "sample.mkv"],
         &["S01E01.mkv", "S01E01.mp4"],

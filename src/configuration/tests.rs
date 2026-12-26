@@ -142,6 +142,23 @@ fn rejects_invalid_environment_settings() {
 }
 
 #[test]
+fn qbittorrent_is_optional_and_accepts_one_credential_method() -> Result<()> {
+    let metrics = crabber_http::Metrics::register(&mut crate::metrics::registry());
+    assert!(load("{}", &[])?.qbittorrent.is_none());
+    let yaml = "qbittorrent:\n  url: http://localhost:8080";
+    let key = load(yaml, &[("CRABBER_QBITTORRENT_KEY", "fixture")])?;
+    key.qbittorrent.unwrap().client(&metrics)?;
+    let password = format!("{yaml}\n  username: admin\n  password: fixture");
+    load(&password, &[])?
+        .qbittorrent
+        .unwrap()
+        .client(&metrics)?;
+    let mixed = load(&password, &[("CRABBER_QBITTORRENT_KEY", "fixture")])?;
+    assert!(mixed.qbittorrent.unwrap().client(&metrics).is_err());
+    Ok(())
+}
+
+#[test]
 fn tmdb_key_is_optional_and_invalid_values_stay_private() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("config.yaml");

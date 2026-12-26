@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO torrent_files(hash,file_index,path,bytes,title_id) VALUES (?,?,?,?,?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "de479f333f064d5d55f26bf4c03e0a48d2bb0bbaa36e181369a86be497bc7222"
+}

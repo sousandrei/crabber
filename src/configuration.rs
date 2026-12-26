@@ -29,6 +29,7 @@ pub(crate) struct Settings {
     pub(crate) logging: Logging,
     #[serde(default)]
     pub(crate) tmdb: TmdbSettings,
+    pub(crate) qbittorrent: Option<crate::torrents::Settings>,
 }
 
 #[derive(Default, Deserialize)]

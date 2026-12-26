@@ -16,8 +16,6 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use prometheus_client::registry::Registry;
-
 use crate::{
     Database,
     providers::Mode,
@@ -42,19 +40,18 @@ impl Discovery {
     pub(crate) fn register(
         db: Arc<Database>,
         scheduler: &mut Scheduler,
-        registry: &mut Registry,
+        metrics: &crabber_http::Metrics,
         key: Option<tmdb::ApiKey>,
     ) -> anyhow::Result<Self> {
-        let metrics = crabber_http::Metrics::register(registry);
         let adult = Arc::default();
         let tmdb_enabled = key.is_some();
-        let sources = Arc::new(sources::Sources::new(db.clone(), &metrics, &adult, key)?);
+        let sources = Arc::new(sources::Sources::new(db.clone(), metrics, &adult, key)?);
         let fetch: Arc<Fetch> = Arc::new(move |request| {
             let sources = sources.clone();
             Box::pin(async move { sources.fetch(request).await })
         });
 
-        Self::with_fetch(db, scheduler, fetch, adult, &metrics, tmdb_enabled)
+        Self::with_fetch(db, scheduler, fetch, adult, metrics, tmdb_enabled)
     }
 
     fn with_fetch(

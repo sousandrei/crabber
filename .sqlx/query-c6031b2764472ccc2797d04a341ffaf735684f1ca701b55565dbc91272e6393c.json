@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO torrent_jobs(hash,id,stage,incomplete,completed)\n             VALUES (?,?,'pending',?,?) ON CONFLICT(hash) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "c6031b2764472ccc2797d04a341ffaf735684f1ca701b55565dbc91272e6393c"
+}

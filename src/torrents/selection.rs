@@ -65,14 +65,14 @@ pub(super) fn indices(files: &[File], wanted: &Wanted<'_>) -> Result<Vec<usize>,
     let mut selected = BTreeMap::new();
     for (index, name) in candidates {
         if let Some(key) = episode(name)
-            && episodes.contains(&key)
+            && episodes.contains_key(&key)
             && selected.insert(key, index).is_some()
         {
             return Err(Error::Coverage(key));
         }
     }
     episodes
-        .iter()
+        .keys()
         .map(|key| selected.get(key).copied().ok_or(Error::Coverage(*key)))
         .collect()
 }

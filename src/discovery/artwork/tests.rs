@@ -48,7 +48,8 @@ async fn stale_artwork_is_served_and_only_one_refresh_is_queued() -> anyhow::Res
     let db = Arc::new(Database::open(&dir.path().join("db")).await?);
     let mut registry = crate::metrics::registry();
     let mut runner = Scheduler::new(db.clone(), SchedulerMetrics::register(&mut registry));
-    let service = Discovery::register(db.clone(), &mut runner, &mut registry, None)?;
+    let metrics = crabber_http::Metrics::register(&mut registry);
+    let service = Discovery::register(db.clone(), &mut runner, &metrics, None)?;
     let entry = key();
     let bytes = b"GIF89a".to_vec();
     service

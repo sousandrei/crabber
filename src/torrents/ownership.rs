@@ -1,0 +1,200 @@
+use std::sync::Arc;
+#[cfg(test)]
+mod tests;
+
+use qbittorrent::{Client, Destination, Metadata, Start};
+use uuid::Uuid;
+
+use super::{Error, Plan};
+use crate::{
+    Database,
+    database::torrents::{File, Job, Stage},
+    scheduler::{Jobs, Scheduler},
+};
+
+const TAG: &str = "crabber";
+
+#[derive(Clone)]
+pub struct Manager {
+    db: Arc<Database>,
+    client: Client,
+    jobs: Jobs,
+}
+
+impl Manager {
+    pub(crate) async fn register(
+        db: Arc<Database>,
+        client: Option<Client>,
+        scheduler: &mut Scheduler,
+    ) -> Result<Option<Self>, Error> {
+        let database = db.clone();
+        let configured = client.clone();
+        let jobs = scheduler.register("torrent_ownership", move |hash| {
+            let db = database.clone();
+            let client = configured.clone();
+            async move {
+                if let Some(client) = client {
+                    if hash.is_empty() {
+                        clean_tags(&db, &client).await?;
+                    } else {
+                        reconcile(&db, &client, &hash).await?;
+                    }
+                }
+                Ok(())
+            }
+        });
+
+        let Some(client) = client else {
+            return Ok(None);
+        };
+        for hash in db.torrent_hashes().await? {
+            jobs.enqueue(&hash).await?;
+        }
+        jobs.enqueue("").await?;
+        Ok(Some(Self { db, client, jobs }))
+    }
+
+    /// Reserve the inspected release before asking the client to add it stopped.
+    /// The scheduler verifies ownership and starts the transfer.
+    ///
+    /// # Errors
+    /// Reports duplicate reservations, storage failures or client errors.
+    pub async fn submit(&self, plan: Plan, media_root: &str) -> Result<String, Error> {
+        let (job, files) = plan.record(media_root)?;
+        if !self.db.reserve_torrent(&job, &files).await? {
+            return Err(Error::Reserved);
+        }
+
+        let result = self
+            .client
+            .submit_stopped(plan.selection, destination(&job))
+            .await;
+        match result {
+            Ok(_) => {
+                self.db.advance_torrent(&job, Stage::Stopped).await?;
+            }
+            Err(
+                error @ (qbittorrent::Error::AlreadyPresent
+                | qbittorrent::Error::InvalidDestination),
+            ) => {
+                self.db.cancel_pending_torrent(&job.id).await?;
+                return Err(error.into());
+            }
+            Err(error) => {
+                // A lost add response cannot prove that the torrent was not added.
+                self.jobs.enqueue(&job.hash).await?;
+                return Err(error.into());
+            }
+        }
+        self.jobs.enqueue(&job.hash).await?;
+        Ok(job.hash)
+    }
+}
+
+impl Plan {
+    fn record(&self, media_root: &str) -> Result<(Job, Vec<File>), Error> {
+        if media_root.trim().is_empty() {
+            return Err(qbittorrent::Error::InvalidDestination.into());
+        }
+        let root = media_root.trim_end_matches(['/', '\\']);
+        let id = Uuid::now_v7().to_string();
+        let metadata = self.selection.metadata();
+        let job = Job {
+            hash: metadata.hash().to_owned(),
+            stage: Stage::Pending,
+            incomplete: format!("{root}/incomplete/{id}"),
+            completed: format!("{root}/{}", self.folder),
+            id,
+        };
+        let files = metadata
+            .files()
+            .iter()
+            .enumerate()
+            .map(|(index, file)| {
+                Ok::<_, Error>(File {
+                    path: file.path.clone(),
+                    bytes: i64::try_from(file.length)
+                        .map_err(|_| qbittorrent::Error::InvalidSelection)?,
+                    title: self.titles.get(&index).copied(),
+                })
+            })
+            .collect::<Result<_, _>>()?;
+        Ok((job, files))
+    }
+}
+
+fn destination(job: &Job) -> Destination<'_> {
+    Destination {
+        incomplete: &job.incomplete,
+        completed: &job.completed,
+    }
+}
+
+async fn clean_tags(db: &Database, client: &Client) -> Result<(), Error> {
+    for hash in client.tagged(TAG).await? {
+        // Even a pending row prevents a tag-only observation from changing ownership.
+        if db.torrent(&hash).await?.is_none() {
+            client.set_tag(&hash, TAG, false).await?;
+        }
+    }
+    Ok(())
+}
+
+async fn reconcile(db: &Database, client: &Client, hash: &str) -> Result<(), Error> {
+    let Some(mut job) = db.torrent(hash).await? else {
+        return Ok(());
+    };
+    let Some(remote) = client.lookup(hash).await? else {
+        // Only a successful hash lookup can release a failed reservation.
+        // Confirmed transfers retain ownership of any files left on disk.
+        if job.stage == Stage::Pending {
+            db.cancel_pending_torrent(&job.id).await?;
+        }
+        return Ok(());
+    };
+    if !remote.matches_destination(&destination(&job)) {
+        return Err(qbittorrent::Error::Changed.into());
+    }
+
+    if job.stage == Stage::Pending {
+        if !db.advance_torrent(&job, Stage::Stopped).await? {
+            return Ok(());
+        }
+        job.stage = Stage::Stopped;
+    }
+    if !remote.has_tag(TAG) {
+        client.set_tag(hash, TAG, true).await?;
+    }
+    if job.stage == Stage::Managed {
+        return Ok(());
+    }
+    if matches!(remote.state.as_str(), "checkingResumeData" | "checkingDL") {
+        return Err(Error::Pending);
+    }
+
+    if remote.state == "stoppedDL" {
+        let selection = restore(db, &job).await?;
+        let stopped = client.restore_stopped(selection, destination(&job));
+        if let Start::Checking(_) = stopped.start().await? {
+            return Err(Error::Pending);
+        }
+    }
+    db.advance_torrent(&job, Stage::Managed).await?;
+    Ok(())
+}
+
+async fn restore(db: &Database, job: &Job) -> Result<qbittorrent::Selection, Error> {
+    let rows = db.torrent_files(&job.id).await?;
+    let mut files = Vec::with_capacity(rows.len());
+    let mut indices = Vec::new();
+    for (index, row) in rows.into_iter().enumerate() {
+        if row.title.is_some() {
+            indices.push(index);
+        }
+        files.push(qbittorrent::File {
+            path: row.path,
+            length: u64::try_from(row.bytes).map_err(|_| qbittorrent::Error::InvalidSelection)?,
+        });
+    }
+    Ok(Metadata::restore(job.hash.clone(), files)?.select(&indices)?)
+}

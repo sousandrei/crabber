@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT f.file_index,f.path,f.bytes,f.title_id FROM torrent_files f\n             JOIN torrent_jobs j ON j.hash=f.hash WHERE j.id=? ORDER BY f.file_index",
+  "describe": {
+    "columns": [
+      {
+        "name": "file_index",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "torrent_files",
+            "name": "file_index"
+          }
+        }
+      },
+      {
+        "name": "path",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent_files",
+            "name": "path"
+          }
+        }
+      },
+      {
+        "name": "bytes",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "torrent_files",
+            "name": "bytes"
+          }
+        }
+      },
+      {
+        "name": "title_id",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent_files",
+            "name": "title_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "5a3d98df9629a938d8f9ab56dcd08b90bbcb1fb7587d932de6f9c53a07d2169d"
+}

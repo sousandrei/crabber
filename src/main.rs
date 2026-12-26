@@ -72,10 +72,17 @@ async fn run(deployment: Deployment) -> Result<()> {
         scheduler::SchedulerMetrics::register(registry.sub_registry_with_prefix("scheduler"));
     let database = Arc::new(database);
     let mut scheduler = scheduler::Scheduler::new(database.clone(), job_metrics);
+    let outbound = crabber_http::Metrics::register(&mut registry);
+    let client = settings
+        .qbittorrent
+        .map(|config| config.client(&outbound))
+        .transpose()?;
+    let _torrents = torrents::Manager::register(database.clone(), client, &mut scheduler).await?;
+
     let discovery = discovery::Discovery::register(
         database.clone(),
         &mut scheduler,
-        &mut registry,
+        &outbound,
         settings.tmdb.key,
     )?;
     let metrics_routes = metrics::routes(registry);
