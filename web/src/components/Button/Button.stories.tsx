@@ -8,16 +8,14 @@ const meta = { title: "Controls/Button", component: Button } satisfies Meta<type
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function Sample({ name, letter }: { name: string; letter: string }) {
+function Sample({ disabled = false }: { disabled?: boolean }) {
   const [pending, setPending] = useState(false);
   return (
-    <section className={styles.row} data-option={letter}>
-      <h2>
-        <span>{letter}</span>
-        {name}
-      </h2>
+    <section className={styles.row}>
+      <h2>{disabled ? "Disabled" : "Actions"}</h2>
       <div className={styles.actions}>
         <Button
+          disabled={disabled}
           pending={pending}
           onClick={() => {
             setPending(true);
@@ -27,11 +25,11 @@ function Sample({ name, letter }: { name: string; letter: string }) {
           <Download aria-hidden />
           Download
         </Button>
-        <Button variant="success">
+        <Button disabled={disabled} variant="success">
           <Play aria-hidden fill="currentColor" />
           Watch
         </Button>
-        <Button variant="danger">
+        <Button disabled={disabled} variant="danger">
           <Trash2 aria-hidden />
           Delete
         </Button>
@@ -40,7 +38,30 @@ function Sample({ name, letter }: { name: string; letter: string }) {
   );
 }
 
-export const Compare: Story = {
+function Filters() {
+  const [selected, setSelected] = useState("All");
+
+  return (
+    <section className={styles.row}>
+      <h2>Filters</h2>
+      <div className={styles.filters}>
+        {["All", "Movies", "Series"].map((item) => (
+          <Button
+            key={item}
+            size="compact"
+            variant={selected === item ? "primary" : "secondary"}
+            aria-pressed={selected === item}
+            onClick={() => setSelected(item)}
+          >
+            {item}
+          </Button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export const Overview: Story = {
   render: () => (
     <main className={styles.board}>
       <header>
@@ -48,16 +69,24 @@ export const Compare: Story = {
         Crabber
       </header>
       <h1>Buttons</h1>
-      <Sample letter="A" name="Soft corners" />
-      <Sample letter="B" name="Pill" />
+      <Sample />
+      <Filters />
+      <Sample disabled />
       <p>Click Download to preview the pending state. No media will change.</p>
     </main>
   ),
 };
 
 export const Playground: Story = {
-  args: { variant: "primary", children: "Download", pending: false, disabled: false },
+  args: {
+    variant: "primary",
+    size: "standard",
+    children: "Download",
+    pending: false,
+    disabled: false,
+  },
   argTypes: {
+    size: { control: "inline-radio", options: ["standard", "compact"] },
     variant: { control: "inline-radio", options: ["primary", "secondary", "success", "danger"] },
   },
   decorators: [

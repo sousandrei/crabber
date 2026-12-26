@@ -29,20 +29,15 @@
   font-weight: 550;
   font-size: 1.125rem;
 }
-.row h2 span {
-  color: var(--accent);
-  margin-right: 20px;
-  font: 1.6rem var(--display);
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 14px;
-}
-.row[data-option="B"] {
-  --button-radius: 100px;
-  --primary-fill: light-dark(#ab3616, #ff9269);
-  --primary-ink: light-dark(#fff, #28140d);
 }
 .board p {
   border-top: 1px solid var(--line);
