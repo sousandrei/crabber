@@ -1,4 +1,5 @@
 mod discovery;
+mod download;
 mod reference;
 mod system;
 
@@ -21,11 +22,12 @@ pub mod services;
 fn services(shutdown: watch::Receiver<()>) -> connectrpc::Router {
     let system = system::System {
         started: Instant::now(),
-        shutdown,
+        shutdown: shutdown.clone(),
     };
     connectrpc::Router::new()
         .add_service(Arc::new(system))
         .add_service(Arc::new(discovery::Service))
+        .add_service(Arc::new(download::Service { shutdown }))
 }
 
 pub(crate) fn routes(shutdown: watch::Receiver<()>) -> Router {

@@ -77,7 +77,7 @@ async fn run(deployment: Deployment) -> Result<()> {
         .qbittorrent
         .map(|config| config.client(&outbound))
         .transpose()?;
-    let _torrents = torrents::Manager::register(database.clone(), client, &mut scheduler).await?;
+    let torrents = torrents::Manager::register(database.clone(), client, &mut scheduler).await?;
 
     let discovery = discovery::Discovery::register(
         database.clone(),
@@ -93,6 +93,7 @@ async fn run(deployment: Deployment) -> Result<()> {
         http_metrics,
         metrics_routes,
         discovery,
+        torrents,
         database,
         scheduler,
     )

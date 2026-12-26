@@ -29,6 +29,7 @@ pub(crate) async fn run(
     http_metrics: HttpMetrics,
     routes: Router,
     discovery: crate::discovery::Discovery,
+    torrents: Option<crate::torrents::Manager>,
     database: std::sync::Arc<Database>,
     scheduler: crate::scheduler::Scheduler,
 ) -> Result<()> {
@@ -46,10 +47,15 @@ pub(crate) async fn run(
 
     let readiness = Readiness::default();
     let (stop_streams, shutdown_streams) = tokio::sync::watch::channel(());
+    let mut rpc = crate::rpc::routes(shutdown_streams);
+    if let Some(manager) = torrents {
+        rpc = rpc.layer(axum::Extension(manager));
+    }
+
     let app = router(
         routes
             .merge(health::routes(readiness.clone(), database.clone()))
-            .merge(crate::rpc::routes(shutdown_streams))
+            .merge(rpc)
             .layer(axum::Extension(discovery)),
         http_metrics,
     );

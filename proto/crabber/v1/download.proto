@@ -1,0 +1,40 @@
+syntax = "proto3";
+
+package crabber.v1;
+
+service DownloadService {
+  // Receive a snapshot immediately and whenever the selected view changes.
+  // Reconnect with the same request to recover the latest state.
+  rpc WatchDownloads(WatchDownloadsRequest) returns (stream WatchDownloadsResponse);
+}
+
+message WatchDownloadsRequest {
+  // Omit for all downloads, or supply a Crabber movie or episode UUIDv7.
+  optional string media_id = 1;
+}
+
+message WatchDownloadsResponse {
+  // Replaces the previous list, including when empty.
+  repeated Download downloads = 1;
+  // Progress is unknown until the download client recovers.
+  bool unavailable = 2;
+}
+
+message Download {
+  string id = 1;
+  // A single transfer can cover several episodes.
+  repeated string media_ids = 2;
+  // Absent while awaiting the first sync or during a client outage.
+  DownloadProgress progress = 3;
+}
+
+message DownloadProgress {
+  // Download client transfer state.
+  string state = 1;
+  // Completed fraction of the selected files, from 0 to 1.
+  double fraction = 2;
+  uint64 size_bytes = 3;
+  uint64 remaining_bytes = 4;
+  uint64 bytes_per_second = 5;
+  uint64 eta_seconds = 6;
+}
