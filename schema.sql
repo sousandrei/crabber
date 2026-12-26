@@ -87,3 +87,12 @@ CREATE TABLE torrent_files (
 );
 
 CREATE INDEX torrent_files_by_title ON torrent_files (title_id);
+
+CREATE TABLE torrent_recovery (
+    job_id TEXT PRIMARY KEY NOT NULL REFERENCES torrent_jobs(id) ON DELETE CASCADE,
+    remaining INTEGER NOT NULL CHECK (remaining >= 0),
+    idle_seconds INTEGER NOT NULL CHECK (idle_seconds >= 0),
+    recovered_at INTEGER CHECK (recovered_at >= 0),
+    retry_at INTEGER CHECK (retry_at >= 0),
+    attempts INTEGER NOT NULL CHECK (attempts >= 0)
+);
