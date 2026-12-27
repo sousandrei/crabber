@@ -1,7 +1,52 @@
 use super::Database;
 use crate::media::{CollectionId, MediaId};
 
+pub(crate) struct DownloadScope {
+    pub id: String,
+    pub torrent: bool,
+    pub titles: Vec<String>,
+}
+
 impl Database {
+    // Resolve ownership from the file manifest. A request can split into
+    // separate transfers, and a single transfer can span several seasons.
+    pub(crate) async fn download_scope(
+        &self,
+        title: MediaId,
+    ) -> sqlx::Result<Option<DownloadScope>> {
+        let key = title.to_string();
+        let rows = sqlx::query!(
+            r#"SELECT j.id AS "job!", 1 AS "torrent!: bool", f.title_id AS "media!"
+               FROM torrent_files owner
+               JOIN torrent_jobs j USING(hash)
+               JOIN torrent_files f USING(hash)
+               WHERE owner.title_id=?1 AND f.title_id IS NOT NULL
+               UNION ALL
+               SELECT owner.job_id, 0, f.title_id
+               FROM nzb_titles owner JOIN nzb_titles f USING(job_id)
+               WHERE owner.title_id=?1
+               ORDER BY 3"#,
+            key
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        let Some(first) = rows.first() else {
+            return Ok(None);
+        };
+        if rows
+            .iter()
+            .any(|row| row.job != first.job || row.torrent != first.torrent)
+        {
+            return Err(sqlx::Error::Protocol("ambiguous download ownership".into()));
+        }
+
+        Ok(Some(DownloadScope {
+            id: first.job.clone(),
+            torrent: first.torrent,
+            titles: rows.into_iter().map(|row| row.media).collect(),
+        }))
+    }
+
     // Read the date and replace the job in one statement. A concurrent metadata
     // correction either happens first or supersedes this revision afterwards.
     pub(crate) async fn defer_episode(&self, request: &str) -> sqlx::Result<bool> {

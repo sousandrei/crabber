@@ -189,7 +189,11 @@ impl SelectionService for Service {
                 continue;
             };
             let key = &row.acquisition_id;
-            let job = db.current_transfer(key).await.map_err(storage)?;
+            let (download_id, affected_media_ids) =
+                match db.download_scope(id).await.map_err(storage)? {
+                    Some(job) => (Some(job.id), job.titles),
+                    None => (None, db.selection_scope(key).await.map_err(storage)?),
+                };
             let progress = service.status(key).await.map_err(storage)?;
             let shortage = progress.as_ref().and_then(|s| s.shortage);
             let (policy, expires_at) = db
@@ -201,8 +205,8 @@ impl SelectionService for Service {
                 effective_retention: api::RetentionPolicy::from(policy).into(),
                 expires_at,
                 requested_by: row.requested_by,
-                download_id: job.map(|j| j.id),
-                affected_media_ids: db.selection_scope(key).await.map_err(storage)?,
+                download_id,
+                affected_media_ids,
                 incomplete_search: progress.is_some_and(|s| s.incomplete_search),
                 required_bytes: shortage.map(|s| s.0),
                 available_bytes: shortage.map(|s| s.1),
@@ -288,13 +292,12 @@ impl SelectionService for Service {
             })
             .collect::<Result<Vec<_>, _>>()?;
         let first = ids.first().ok_or_else(changed)?;
-        let key = db
-            .request_for(*first)
+        db.request_for(*first)
             .await
             .map_err(storage)?
             .ok_or_else(changed)?;
         let job = db
-            .current_transfer(&key)
+            .download_scope(*first)
             .await
             .map_err(storage)?
             .filter(|job| job.id == request.download_id)
@@ -308,7 +311,7 @@ impl SelectionService for Service {
             {
                 return Err(changed());
             }
-        } else if job.hash.is_some() {
+        } else if job.torrent {
             service
                 .torrents
                 .as_ref()
