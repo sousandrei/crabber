@@ -18,13 +18,13 @@ type Props = {
   id: string;
   picked?: "all" | Set<string>;
   disabled: boolean;
-  canRemove: boolean;
+  onRemove: (id: string) => void;
   onPick: (available: string[], episode: string, checked: boolean) => void;
 };
 
-export function EpisodeChoices({ id, picked, canRemove, disabled, onPick }: Props) {
+export function EpisodeChoices({ id, picked, onRemove, disabled, onPick }: Props) {
   const { api } = useSession();
-  const { selection, choosing, review } = useTitleRequests();
+  const { selection, choosing } = useTitleRequests();
   const result = useQuery({
     queryKey: ["episodes", id],
     queryFn: ({ signal }) => api.discovery.listEpisodes({ parentId: id }, { signal }),
@@ -76,9 +76,9 @@ export function EpisodeChoices({ id, picked, canRemove, disabled, onPick }: Prop
                   hideLabel
                   label={`${item ? "Review removal of" : "Select"} episode ${position ?? ""} ${title.displayTitle}`}
                   checked={!!item || picked === "all" || !!picked?.has(id)}
-                  disabled={disabled || (!!item && !canRemove)}
+                  disabled={disabled}
                   onCheckedChange={(checked) =>
-                    item ? review(item) : onPick(available, id, checked)
+                    item ? onRemove(id) : onPick(available, id, checked)
                   }
                 />
               </div>

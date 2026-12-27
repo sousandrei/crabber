@@ -1,5 +1,35 @@
+import { create } from "@bufbuild/protobuf";
 import { expect, it } from "@rstest/core";
+import { SelectedMediaSchema } from "../../../api/generated/crabber/v1/selection_pb";
 import { expandSeries, remaining, targets, toggleEpisode, toggleGroup } from "./picks";
+import { coverage, preserveAdditions, removalJobs } from "./selection";
+
+it("reconciles saved episodes with draft additions without re-requesting a deleted pack", () => {
+  const groups = new Map([
+    ["one", ["a", "b", "c"]],
+    ["two", ["d", "e"]],
+  ]);
+  const saved = new Set(["a", "d", "e"]);
+  const draft = expandSeries(toggleGroup(new Map(), "series", true), "series", [...groups.keys()]);
+  const next = preserveAdditions(draft, groups, saved, new Set(["a", "d"]));
+  expect(targets(next)).toEqual(["b", "c"]);
+  expect(coverage(["a", "b", "c"], saved, next.get("one")).checked).toBe(true);
+  expect(coverage(["a", "b", "c"], new Set(["e"]), next.get("one")).indeterminate).toBe(true);
+  expect(coverage(["d", "e"], saved).checked).toBe(true);
+});
+
+it("reviews a shared pack once and retains independent jobs from the same request", () => {
+  const rows = ["a", "b", "c"].map((mediaId) =>
+    create(SelectedMediaSchema, {
+      mediaId,
+      acquisitionId: "season",
+      downloadId: mediaId === "c" ? "single" : "pack",
+      affectedMediaIds: mediaId === "c" ? ["c"] : ["a", "b", "extra"],
+    }),
+  );
+  const jobs = removalJobs(rows, ["a", "b", "c"]);
+  expect(jobs.map((job) => job.affectedMediaIds)).toEqual([["a", "b", "extra"], ["c"]]);
+});
 
 it("replaces a season with only its remaining episodes without losing other seasons", () => {
   const seasons = toggleGroup(toggleGroup(new Map(), "s1", true), "s2", true);

@@ -6,14 +6,14 @@ import type { DownloadPreferences } from "./DownloadFields";
 import { policies, preferences, request } from "./preferences";
 
 type Change =
-  | { kind: "delete"; id: string; mediaIds: string[] }
+  | { kind: "remove"; items: SelectedMedia[] }
   | { kind: "download" | "stop" | "cancel" | "retention"; id: string }
   | { kind: "batch"; ids: string[]; onAccepted: (id: string) => void };
 
 function useRequests(id: string) {
   const { api, downloadsConfigured, administrator } = useSession();
   const [choosing, setChoosing] = useState(false);
-  const [removal, review] = useState<SelectedMedia>();
+  const [removal, review] = useState<{ items: SelectedMedia[]; onConfirm?: () => void }>();
   const cache = useQueryClient();
   const saved = useQuery({
     queryKey: ["request-defaults"],
@@ -31,11 +31,15 @@ function useRequests(id: string) {
   const mutation = useMutation({
     mutationFn: async (change: Change) => {
       switch (change.kind) {
-        case "delete":
-          await api.selections.delete({
-            downloadId: change.id,
-            confirmedMediaIds: change.mediaIds,
-          });
+        case "remove":
+          for (const item of change.items) {
+            if (item.downloadId)
+              await api.selections.delete({
+                downloadId: item.downloadId,
+                confirmedMediaIds: item.affectedMediaIds,
+              });
+            else await api.selections.cancel({ acquisitionId: item.acquisitionId });
+          }
           await cache.invalidateQueries({ queryKey: ["title", id] });
           break;
         case "batch":
@@ -87,7 +91,7 @@ function useRequests(id: string) {
     error: mutation.isError,
     removalFailed:
       mutation.isError &&
-      (mutation.variables.kind === "delete" || mutation.variables.kind === "cancel"),
+      (mutation.variables.kind === "remove" || mutation.variables.kind === "cancel"),
     failed,
     retry: () => {
       if (saved.isError) void saved.refetch();

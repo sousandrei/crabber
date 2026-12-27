@@ -9,19 +9,18 @@ import { AlertDialog } from "../../../components/Overlay/AlertDialog";
 import { useTitleRequests } from "../options/Requests";
 import styles from "./SeasonList.module.css";
 
-type Props = { id: string; name: string; item: SelectedMedia };
+type Props = { id: string; name: string; items: SelectedMedia[]; onConfirm?: () => void };
 
-function useLabels({ id, name, item }: Props) {
+function useLabels(id: string, name: string, ids: string[]) {
   const cache = useQueryClient();
   const { api } = useSession();
-  const ids = item.affectedMediaIds;
+
   return useQuery({
     queryKey: ["removal-labels", id, ids],
     retry: false,
     queryFn: async ({ signal }) => {
       const missing = new Set(ids);
-      if (id === item.mediaId && missing.has(id) && missing.size === 1)
-        return [{ id, label: name }];
+      if (missing.has(id) && missing.size === 1) return [{ id, label: name }];
 
       const seasons = cache.getQueryData<ListSeasonsResponse>(["seasons", id])?.seasons ?? [];
       const parents = seasons.flatMap(({ title, position }) =>
@@ -63,44 +62,67 @@ function useLabels({ id, name, item }: Props) {
   });
 }
 
-export function Removal(props: Props) {
-  const { item } = props;
-  const { review, change, ready, selection } = useTitleRequests();
+function unchanged(item: SelectedMedia, current?: SelectedMedia) {
   const { downloadId, acquisitionId, affectedMediaIds: ids } = item;
-  const labels = useLabels(props);
-  const current = selection?.selected.find((row) => row.mediaId === item.mediaId);
-
   const scope = new Set(ids);
-  const valid =
+  return (
     scope.has(item.mediaId) &&
     scope.size === ids.length &&
     current?.downloadId === downloadId &&
     current?.acquisitionId === acquisitionId &&
     current.affectedMediaIds.length === ids.length &&
     new Set(current.affectedMediaIds).size === ids.length &&
-    current.affectedMediaIds.every((key) => scope.has(key));
+    current.affectedMediaIds.every((key) => scope.has(key))
+  );
+}
 
+export function Removal({ id, name, items, onConfirm }: Props) {
+  const { review, change, ready, selection } = useTitleRequests();
+  const ids = items.flatMap((item) => item.affectedMediaIds);
+  const labels = useLabels(id, name, ids);
+  const current = new Map(selection?.selected.map((row) => [row.mediaId, row]));
+  const valid =
+    ids.length > 0 &&
+    new Set(ids).size === ids.length &&
+    items.every((item) => unchanged(item, current.get(item.mediaId)));
+  const hasDownload = items.some((item) => item.downloadId);
+  const multiple = items.length > 1;
   const pack = ids.length > 1;
-  const description = !downloadId
-    ? "Crabber will stop looking for the items below for everyone."
-    : pack
-      ? `These ${ids.length} episodes share one download. Deleting it removes all of them from the shared library.`
-      : "This deletes the file from the shared library for everyone.";
+  const description = multiple
+    ? `This affects ${ids.length} episodes across ${items.length} requests. Downloaded files will be deleted for everyone and pending requests cancelled.`
+    : !hasDownload
+      ? "Crabber will stop looking for the items below for everyone."
+      : pack
+        ? `These ${ids.length} episodes share one download. Deleting it removes all of them from the shared library.`
+        : "This deletes the file from the shared library for everyone.";
 
   return (
     <AlertDialog
-      title={!downloadId ? "Cancel request?" : pack ? "Delete entire pack?" : "Delete download?"}
+      title={
+        multiple
+          ? "Remove selected episodes?"
+          : !hasDownload
+            ? "Cancel request?"
+            : pack
+              ? "Delete entire pack?"
+              : "Delete download?"
+      }
       description={description}
-      confirmLabel={!downloadId ? "Cancel request" : pack ? "Delete pack" : "Delete download"}
+      confirmLabel={
+        multiple
+          ? "Remove episodes"
+          : !hasDownload
+            ? "Cancel request"
+            : pack
+              ? "Delete pack"
+              : "Delete download"
+      }
       confirmDisabled={!ready || !valid || !labels.isSuccess}
       onDismiss={() => review(undefined)}
       onConfirm={() => {
         if (!valid || !ready || !labels.isSuccess) return;
-        change(
-          downloadId
-            ? { kind: "delete", id: downloadId, mediaIds: ids }
-            : { kind: "cancel", id: acquisitionId },
-        );
+        onConfirm?.();
+        change({ kind: "remove", items });
       }}
     >
       {!valid || labels.isError ? (

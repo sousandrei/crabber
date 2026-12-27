@@ -123,7 +123,7 @@ export function TitleActions(props: Props) {
         )}
         {(!canWatch || props.kind === TitleKind.SERIES) && <Primary {...props} />}
         {managed && (
-          <Button variant="ghost" disabled={!ready} onClick={() => review(managed)}>
+          <Button variant="ghost" disabled={!ready} onClick={() => review({ items: [managed] })}>
             Delete download
           </Button>
         )}
@@ -136,7 +136,7 @@ export function TitleActions(props: Props) {
           />
         )}
       </div>
-      {removal && <Removal item={removal} id={id} name={name} />}
+      {removal && <Removal {...removal} id={id} name={name} />}
       {selection?.futureRequestedBy && !choosing && (
         <AlertDialog
           title="Stop future episodes?"
