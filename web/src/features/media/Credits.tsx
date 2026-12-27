@@ -106,6 +106,8 @@ function Portrait({ person }: { person: CastMember }) {
     <li>
       {person.portrait && !failed ? (
         <img
+          loading="lazy"
+          decoding="async"
           src={person.portrait}
           alt=""
           referrerPolicy="no-referrer"

@@ -1,4 +1,5 @@
 import { ArrowDown, CircleAlert, CirclePause, Clock3, PackageOpen, Unplug, X } from "lucide-react";
+import type { ReactNode } from "react";
 import { Artwork } from "../../components/Artwork/Artwork";
 import { Badge } from "../../components/Badge/Badge";
 import { IconButton } from "../../components/IconButton/IconButton";
@@ -20,6 +21,7 @@ export type DownloadItemProps = {
   subtitle?: string;
   titleId?: string;
   src?: string;
+  artwork?: ReactNode;
   episodes?: readonly string[];
   onRemove?: () => void;
 } & TransferState;
@@ -54,9 +56,7 @@ export function DownloadItem(item: DownloadItemProps) {
   const status = states[item.state];
   return (
     <article className={styles.row} aria-label={[title, item.subtitle].filter(Boolean).join(" · ")}>
-      <div className={styles.image}>
-        <Artwork src={src} alt="" />
-      </div>
+      <div className={styles.image}>{item.artwork ?? <Artwork src={src} alt="" />}</div>
       <div className={styles.heading}>
         <div className={styles.identity}>
           {item.titleId ? (

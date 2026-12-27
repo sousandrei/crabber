@@ -4,14 +4,14 @@ import { useContext } from "react";
 import { useSession } from "../../api/context";
 import { ContentState } from "../../components/ContentState/ContentState";
 import { Loading, RequestError } from "../../components/RequestState";
-import { useImage } from "../media/CatalogArtwork";
+import { CatalogArtwork } from "../media/CatalogArtwork";
 import { DownloadItem } from "./DownloadItem";
 import { activityRows, type Row } from "./rows";
 import { DownloadContext } from "./useDownloads";
 
 function Transfer({ row }: { row: Row }) {
-  const { url } = useImage(row.units[0]?.title);
-  return <DownloadItem {...row.item} src={url} />;
+  const title = row.units[0]?.title;
+  return <DownloadItem {...row.item} artwork={title && <CatalogArtwork title={title} />} />;
 }
 
 export function Activity() {
