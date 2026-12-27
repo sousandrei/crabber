@@ -183,8 +183,24 @@ pub(super) async fn validate(
             .await
             .map_err(|_| invalid("Check SABnzbd credentials and completed folder"))?;
     }
-    let protocols = indexers.validate_sources(settings.indexers).await.map_err(
-        |(name, error)| {
+    let protocols = check_sources(indexers, settings.indexers).await?;
+    if torrents && !protocols.contains(&Protocol::Torrent) {
+        return Err(invalid("Add a torrent indexer"));
+    }
+    if usenet && !protocols.contains(&Protocol::Usenet) {
+        return Err(invalid("Add a Usenet indexer"));
+    }
+    Ok((torrents, usenet))
+}
+
+pub(super) async fn check_sources(
+    indexers: &Indexers,
+    settings: crate::indexers::Settings,
+) -> Result<Vec<Protocol>, ConnectError> {
+    indexers
+        .validate_sources(settings)
+        .await
+        .map_err(|(name, error)| {
             let reason = match error {
                 znab::Error::Credentials => {
                     "Access denied. Check the credentials and site permissions."
@@ -201,15 +217,7 @@ pub(super) async fn validate(
                 }
             };
             ConnectError::failed_precondition(format!("{name} — {reason}"))
-        },
-    )?;
-    if torrents && !protocols.contains(&Protocol::Torrent) {
-        return Err(invalid("Add a torrent indexer"));
-    }
-    if usenet && !protocols.contains(&Protocol::Usenet) {
-        return Err(invalid("Add a Usenet indexer"));
-    }
-    Ok((torrents, usenet))
+        })
 }
 
 #[cfg(test)]

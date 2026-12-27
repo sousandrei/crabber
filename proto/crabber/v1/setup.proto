@@ -11,6 +11,8 @@ service SetupService {
   rpc ConnectJellyfin(ConnectJellyfinRequest) returns (ConnectJellyfinResponse);
   // List community definitions without contacting individual sites. Admin only.
   rpc ListIndexers(ListIndexersRequest) returns (ListIndexersResponse);
+  // Test a single proposed source without saving or testing unrelated connections.
+  rpc TestIndexer(TestIndexerRequest) returns (TestIndexerResponse);
   // Check effective settings without saving. Administrator only.
   rpc ValidateSetup(ValidateSetupRequest) returns (ValidateSetupResponse);
   // Recheck, persist and reload integrations. Sign in again after reload.
@@ -130,6 +132,13 @@ message IndexerSetup {
   optional string cookie = 7;
   bool flaresolverr = 8;
 }
+
+message TestIndexerRequest {
+  IndexerSetup source = 1;
+  optional string flaresolverr_url = 2;
+}
+
+message TestIndexerResponse {}
 
 message ListIndexersRequest {
   string language = 1;

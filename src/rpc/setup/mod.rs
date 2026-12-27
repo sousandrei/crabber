@@ -230,6 +230,57 @@ impl SetupService for Service {
         })
     }
 
+    async fn test_indexer<'a>(
+        &'a self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, api::TestIndexerRequest>,
+    ) -> ServiceResult<impl Encodable<api::TestIndexerResponse> + Send + use<'a>> {
+        administrator(&ctx)?;
+        let state = state(&ctx)?;
+        let db = database(&ctx)?;
+        let manager = ctx
+            .extensions()
+            .get::<Arc<Manager>>()
+            .ok_or_else(|| ConnectError::unavailable("Acquisition unavailable"))?;
+        let source = request
+            .source
+            .to_owned_message()
+            .map_err(|_| ConnectError::invalid_argument("Invalid indexer"))?;
+        let id = source.id.to_ascii_lowercase();
+        let input = api::SetupSettings {
+            sources: vec![source],
+            flaresolverr_url: request.flaresolverr_url.map(str::to_owned),
+            ..Default::default()
+        };
+        let saved = db
+            .installation(&state.key)
+            .await
+            .map_err(storage)?
+            .unwrap_or_else(|| serde_json::json!({}));
+        let proposed = settings::merge(
+            &state.deployment,
+            saved,
+            &input,
+            state.details.media.as_deref(),
+        )?;
+        let mut settings = state
+            .deployment
+            .effective(db.shared_settings().await.map_err(storage)?, &proposed)
+            .map_err(|_| ConnectError::invalid_argument("Check indexer settings"))?
+            .indexers;
+        settings.sources.retain(|key, _| key == &id);
+        if settings.sources.is_empty() {
+            return Err(ConnectError::invalid_argument("Choose an indexer"));
+        }
+        if input.sources[0].flaresolverr && settings.flaresolverr.is_none() {
+            return Err(ConnectError::failed_precondition(
+                "Connect FlareSolverr first or turn it off for this site.",
+            ));
+        }
+        validate::check_sources(&manager.indexers, settings).await?;
+        Response::ok(api::TestIndexerResponse::default())
+    }
+
     async fn list_indexers<'a>(
         &'a self,
         ctx: RequestContext,
