@@ -64,3 +64,6 @@
     display: grid;
   }
 }
+.heading h1 {
+  margin-bottom: 8px;
+}

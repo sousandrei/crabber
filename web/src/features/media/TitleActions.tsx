@@ -4,6 +4,8 @@ import { TitleKind } from "../../api/generated/crabber/v1/discovery_pb";
 import { Button } from "../../components/Button/Button";
 import { AlertDialog } from "../../components/Overlay/AlertDialog";
 import { DownloadContext } from "../activity/useDownloads";
+import { FreeSpace } from "../capacity/Capacity";
+import { bytes } from "../capacity/sizes";
 import { DownloadOptions } from "./options/DownloadOptions";
 import { audioChoices } from "./options/preferences";
 import { useTitleRequests } from "./options/Requests";
@@ -61,7 +63,7 @@ function Primary({ id, kind }: Props) {
       <>
         <span role="status">
           {item.requiredBytes != null
-            ? "Not enough space"
+            ? `Not enough space · ${bytes(item.requiredBytes)} needed${item.availableBytes !== undefined ? `, ${bytes(item.availableBytes)} available` : ""}`
             : item.incompleteSearch
               ? "Search incomplete"
               : "Requested"}
@@ -136,6 +138,7 @@ export function TitleActions(props: Props) {
           />
         )}
       </div>
+      {downloadsConfigured && <FreeSpace ids={selection?.selected.map((row) => row.mediaId)} />}
       {removal && <Removal {...removal} id={id} name={name} />}
       {selection?.futureRequestedBy && !choosing && (
         <AlertDialog

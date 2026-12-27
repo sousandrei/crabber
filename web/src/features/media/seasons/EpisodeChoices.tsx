@@ -3,6 +3,8 @@ import { useSession } from "../../../api/context";
 import { Checkbox } from "../../../components/Choice/Checkbox";
 import { RequestError } from "../../../components/RequestState";
 import { Skeleton } from "../../../components/Skeleton/Skeleton";
+import { useFileSizes } from "../../capacity/queries";
+import { bytes } from "../../capacity/sizes";
 import { facts } from "../MediaFacts";
 import { useTitleRequests } from "../options/Requests";
 import styles from "./SeasonList.module.css";
@@ -26,6 +28,7 @@ type Props = {
 export function EpisodeChoices({ id, picked, removed, onRemove, disabled, onPick }: Props) {
   const { api } = useSession();
   const { selection, choosing } = useTitleRequests();
+  const files = useFileSizes(selection?.selected.map((row) => row.mediaId) ?? []);
   const result = useQuery({
     queryKey: ["episodes", id],
     queryFn: ({ signal }) => api.discovery.listEpisodes({ parentId: id }, { signal }),
@@ -51,9 +54,14 @@ export function EpisodeChoices({ id, picked, removed, onRemove, disabled, onPick
       {episodes.map(({ title, id, position }) => {
         const item = selected.get(id);
         const removing = removed.has(id);
+        const file = files.get(id);
         const detail = [
           airDate(title.releases?.aired),
           facts(title).runtime,
+          file && item?.downloadId === file.downloadId ? bytes(file.bytes) : undefined,
+          item?.requiredBytes !== undefined
+            ? `${bytes(item.requiredBytes)} needed for this request`
+            : undefined,
           removing
             ? "Marked for removal"
             : item &&

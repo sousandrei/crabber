@@ -1,5 +1,6 @@
 import { type Dispatch, type SetStateAction, useState } from "react";
 import { Button } from "../../../components/Button/Button";
+import { FreeSpace } from "../../capacity/Capacity";
 import { useTitleRequests } from "../options/Requests";
 import { type Picks, remaining, summary, targets } from "./picks";
 import { Removal } from "./Removal";
@@ -50,6 +51,7 @@ export function DraftBar({ id, missing, picks, setPicks, removals, setRemovals }
       <div className={styles.confirm}>
         <div role="status" className={styles.changes}>
           <span>{busy ? "Applying changes…" : status || "No changes"}</span>
+          {!busy && status && <FreeSpace />}
           {!busy && missing && (
             <small>Existing episodes stay available until a replacement pack is verified.</small>
           )}

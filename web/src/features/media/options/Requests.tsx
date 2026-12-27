@@ -77,7 +77,7 @@ function useRequests(id: string) {
     },
     onSettled: async () => {
       await Promise.all(
-        ["selection", "selections", "request-defaults"].map((key) =>
+        ["selection", "selections", "request-defaults", "resources"].map((key) =>
           cache.invalidateQueries({ queryKey: [key] }),
         ),
       );

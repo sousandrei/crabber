@@ -10,6 +10,8 @@ import { ContentState } from "../../components/ContentState/ContentState";
 import { RequestError } from "../../components/RequestState";
 import { SegmentedControl } from "../../components/SegmentedControl/SegmentedControl";
 import { DownloadContext } from "../activity/useDownloads";
+import { FreeSpace } from "../capacity/Capacity";
+import { useFileSizes } from "../capacity/queries";
 import { LibraryCard } from "./LibraryCard";
 import styles from "./MyMedia.module.css";
 import { PendingPosters } from "./PosterGrid";
@@ -42,10 +44,14 @@ export function MyMedia() {
   });
   const items = query.data?.pages.flatMap((page) => page.entries) ?? [];
 
+  const files = useFileSizes(items.flatMap((entry) => entry.mediaIds));
   return (
     <>
       <header className={styles.heading}>
-        <h1>My Media</h1>
+        <div>
+          <h1>My Media</h1>
+          <FreeSpace />
+        </div>
         <SegmentedControl
           label="Media type"
           value={filter}
@@ -75,7 +81,12 @@ export function MyMedia() {
           )}
           <ul className={styles.grid}>
             {items.map((entry) => (
-              <LibraryCard key={entry.title?.id} entry={entry} transfers={transfers} />
+              <LibraryCard
+                key={entry.title?.id}
+                entry={entry}
+                transfers={transfers}
+                files={files}
+              />
             ))}
           </ul>
           {query.hasNextPage && (

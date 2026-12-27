@@ -3,13 +3,14 @@ import { TitleKind } from "../../api/generated/crabber/v1/discovery_pb";
 import type { Download } from "../../api/generated/crabber/v1/download_pb";
 import type { LibraryEntry } from "../../api/generated/crabber/v1/selection_pb";
 import { finished, transferStatus } from "../activity/status";
+import { footprint, type Sizes, sizeLabel } from "../capacity/sizes";
 import { MediaCard } from "./MediaCard";
 import styles from "./MyMedia.module.css";
 import { poster } from "./PosterGrid";
 
-type Props = { entry: LibraryEntry; transfers: ReadonlyMap<string, Download> };
+type Props = { files: Sizes; entry: LibraryEntry; transfers: ReadonlyMap<string, Download> };
 
-function status({ entry, transfers }: Props) {
+function status({ entry, transfers }: Omit<Props, "files">) {
   // A pack appears under every episode it owns. Count its progress once.
   const units = entry.mediaIds.map((id) => transfers.get(id));
   const jobs = new Set(units.filter((job) => job !== undefined));
@@ -57,7 +58,7 @@ function status({ entry, transfers }: Props) {
   return { icon: Clock3, text: "Requested" };
 }
 
-export function LibraryCard({ entry, transfers }: Props) {
+export function LibraryCard({ entry, transfers, files }: Props) {
   const title = entry.title;
   if (!title) return null;
   const count = entry.mediaIds.length;
@@ -69,13 +70,14 @@ export function LibraryCard({ entry, transfers }: Props) {
       : title.kind === TitleKind.MOVIE
         ? "Movie"
         : undefined;
+  const size = sizeLabel(footprint(entry.mediaIds, files, transfers));
   const { icon: Icon, text, tone } = status({ entry, transfers });
   return (
     <li>
       <MediaCard {...poster(title)} mediaType={type} runtime={undefined} />
       <span className={styles.state} data-tone={tone}>
         <Icon aria-hidden size={15} />
-        {text}
+        {[text, size].filter(Boolean).join(" · ")}
       </span>
     </li>
   );
