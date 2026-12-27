@@ -1,4 +1,4 @@
-use crate::database::publishing::Source;
+use crate::database::publishing::{Link, Source};
 use anyhow::{Context, Result, ensure};
 use std::{
     fs, io,
@@ -82,14 +82,13 @@ fn identity(path: &Path) -> Result<String> {
     ))?)
 }
 
-pub(super) fn publish(from: &Path, source: &Source, root: &Path, target: &str) -> Result<String> {
-    let input = resolve(from, &source.file, false)?;
-    let stamp = identity(&input)?;
+fn verified(from: &Path, source: &Source, input: &Path) -> Result<String> {
+    let stamp = identity(input)?;
     let base = serde_json::to_string(&file_id::get_file_id(from)?)?;
     let expected = if let Some(bytes) = source.bytes {
-        let meta = checked(&input)?;
+        let meta = checked(input)?;
         ensure!(i64::try_from(meta.len())? == bytes, "torrent size changed");
-        let id = serde_json::to_string(&file_id::get_file_id(&input)?)?;
+        let id = serde_json::to_string(&file_id::get_file_id(input)?)?;
         let modified = serde_json::to_string(&meta.modified()?)?;
         format!("{base}|{id}|{modified}")
     } else {
@@ -100,6 +99,12 @@ pub(super) fn publish(from: &Path, source: &Source, root: &Path, target: &str) -
         "download changed after verification"
     );
 
+    Ok(stamp)
+}
+
+pub(super) fn publish(from: &Path, source: &Source, root: &Path, target: &str) -> Result<String> {
+    let input = resolve(from, &source.file, false)?;
+    let stamp = verified(from, source, &input)?;
     let output = resolve(root, &format!("library/{target}"), true)?;
     if let Err(error) = fs::hard_link(&input, &output)
         && error.kind() != io::ErrorKind::AlreadyExists
@@ -111,6 +116,71 @@ pub(super) fn publish(from: &Path, source: &Source, root: &Path, target: &str) -
         "library destination is occupied"
     );
     Ok(stamp)
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Recovery {
+    Intact,
+    Original,
+    Library,
+    Missing,
+}
+
+fn existing(root: &Path, relative: &str) -> io::Result<Option<PathBuf>> {
+    // A disconnected mount is never proof of a missing file.
+    checked(root)?;
+    let result = resolve(root, relative, false).and_then(|path| checked(&path).map(|_| path));
+    match result {
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
+        other => other.map(Some),
+    }
+}
+
+pub(super) fn recover(from: &Path, source: &Source, root: &Path, link: &Link) -> Result<Recovery> {
+    ensure!(link.source_stamp == source.stamp, "stale library record");
+    let base = serde_json::to_string(&file_id::get_file_id(from)?)?;
+    ensure!(
+        source
+            .stamp
+            .split_once('|')
+            .is_some_and(|(saved, _)| saved == base),
+        "download mount changed"
+    );
+    let relative = format!("library/{}", link.relative_path);
+    let input = existing(from, &source.file)?;
+    let output = existing(root, &relative)?;
+    if let Some(path) = &input {
+        ensure!(
+            verified(from, source, path)? == link.identity,
+            "original changed"
+        );
+    }
+    if let Some(path) = &output {
+        ensure!(
+            identity(path)? == link.identity,
+            "library file was replaced"
+        );
+    }
+
+    match (input, output) {
+        (Some(_), Some(_)) => Ok(Recovery::Intact),
+        (None, None) => Ok(Recovery::Missing),
+        (Some(_), None) => {
+            publish(from, source, root, &link.relative_path)?;
+            Ok(Recovery::Library)
+        }
+        (None, Some(path)) => {
+            // Verify the surviving file against both records, including the original mount.
+            verified(from, source, &path)?;
+            let target = resolve(from, &source.file, true)?;
+            fs::hard_link(path, &target)?;
+            ensure!(
+                verified(from, source, &target)? == link.identity,
+                "restored file changed"
+            );
+            Ok(Recovery::Original)
+        }
+    }
 }
 
 pub(super) fn remove(root: &Path, target: &str, stamp: &str) -> Result<()> {
@@ -131,6 +201,65 @@ pub(super) fn remove(root: &Path, target: &str, stamp: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recovery_restores_only_verified_names_and_never_replaces_files() -> Result<()> {
+        for torrent in [false, true] {
+            let temp = tempfile::tempdir()?;
+            let root = temp.path();
+            let from = root.join("downloads");
+            fs::create_dir_all(from.join("pack"))?;
+            let input = from.join("pack/episode.mkv");
+            fs::write(&input, b"video")?;
+            let target = "shows/Example/Season 01/Example S01E01.mkv";
+            let output = root.join("library").join(target);
+            let base = serde_json::to_string(&file_id::get_file_id(&from)?)?;
+            let stamp = if torrent {
+                format!(
+                    "{base}|{}|{}",
+                    serde_json::to_string(&file_id::get_file_id(&input)?)?,
+                    serde_json::to_string(&input.metadata()?.modified()?)?
+                )
+            } else {
+                format!("{base}|{}", identity(&input)?)
+            };
+            let source = Source {
+                folder: None,
+                file: "pack/episode.mkv".into(),
+                stamp,
+                bytes: torrent.then_some(5),
+            };
+            let link = Link {
+                relative_path: target.into(),
+                identity: publish(&from, &source, root, target)?,
+                source_stamp: source.stamp.clone(),
+            };
+            let check = || recover(&from, &source, root, &link);
+
+            fs::remove_file(&output)?;
+            assert_eq!(check()?, Recovery::Library);
+            fs::remove_file(&input)?;
+            fs::remove_dir(from.join("pack"))?;
+            assert_eq!(check()?, Recovery::Original);
+            assert_eq!(check()?, Recovery::Intact);
+            assert_eq!(
+                file_id::get_file_id(&input)?,
+                file_id::get_file_id(&output)?
+            );
+
+            fs::remove_file(&input)?;
+            fs::write(&input, b"other")?;
+            assert!(check().is_err());
+            assert_eq!(fs::read(&input)?, b"other");
+            fs::remove_file(&input)?;
+            fs::remove_file(&output)?;
+            assert_eq!(check()?, Recovery::Missing);
+            fs::write(&output, b"other")?;
+            assert!(check().is_err());
+            assert!(!input.exists());
+        }
+        Ok(())
+    }
 
     #[test]
     fn publishing_and_cleanup_preserve_client_files_and_unowned_replacements() -> Result<()> {

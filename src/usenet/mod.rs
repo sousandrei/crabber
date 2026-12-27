@@ -158,10 +158,31 @@ impl Manager {
         scheduler.register(KIND, move |id| {
             let worker = worker.clone();
             async move {
-                worker.refresh(&id).await?;
+                if id == "audit" {
+                    for key in worker.db.nzb_ids().await? {
+                        if worker
+                            .db
+                            .nzb_job(&key)
+                            .await?
+                            .is_some_and(|job| job.state == "Completed" && !job.removing)
+                        {
+                            worker.jobs.enqueue(&key).await?;
+                        }
+                    }
+                } else {
+                    worker.refresh(&id).await?;
+                }
                 Ok(())
             }
         });
+        manager
+            .jobs
+            .ensure_recurring(
+                "audit",
+                time::OffsetDateTime::now_utc() + time::Duration::DAY,
+                std::num::NonZeroU32::new(86400).unwrap(),
+            )
+            .await?;
         for id in manager.db.nzb_ids().await? {
             let titles = manager.db.nzb_titles(&id).await?;
             manager

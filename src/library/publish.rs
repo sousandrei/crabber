@@ -1,5 +1,6 @@
 //! Publish verified videos without changing the download client's file tree.
 mod files;
+use crate::database::publishing::Source;
 use crate::{
     Database,
     database::publishing::Link,
@@ -7,6 +8,7 @@ use crate::{
     scheduler::Scheduler,
 };
 use anyhow::{Context, Result, ensure};
+pub(crate) use files::Recovery;
 use std::{path::Path, sync::Arc};
 
 pub(crate) async fn register(db: &Arc<Database>, scheduler: &mut Scheduler) -> Result<()> {
@@ -50,6 +52,47 @@ async fn destination(db: &Database, id: MediaId, source: &Path) -> Result<String
     } else {
         format!("movies/{label}/{label}.{extension}")
     })
+}
+
+// Run from the owning client's reconciliation job so a pending Delete never
+// competes with a separate background worker restoring the original.
+pub(crate) async fn recover(
+    db: &Database,
+    id: MediaId,
+    from: &Path,
+    source: Source,
+) -> Result<Option<Recovery>> {
+    let Some(root) = db.media_root.as_ref() else {
+        return Ok(None);
+    };
+    let Some(link) = db.link(id).await? else {
+        return Ok(None);
+    };
+    if link.source_stamp != source.stamp {
+        return Ok(None);
+    }
+
+    let from = from.to_owned();
+    let base = root.clone();
+    let result =
+        tokio::task::spawn_blocking(move || files::recover(&from, &source, &base, &link)).await??;
+    if result == Recovery::Library {
+        let path = db
+            .published_path(TitleId::Media(id))
+            .await?
+            .context("missing library mapping")?;
+        let scope = serde_json::to_string(&(id, path, jellyfin::Update::Created))?;
+        db.schedule_job(
+            "jellyfin",
+            &scope,
+            time::OffsetDateTime::now_utc().unix_timestamp(),
+            None,
+            true,
+        )
+        .await?;
+        db.jobs_changed.notify_one();
+    }
+    Ok(Some(result))
 }
 
 async fn reconcile(db: &Database, id: MediaId) -> Result<()> {

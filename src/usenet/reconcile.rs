@@ -93,6 +93,22 @@ impl Manager {
             return Ok(());
         }
         let name = format!("crabber-{}", job.id);
+        for title in &titles {
+            if let (Some(file), Some(stamp)) = (&title.output, &title.stamp) {
+                if file.split('/').next() != Some(name.as_str()) {
+                    return Err(Error::Unsafe);
+                }
+                let source = crate::database::publishing::Source {
+                    folder: None,
+                    file: file.clone(),
+                    stamp: stamp.clone(),
+                    bytes: None,
+                };
+                crate::library::publish::recover(&self.db, title.id, self.folder(), source)
+                    .await
+                    .map_err(|_| Error::Unsafe)?;
+            }
+        }
         let (titles, missing) = self.check_files(name.clone(), titles).await?;
         if !missing {
             self.feed
