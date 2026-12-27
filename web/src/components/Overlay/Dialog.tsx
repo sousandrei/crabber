@@ -6,15 +6,25 @@ import styles from "./Overlay.module.css";
 
 export type DialogProps = {
   trigger: ReactElement;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   title: string;
   description?: string;
   children: ReactNode;
   actions?: ReactNode;
 };
 
-export function Dialog({ trigger, title, description, children, actions }: DialogProps) {
+export function Dialog({
+  trigger,
+  title,
+  description,
+  children,
+  actions,
+  open,
+  onOpenChange,
+}: DialogProps) {
   return (
-    <Base.Root>
+    <Base.Root open={open} onOpenChange={onOpenChange}>
       <Base.Trigger render={trigger} />
       <Base.Portal>
         <Base.Backdrop className={styles.backdrop} />

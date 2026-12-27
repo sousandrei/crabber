@@ -1,11 +1,15 @@
+import type { MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useEffect, useState } from "react";
 import { useSession } from "../../api/context";
-import type { SetupSettings } from "../../api/generated/crabber/v1/setup_pb";
+import type { SetupSettingsSchema } from "../../api/generated/crabber/v1/setup_pb";
 import { Button } from "../../components/Button/Button";
 import styles from "./Administration.module.css";
 
-type Draft = Partial<Pick<SetupSettings, "retention" | "requesterOnly" | "adultEnabled">>;
+export type Draft = Extract<
+  MessageInitShape<typeof SetupSettingsSchema>,
+  { $typeName?: undefined }
+>;
 type Props = {
   draft: Draft;
   preview: boolean;
