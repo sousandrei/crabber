@@ -9,12 +9,23 @@ type SearchInputProps = {
   placeholder: string;
   onSearch: (query: string) => void;
   shortcut?: boolean;
+  initialQuery?: string;
 };
 
-export function SearchInput({ label, placeholder, onSearch, shortcut = false }: SearchInputProps) {
-  const [query, setQuery] = useState("");
+export function SearchInput({
+  label,
+  placeholder,
+  onSearch,
+  shortcut = false,
+  initialQuery = "",
+}: SearchInputProps) {
+  const [query, setQuery] = useState(initialQuery);
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => {
+    setQuery(initialQuery);
+    clearTimeout(timer.current);
+  }, [initialQuery]);
   const composing = useRef(false);
 
   useEffect(() => () => clearTimeout(timer.current), []);

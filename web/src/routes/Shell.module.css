@@ -1,0 +1,42 @@
+.shell {
+  max-width: 1280px;
+  margin: auto;
+  padding-inline: 5vw;
+}
+.content {
+  padding-block: clamp(20px, 4vw, 60px) 110px;
+  overflow-wrap: anywhere;
+}
+.content > section + section {
+  margin-top: 16px;
+}
+.content a:not([class]) {
+  color: var(--accent);
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+.content > h1 {
+  font: clamp(2.5rem, 5vw, 4rem) / 1 var(--display);
+  letter-spacing: -0.03em;
+  margin: 0 0 24px;
+}
+@media (max-width: 780px) {
+  .shell {
+    --page-gutter: clamp(16px, 5.25vw, 32px);
+    padding-inline: var(--page-gutter);
+  }
+  .content {
+    padding-block: 22px 110px;
+  }
+  .content > section + section {
+    margin-top: 4px;
+  }
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

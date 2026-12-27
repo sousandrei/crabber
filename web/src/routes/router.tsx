@@ -1,0 +1,48 @@
+import { createRootRoute, createRoute, createRouter, Link } from "@tanstack/react-router";
+import { SearchX } from "lucide-react";
+import { ContentState } from "../components/ContentState/ContentState";
+import { Activity } from "../features/activity/Activity";
+import { Details, Discover, Results } from "../features/media/Catalog";
+import { MyMedia } from "../features/media/MyMedia";
+import { Shell } from "./Shell";
+
+const root = createRootRoute({
+  component: Shell,
+  notFoundComponent: () => (
+    <ContentState
+      icon={SearchX}
+      title="Page not found"
+      description="This address doesn’t match a page in Crabber."
+      action={<Link to="/">Go to Discover</Link>}
+    />
+  ),
+});
+const home = createRoute({ getParentRoute: () => root, path: "/", component: Discover });
+const media = createRoute({ getParentRoute: () => root, path: "media", component: MyMedia });
+const activity = createRoute({ getParentRoute: () => root, path: "activity", component: Activity });
+const search = createRoute({
+  getParentRoute: () => root,
+  path: "search",
+  validateSearch: (input) => ({ q: typeof input.q === "string" ? input.q.trim() : "" }),
+  component: function SearchPage() {
+    const { q } = search.useSearch();
+    return q ? <Results query={q} /> : <Discover />;
+  },
+});
+const title = createRoute({
+  getParentRoute: () => root,
+  path: "title/$id",
+  component: function Title() {
+    return <Details id={title.useParams().id} />;
+  },
+});
+
+export const router = createRouter({
+  routeTree: root.addChildren([home, media, activity, search, title]),
+  scrollRestoration: true,
+});
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
+}

@@ -18,6 +18,7 @@ type NavigationBarProps = {
   links: Record<Destination, string>;
   activeDownloads: number;
   username: string;
+  query?: string;
   onSearch: (query: string) => void;
   onSettings?: () => void;
   onSignOut: () => void;
@@ -28,6 +29,7 @@ export function NavigationBar({
   links,
   activeDownloads,
   username,
+  query,
   onSearch,
   onSettings,
   onSignOut,
@@ -50,6 +52,7 @@ export function NavigationBar({
             label="Search movies and series"
             placeholder="Search"
             shortcut
+            initialQuery={query}
             onSearch={onSearch}
           />
           <Button className={styles.done} onClick={(event) => event.currentTarget.blur()}>
