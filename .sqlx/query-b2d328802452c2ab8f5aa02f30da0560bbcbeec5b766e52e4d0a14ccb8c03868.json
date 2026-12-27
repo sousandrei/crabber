@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO access_session (digest, encrypted_identity, expires_at) VALUES (?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "b2d328802452c2ab8f5aa02f30da0560bbcbeec5b766e52e4d0a14ccb8c03868"
+}

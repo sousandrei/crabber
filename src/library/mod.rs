@@ -5,10 +5,11 @@ pub(crate) use events::listen;
 mod matching;
 mod playback;
 pub(crate) use playback::Target;
+pub(crate) mod cookie;
 mod sessions;
 #[cfg(test)]
 pub(crate) mod tests;
-pub(crate) use sessions::{Identity, Sessions, authorize};
+pub(crate) use sessions::{Identity, authorize};
 
 use crate::{
     Database,

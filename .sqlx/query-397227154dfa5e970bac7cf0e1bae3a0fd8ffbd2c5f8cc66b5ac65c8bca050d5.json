@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM access_session WHERE expires_at <= unixepoch()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "397227154dfa5e970bac7cf0e1bae3a0fd8ffbd2c5f8cc66b5ac65c8bca050d5"
+}

@@ -279,10 +279,14 @@ impl SetupService for Service {
                     "Check Jellyfin URL, administrator credentials and libraries",
                 )
             })?;
-        Response::ok(api::ConnectJellyfinResponse {
-            session: user.session,
-            ..Default::default()
-        })
+        Ok(crate::library::cookie::reply(
+            &ctx,
+            user.session,
+            |session| api::ConnectJellyfinResponse {
+                session,
+                ..Default::default()
+            },
+        ))
     }
 
     async fn validate_setup<'a>(

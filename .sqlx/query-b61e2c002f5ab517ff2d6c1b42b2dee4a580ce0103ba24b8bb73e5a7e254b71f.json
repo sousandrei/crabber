@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT encrypted_identity, expires_at FROM access_session WHERE digest = ? AND expires_at > unixepoch()",
+  "describe": {
+    "columns": [
+      {
+        "name": "encrypted_identity",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "access_session",
+            "name": "encrypted_identity"
+          }
+        }
+      },
+      {
+        "name": "expires_at",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "access_session",
+            "name": "expires_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "b61e2c002f5ab517ff2d6c1b42b2dee4a580ce0103ba24b8bb73e5a7e254b71f"
+}

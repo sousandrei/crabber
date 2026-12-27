@@ -76,7 +76,17 @@ async fn administrator_upgrade_verifies_the_legacy_account_and_persists_once() -
     let library = db.library.get().unwrap();
     assert!(library.verify_account(&db).await.is_err());
     db.sign_in("admin", "login").await?;
-    db.sign_in("admin", "login").await?;
+    let user = db.sign_in("admin", "login").await?;
+    #[cfg(not(feature = "dev-auth"))]
+    {
+        let (resumed, renewed) = db.restore(&user.session).await?.unwrap();
+        assert!(!renewed);
+        assert!(resumed.administrator);
+        assert_eq!(resumed.username, "admin");
+        assert_eq!(resumed.login.unwrap().user_id, "human");
+    }
+    db.sign_out(&user).await?;
+    assert!(db.restore(&user.session).await?.is_none());
     library.verify_account(&db).await?;
     assert_eq!(changes.load(Ordering::SeqCst), 1);
     let saved = db

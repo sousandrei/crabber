@@ -203,3 +203,11 @@ CREATE TABLE request_defaults (
     user_id TEXT PRIMARY KEY NOT NULL,
     preferences TEXT NOT NULL
 );
+
+CREATE TABLE access_session (
+    digest BLOB PRIMARY KEY NOT NULL,
+    encrypted_identity BLOB NOT NULL,
+    expires_at INTEGER NOT NULL
+) STRICT;
+
+CREATE INDEX access_session_expiry ON access_session(expires_at);

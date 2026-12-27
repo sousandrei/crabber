@@ -1,4 +1,5 @@
 use super::Database;
+use super::cookie;
 use anyhow::Result;
 use axum::{
     extract::{Request, State},
@@ -7,23 +8,28 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use ring::rand::SecureRandom as _;
-use std::{collections::HashMap, sync::Arc, time::Duration};
-use tokio::{
-    sync::{Mutex, watch},
-    time::Instant,
-};
+use std::sync::Arc;
 
-#[derive(Default)]
-pub(crate) struct Sessions(Mutex<HashMap<String, Session>>);
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Saved<T> {
+    username: String,
+    login: Option<T>,
+}
 
-struct Session {
-    identity: Identity,
-    stop: watch::Sender<()>,
+fn digest(token: &str) -> ring::digest::Digest {
+    ring::digest::digest(&ring::digest::SHA256, token.as_bytes())
+}
+
+use cookie::LIFETIME;
+
+fn deadline() -> i64 {
+    time::OffsetDateTime::now_utc().unix_timestamp() + LIFETIME
 }
 
 #[derive(Clone)]
 pub(crate) struct Identity {
     pub(crate) session: String,
+    pub(crate) username: String,
     pub(crate) user_id: String,
     pub(crate) administrator: bool,
     pub(crate) login: Option<Arc<jellyfin::Login>>,
@@ -40,7 +46,7 @@ impl Database {
             matches!(username, "admin" | "viewer") && password == "pass",
             jellyfin::Error::Credentials
         );
-        self.session(username.to_owned(), username == "admin", None)
+        self.session(username, username.to_owned(), username == "admin", None)
             .await
     }
 
@@ -64,12 +70,18 @@ impl Database {
             let _ = login.client.logout().await;
             return Err(error);
         }
-        self.session(login.user_id.clone(), login.administrator, Some(login))
-            .await
+        self.session(
+            username,
+            login.user_id.clone(),
+            login.administrator,
+            Some(login),
+        )
+        .await
     }
 
     async fn session(
         self: &Arc<Self>,
+        username: &str,
         user_id: String,
         administrator: bool,
         login: Option<Arc<jellyfin::Login>>,
@@ -80,40 +92,95 @@ impl Database {
             .map_err(|_| anyhow::anyhow!("session generation failed"))?;
         let session = uuid::Uuid::from_slice(&bytes[..16])?.simple().to_string()
             + &uuid::Uuid::from_slice(&bytes[16..])?.simple().to_string();
-        let (stop, mut stopped) = watch::channel(());
+        let saved = Saved {
+            username: username.to_owned(),
+            login: login.as_ref().map(|l| &l.session),
+        };
+        let key = self.session_key();
+        let blob = crate::secret::seal(&key, &session, &saved)?;
+        self.save_session(digest(&session).as_ref(), &blob, deadline())
+            .await?;
+
+        Ok(Identity {
+            session,
+            username: saved.username,
+            user_id,
+            administrator,
+            login,
+        })
+    }
+
+    fn session_key(&self) -> std::path::PathBuf {
+        self.library
+            .get()
+            .map_or_else(|| self.credential_file(), |l| l.keyfile.clone())
+    }
+
+    pub(super) async fn restore(&self, token: &str) -> Result<Option<(Identity, bool)>> {
+        let hash = digest(token);
+        let Some((blob, expires)) = self.load_session(hash.as_ref()).await? else {
+            return Ok(None);
+        };
+        let saved: Saved<jellyfin::Session> =
+            crate::secret::open(&self.session_key(), token, blob)?;
+        let username = saved.username;
+
+        let (user_id, administrator, login) = match saved.login {
+            Some(data) if !cfg!(feature = "dev-auth") => {
+                let Some(library) = self.library.get() else {
+                    return Ok(None);
+                };
+                let Some(server) = self.jellyfin_connection().await? else {
+                    return Ok(None);
+                };
+                let login = library.server.resume(&server.server_id, data)?;
+                (
+                    login.user_id.clone(),
+                    login.administrator,
+                    Some(Arc::new(login)),
+                )
+            }
+            #[cfg(feature = "dev-auth")]
+            None => (username.clone(), username == "admin", None),
+            _ => return Ok(None),
+        };
+
+        // Coalesce writes from the activity feed and concurrent page queries.
+        let until = deadline();
+        let renew = until - expires >= 3600;
         let identity = Identity {
-            session: session.clone(),
+            session: token.into(),
+            username,
             user_id,
             administrator,
             login,
         };
-        self.sessions.0.lock().await.insert(
-            session.clone(),
-            Session {
-                identity: identity.clone(),
-                stop,
-            },
-        );
-        let db = Arc::downgrade(self);
-        let key = session.clone();
-        tokio::spawn(async move {
-            let deadline = Instant::now() + Duration::from_hours(24);
-            tokio::select! {
-                _=stopped.changed()=>{},
-                ()=tokio::time::sleep_until(deadline)=>if let Some(db)=db.upgrade(){db.sign_out(&key).await;},
+        if renew {
+            if let Some(active) = &identity.login {
+                match active.verify().await {
+                    Ok(()) => {}
+                    // An outage must neither lock out existing users nor extend unverified sessions.
+                    Err(jellyfin::Error::Unavailable) => return Ok(Some((identity, false))),
+                    Err(_) => {
+                        self.revoke_session(hash.as_ref()).await?;
+                        return Ok(None);
+                    }
+                }
             }
-        });
-        Ok(identity)
+            self.extend_session(hash.as_ref(), until).await?;
+        }
+        Ok(Some((identity, renew)))
     }
 
-    pub(crate) async fn sign_out(&self, key: &str) {
-        let session = self.sessions.0.lock().await.remove(key);
-        if let Some(session) = session {
-            let _ = session.stop.send(());
-            if let Some(login) = session.identity.login {
-                let _ = login.client.logout().await;
-            }
+    pub(crate) async fn sign_out(&self, user: &Identity) -> Result<()> {
+        self.revoke_session(digest(&user.session).as_ref()).await?;
+        if let Some(login) = &user.login {
+            let client = login.client.clone();
+            tokio::spawn(async move {
+                let _ = client.logout().await;
+            });
         }
+        Ok(())
     }
 }
 
@@ -144,8 +211,13 @@ impl Database {
         self.library
             .set(library)
             .map_err(|_| anyhow::anyhow!("already configured"))?;
-        self.session(login.user_id.clone(), login.administrator, Some(login))
-            .await
+        self.session(
+            username,
+            login.user_id.clone(),
+            login.administrator,
+            Some(login),
+        )
+        .await
     }
 }
 
@@ -155,6 +227,15 @@ pub(crate) async fn authorize(
     next: Next,
 ) -> Response {
     let path = req.uri().path();
+    let browser = cookie::mode(req.headers());
+    if browser.is_some()
+        && req
+            .headers()
+            .get("sec-fetch-site")
+            .is_some_and(|s| s != "same-origin" && s != "none")
+    {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     if !path.starts_with("/crabber.v1.")
         || matches!(
             path,
@@ -177,24 +258,25 @@ pub(crate) async fn authorize(
     {
         return StatusCode::PRECONDITION_FAILED.into_response();
     }
-    let Some(token) = req
-        .headers()
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.strip_prefix("Bearer "))
-    else {
+    let token = if browser.is_some() {
+        cookie::read(req.headers())
+    } else {
+        req.headers()
+            .get(header::AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.strip_prefix("Bearer "))
+    };
+    let Some(token) = token else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
-    let login = db
-        .sessions
-        .0
-        .lock()
-        .await
-        .get(token)
-        .map(|s| s.identity.clone());
-    let Some(identity) = login else {
-        return StatusCode::UNAUTHORIZED.into_response();
+    let (identity, renew) = match db.restore(token).await {
+        Ok(Some(session)) => session,
+        Ok(None) => return StatusCode::UNAUTHORIZED.into_response(),
+        Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
+    let refresh = browser
+        .filter(|_| renew && path != "/crabber.v1.AccessService/SignOut")
+        .map(|secure| cookie::value(token, secure));
     if !path.starts_with("/crabber.v1.AccessService/")
         && !path.starts_with("/crabber.v1.SystemService/")
         && !path.starts_with("/crabber.v1.SetupService/")
@@ -203,5 +285,9 @@ pub(crate) async fn authorize(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     }
     req.extensions_mut().insert(identity);
-    next.run(req).await
+    let mut response = next.run(req).await;
+    if let Some(value) = refresh {
+        response.headers_mut().insert(header::SET_COOKIE, value);
+    }
+    response
 }

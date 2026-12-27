@@ -58,7 +58,19 @@ pub struct Client {
     headers: HeaderMap,
 }
 
+/// Opaque credentials for resuming a login on its original server.
+/// Persist only under authenticated encryption.
+#[derive(serde::Serialize, Deserialize)]
+pub struct Session {
+    server_id: String,
+    device: String,
+    token: String,
+    user_id: String,
+    administrator: bool,
+}
+
 pub struct Login {
+    pub session: Session,
     pub client: Client,
     pub user_id: String,
     pub administrator: bool,
@@ -178,15 +190,34 @@ impl Server {
             return Err(Error::Identity);
         }
 
-        let client = Client {
-            server: self.clone(),
-            id: expected.into(),
-            headers: auth(device, Some(&data.access_token))?,
-        };
+        self.resume(
+            expected,
+            Session {
+                server_id: data.server_id,
+                device: device.into(),
+                token: data.access_token,
+                user_id: data.user.id,
+                administrator: data.user.policy.admin,
+            },
+        )
+    }
+
+    /// # Errors
+    /// Rejects credentials for a different configured server or invalid headers.
+    pub fn resume(&self, expected: &str, session: Session) -> Result<Login, Error> {
+        if expected != session.server_id {
+            return Err(Error::Identity);
+        }
+
         Ok(Login {
-            client,
-            user_id: data.user.id,
-            administrator: data.user.policy.admin,
+            client: Client {
+                server: self.clone(),
+                id: expected.into(),
+                headers: auth(&session.device, Some(&session.token))?,
+            },
+            user_id: session.user_id.clone(),
+            administrator: session.administrator,
+            session,
         })
     }
 }
@@ -217,5 +248,21 @@ impl Client {
     /// Fails if the server cannot end this session.
     pub async fn logout(&self) -> Result<(), Error> {
         self.post("Sessions/Logout", &json!({})).await
+    }
+}
+
+impl Login {
+    /// Check that a long-lived session still represents the same enabled user and role.
+    /// # Errors
+    /// Returns an error if Jellyfin rejects the session or cannot confirm the user.
+    pub async fn verify(&self) -> Result<(), Error> {
+        let user: serde_json::Value = self.client.get("Users/Me", &()).await?;
+        if user["Id"] != self.user_id
+            || user["Policy"]["IsDisabled"] != false
+            || user["Policy"]["IsAdministrator"] != self.administrator
+        {
+            return Err(Error::Credentials);
+        }
+        Ok(())
     }
 }

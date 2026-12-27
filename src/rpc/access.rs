@@ -38,6 +38,7 @@ impl AccessService for Service {
     > + Send {
         std::future::ready(identity(&ctx).and_then(|user| {
             Response::ok(api::GetSessionResponse {
+                username: user.username.clone(),
                 user_id: user.user_id.clone(),
                 administrator: user.administrator,
                 ..Default::default()
@@ -67,12 +68,16 @@ impl AccessService for Service {
         if let Some(login) = &user.login {
             super::setup::preconfigured(&ctx, login).await;
         }
-        Response::ok(api::SignInResponse {
-            session: user.session,
-            user_id: user.user_id,
-            administrator: user.administrator,
-            ..Default::default()
-        })
+        Ok(crate::library::cookie::reply(
+            &ctx,
+            user.session,
+            |session| api::SignInResponse {
+                session,
+                user_id: user.user_id,
+                administrator: user.administrator,
+                ..Default::default()
+            },
+        ))
     }
 
     async fn sign_out<'a>(
@@ -80,8 +85,13 @@ impl AccessService for Service {
         ctx: RequestContext,
         _: ServiceRequest<'_, api::SignOutRequest>,
     ) -> ServiceResult<impl Encodable<api::SignOutResponse> + Send + use<'a>> {
-        database(&ctx)?.sign_out(&identity(&ctx)?.session).await;
-        Response::ok(api::SignOutResponse::default())
+        database(&ctx)?
+            .sign_out(identity(&ctx)?)
+            .await
+            .map_err(|_| ConnectError::unavailable("Could not revoke session"))?;
+        Ok(crate::library::cookie::reply(&ctx, String::new(), |_| {
+            api::SignOutResponse::default()
+        }))
     }
 
     async fn list_libraries<'a>(

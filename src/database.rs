@@ -16,6 +16,7 @@ pub(crate) mod recovery;
 mod removal;
 pub(crate) mod retention;
 mod selection;
+mod sessions;
 mod settings;
 #[cfg(test)]
 mod tests;
@@ -47,7 +48,6 @@ pub struct Database {
     retention: std::sync::OnceLock<crate::configuration::Retention>,
     pub(crate) history: std::sync::OnceLock<crate::configuration::History>,
     pub(crate) retention_changes: tokio::sync::Mutex<()>,
-    pub(crate) sessions: crate::library::Sessions,
     pub(crate) library: std::sync::OnceLock<crate::library::Library>,
 }
 
@@ -94,7 +94,6 @@ impl Database {
             retention: std::sync::OnceLock::new(),
             history: std::sync::OnceLock::new(),
             retention_changes: tokio::sync::Mutex::new(()),
-            sessions: crate::library::Sessions::default(),
             library: std::sync::OnceLock::new(),
             jobs_changed: std::sync::Arc::default(),
             path: path.to_owned(),
