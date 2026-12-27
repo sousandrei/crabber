@@ -19,6 +19,7 @@ type NavigationBarProps = {
   activeDownloads: number;
   username: string;
   query?: string;
+  searchScope?: string;
   onSearch: (query: string) => void;
   onSettings?: () => void;
   onSignOut: () => void;
@@ -30,6 +31,7 @@ export function NavigationBar({
   activeDownloads,
   username,
   query,
+  searchScope,
   onSearch,
   onSettings,
   onSignOut,
@@ -53,6 +55,7 @@ export function NavigationBar({
             placeholder="Search"
             shortcut
             initialQuery={query}
+            scope={searchScope}
             onSearch={onSearch}
           />
           <Button className={styles.done} onClick={(event) => event.currentTarget.blur()}>

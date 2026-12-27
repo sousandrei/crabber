@@ -10,6 +10,7 @@ type SearchInputProps = {
   onSearch: (query: string) => void;
   shortcut?: boolean;
   initialQuery?: string;
+  scope?: string;
 };
 
 export function SearchInput({
@@ -18,17 +19,22 @@ export function SearchInput({
   onSearch,
   shortcut = false,
   initialQuery = "",
+  scope,
 }: SearchInputProps) {
-  const [query, setQuery] = useState(initialQuery);
+  const [draft, setDraft] = useState({ scope, value: initialQuery });
+  const query = draft.scope === scope ? draft.value : initialQuery;
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => {
-    setQuery(initialQuery);
-    clearTimeout(timer.current);
-  }, [initialQuery]);
   const composing = useRef(false);
 
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    // The URL contains a trimmed term. Preserve spaces while typing the next word.
+    setDraft((current) => ({
+      scope,
+      value: initialQuery && current.value.trim() === initialQuery ? current.value : initialQuery,
+    }));
+    return () => clearTimeout(timer.current);
+  }, [initialQuery, scope]);
 
   useEffect(() => {
     if (!shortcut) return;
@@ -56,7 +62,7 @@ export function SearchInput({
   }, [shortcut]);
 
   function update(value: string) {
-    setQuery(value);
+    setDraft({ scope, value });
     clearTimeout(timer.current);
     if (composing.current) return;
     const term = value.trim();

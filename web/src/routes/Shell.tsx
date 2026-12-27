@@ -68,6 +68,7 @@ export function Shell() {
         activeDownloads={downloads.snapshot?.downloads.length ?? 0}
         username={username}
         query={query}
+        searchScope={pathname}
         onSearch={find}
         onSettings={administrator ? () => void navigate({ to: "/settings" }) : undefined}
         onSignOut={signOut}
