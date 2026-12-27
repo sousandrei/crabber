@@ -1,4 +1,5 @@
 import { Search } from "lucide-react";
+import { useSession } from "../../api/context";
 import { Button } from "../../components/Button/Button";
 import { ConnectionEditor } from "./ConnectionEditor";
 import { Row } from "./ConnectionRow";
@@ -6,7 +7,7 @@ import type { ConnectionProps } from "./Connections";
 import styles from "./Connections.module.css";
 import { SectionHeading } from "./FieldHelp";
 import { IndexerFields, indexerChange, kinds, type SourceDraft } from "./IndexerFields";
-import type { Draft } from "./SaveSettings";
+import { type Draft, settingsError } from "./SaveSettings";
 import { useTorrentSites } from "./useTorrentSites";
 
 export function Indexers({
@@ -16,6 +17,7 @@ export function Indexers({
   saving,
   protocols,
 }: ConnectionProps & { protocols?: { torrent: boolean; usenet: boolean } }) {
+  const { api } = useSession();
   const pending = draft.sources ?? [];
   const catalog = useTorrentSites(
     Object.values(settings.sourceKinds).includes("cardigann") ||
@@ -33,6 +35,21 @@ export function Indexers({
     if (!removeSources.length) delete next.removeSources;
     setDraft(next);
   }
+  async function test(data: FormData, signal: AbortSignal, editing?: string) {
+    const source = indexerChange(data);
+    if (!source.id) return "Choose a torrent site or enter an indexer ID.";
+    if (!editing && ids.has(source.id)) return "That indexer already exists. Edit it instead.";
+    try {
+      await api.setup.testIndexer(
+        { source, flaresolverrUrl: draft.flaresolverrUrl },
+        { signal, timeoutMs: 60000 },
+      );
+      return undefined;
+    } catch (error) {
+      return settingsError(error);
+    }
+  }
+
   function apply(data: FormData, editing?: string) {
     const source = indexerChange(data);
     if (!source.id) return "Choose a torrent site or enter an indexer ID.";
@@ -54,6 +71,7 @@ export function Indexers({
             name="Add indexer"
             button="Add indexer"
             disabled={saving}
+            test={test}
             apply={(data) => apply(data)}
           >
             <IndexerFields protocols={protocols} />
@@ -98,6 +116,7 @@ export function Indexers({
                   description={
                     kind ? "Re-enter any required credentials to replace this indexer." : undefined
                   }
+                  test={(data, signal) => test(data, signal, id)}
                   apply={(data) => apply(data, id)}
                 >
                   <IndexerFields existing={existing} />

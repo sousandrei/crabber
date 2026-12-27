@@ -17,7 +17,7 @@ type Props = {
   discard: () => void;
 };
 
-function reason(error: unknown) {
+export function settingsError(error: unknown) {
   const { code, rawMessage } = ConnectError.from(error);
   if (code === Code.FailedPrecondition || code === Code.InvalidArgument) return rawMessage;
   if (code === Code.DeadlineExceeded)
@@ -44,7 +44,7 @@ export function useValidation(draft: Draft) {
         );
         if (!signal.aborted) setChecked({ draft, completed: result.usenetComplete });
       } catch (error) {
-        if (!signal.aborted) setChecked({ draft, error: reason(error) });
+        if (!signal.aborted) setChecked({ draft, error: settingsError(error) });
       }
     }
     const timer = setTimeout(check, retry?.draft === draft ? 0 : 450);
@@ -60,7 +60,7 @@ export function useValidation(draft: Draft) {
     valid,
     completed: valid ? checked.completed : undefined,
     error,
-    failed: (cause: unknown) => setChecked({ draft, error: reason(cause) }),
+    failed: (cause: unknown) => setChecked({ draft, error: settingsError(cause) }),
     retry: () => {
       setChecked(undefined);
       setRetry({ draft });
