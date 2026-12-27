@@ -1,0 +1,78 @@
+import { TitleKind } from "../../api/generated/crabber/v1/discovery_pb";
+import type { Download } from "../../api/generated/crabber/v1/download_pb";
+import type { ActivityUnit } from "../../api/generated/crabber/v1/selection_pb";
+import type { DownloadItemProps } from "./DownloadItem";
+import { finished, transferStatus, waitingStatus } from "./status";
+
+export type Row = { key: string; units: ActivityUnit[]; item: DownloadItemProps };
+const priority = {
+  attention: 0,
+  unavailable: 0,
+  stalled: 0,
+  downloading: 1,
+  processing: 2,
+  waiting: 3,
+};
+
+function episodes(units: ActivityUnit[]) {
+  const first = units[0];
+  if (!first || first.title?.kind !== TitleKind.SERIES) return;
+  const numbers = units
+    .flatMap((u) => (u.episode === undefined ? [] : [u.episode]))
+    .sort((a, b) => a - b);
+  if (numbers.length !== units.length || units.some((u) => u.season !== first.season))
+    return `${units.length} ${units.length === 1 ? "episode" : "episodes"}`;
+  const season =
+    first.season === 0
+      ? "Specials"
+      : first.season !== undefined
+        ? `Season ${first.season}`
+        : undefined;
+  const continuous = numbers.every((n, i) => n === (numbers[0] ?? 0) + i);
+  const range =
+    numbers.length === 1
+      ? `Episode ${numbers[0]}`
+      : continuous
+        ? `Episodes ${numbers[0]}–${numbers.at(-1)}`
+        : `${numbers.length} episodes`;
+  return [season, range].filter(Boolean).join(" · ");
+}
+
+export function activityRows(units: ActivityUnit[], downloads: Download[], offline: boolean) {
+  const index = new Map(units.map((u) => [u.mediaId, u]));
+  const rows: Row[] = [];
+  function append(key: string, group: ActivityUnit[], details: ReturnType<typeof transferStatus>) {
+    const first = group[0];
+    if (!first) return;
+    const title = first.title?.displayTitle || "Download";
+    rows.push({
+      key,
+      units: group,
+      item: { title, subtitle: episodes(group), titleId: first.title?.id, ...details },
+    });
+  }
+
+  // Ownership can split an acquisition or combine several requests into one pack.
+  const owned = new Set<string>();
+  for (const job of downloads) {
+    const group = job.mediaIds.flatMap((id) => index.get(id) ?? []);
+    if (!group.length) continue;
+    for (const u of group) owned.add(u.mediaId);
+    const state = transferStatus(job.progress, offline);
+    if (finished(job.progress) && group.every((u) => u.inJellyfin)) continue;
+    append(job.id, group, state);
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  const pending = new Map<string, ActivityUnit[]>();
+  for (const u of units) {
+    if (owned.has(u.mediaId) || u.inJellyfin) continue;
+    const date = u.releaseDate && u.releaseDate > today ? u.releaseDate : "";
+    const key = [u.acquisitionId, u.title?.id, u.season, date, u.submitted].join(":");
+    const group = pending.get(key) ?? [];
+    group.push(u);
+    pending.set(key, group);
+  }
+  for (const [key, group] of pending) if (group[0]) append(key, group, waitingStatus(group[0]));
+  return rows.sort((a, b) => priority[a.item.state] - priority[b.item.state]);
+}

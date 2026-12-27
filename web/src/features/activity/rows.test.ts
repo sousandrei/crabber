@@ -1,0 +1,76 @@
+import { create } from "@bufbuild/protobuf";
+import { expect, it } from "@rstest/core";
+import { TitleKind } from "../../api/generated/crabber/v1/discovery_pb";
+import { DownloadSchema } from "../../api/generated/crabber/v1/download_pb";
+import { ActivityUnitSchema } from "../../api/generated/crabber/v1/selection_pb";
+import { activityRows } from "./rows";
+
+function episode(n: number) {
+  return create(ActivityUnitSchema, {
+    mediaId: String(n),
+    acquisitionId: "season",
+    season: 1,
+    episode: n,
+    title: { id: "series", kind: TitleKind.SERIES, displayTitle: "Series" },
+  });
+}
+
+it("splits a season request by transfer ownership without filling gaps or duplicating episodes", () => {
+  const pack = create(DownloadSchema, {
+    id: "pack",
+    mediaIds: ["3", "1"],
+    progress: { fraction: 0.7, state: "downloading" },
+  });
+  const rows = activityRows([episode(1), episode(2), episode(3)], [pack], false);
+  expect(rows.map((r) => [r.item.state, r.item.subtitle])).toEqual([
+    ["downloading", "Season 1 · 2 episodes"],
+    ["waiting", "Season 1 · Episode 2"],
+  ]);
+});
+
+it("keeps a completed pack until all episodes reach Jellyfin, including stalled uploads", () => {
+  const pack = create(DownloadSchema, {
+    id: "pack",
+    mediaIds: ["2", "1"],
+    progress: { fraction: 1, state: "stalledUP" },
+  });
+  const units = [{ ...episode(1), inJellyfin: true }, episode(2)];
+  const [row] = activityRows(units, [pack], false);
+  expect(row?.item).toMatchObject({ state: "processing", subtitle: "Season 1 · Episodes 1–2" });
+  expect(
+    activityRows(
+      units.map((u) => ({ ...u, inJellyfin: true })),
+      [pack],
+      false,
+    ),
+  ).toEqual([]);
+});
+
+it("separates movies from episodes and prioritizes blocked work over release dates", () => {
+  const movie = create(ActivityUnitSchema, {
+    mediaId: "unit",
+    title: { id: "catalog", kind: TitleKind.MOVIE },
+    requiredBytes: 100n,
+    freeBytes: 0n,
+    releaseDate: "2099-01-01",
+  });
+  const rows = activityRows([episode(1), movie], [], false);
+  expect(rows[0]?.item.state).toBe("attention");
+  expect(rows[0]?.item.subtitle).toBeUndefined();
+});
+
+it("keeps client processing and failures visible even when the previous copy is playable", () => {
+  const unit = { ...episode(1), inJellyfin: true };
+  const job = create(DownloadSchema, {
+    id: "new",
+    mediaIds: ["1"],
+    progress: { fraction: 1, state: "Extracting" },
+  });
+  expect(activityRows([unit], [job], false)[0]?.item.state).toBe("processing");
+  const failed = create(DownloadSchema, {
+    id: "new",
+    mediaIds: ["1"],
+    progress: { state: "Storage unavailable" },
+  });
+  expect(activityRows([unit], [failed], false)[0]?.item.state).toBe("attention");
+});

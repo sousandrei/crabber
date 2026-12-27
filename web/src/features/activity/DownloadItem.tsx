@@ -1,4 +1,4 @@
-import { ArrowDown, CirclePause, PackageOpen, Unplug, X } from "lucide-react";
+import { ArrowDown, CircleAlert, CirclePause, Clock3, PackageOpen, Unplug, X } from "lucide-react";
 import { Artwork } from "../../components/Artwork/Artwork";
 import { Badge } from "../../components/Badge/Badge";
 import { IconButton } from "../../components/IconButton/IconButton";
@@ -7,6 +7,8 @@ import { Progress } from "../../components/Progress/Progress";
 import styles from "./DownloadItem.module.css";
 
 const states = {
+  waiting: { label: "Waiting", icon: Clock3, tone: "neutral" },
+  attention: { label: "Needs attention", icon: CircleAlert, tone: "danger" },
   downloading: { label: "Downloading", icon: ArrowDown, tone: "accent" },
   stalled: { label: "Stalled", icon: CirclePause, tone: "warning" },
   processing: { label: "Processing", icon: PackageOpen, tone: "neutral" },
@@ -15,14 +17,17 @@ const states = {
 
 export type DownloadItemProps = {
   title: string;
+  subtitle?: string;
+  titleId?: string;
   src?: string;
   episodes?: readonly string[];
   onRemove?: () => void;
-} & (
+} & TransferState;
+
+export type TransferState =
   | { state: "downloading"; percent: number; size?: string; speed?: string; eta?: string }
   | { state: "stalled"; percent: number; size?: string; message: string }
-  | { state: "processing" | "unavailable"; message: string }
-);
+  | { state: "processing" | "unavailable" | "waiting" | "attention"; message: string };
 
 function Transfer({ item }: { item: DownloadItemProps }) {
   return (
@@ -48,12 +53,21 @@ export function DownloadItem(item: DownloadItemProps) {
   const { title, src, episodes, onRemove } = item;
   const status = states[item.state];
   return (
-    <article className={styles.row} aria-label={title}>
+    <article className={styles.row} aria-label={[title, item.subtitle].filter(Boolean).join(" · ")}>
       <div className={styles.image}>
         <Artwork src={src} alt="" />
       </div>
       <div className={styles.heading}>
-        <strong>{title}</strong>
+        <div className={styles.identity}>
+          {item.titleId ? (
+            <a className={styles.link} href={`/title/${item.titleId}`}>
+              {title}
+            </a>
+          ) : (
+            <strong>{title}</strong>
+          )}
+          {item.subtitle && <span>{item.subtitle}</span>}
+        </div>
         <Badge tone={status.tone} icon={status.icon}>
           {status.label}
         </Badge>

@@ -1,6 +1,7 @@
 import { Outlet, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import type { MouseEvent } from "react";
 import { useSession } from "../api/context";
+import { finished } from "../features/activity/status";
 import { DownloadContext, useDownloads } from "../features/activity/useDownloads";
 import { NavigationBar } from "../features/navigation/NavigationBar";
 import styles from "./Shell.module.css";
@@ -65,7 +66,9 @@ export function Shell() {
       <NavigationBar
         current={current}
         links={links}
-        activeDownloads={downloads.snapshot?.downloads.length ?? 0}
+        activeDownloads={
+          downloads.snapshot?.downloads.filter((d) => !finished(d.progress)).length ?? 0
+        }
         username={username}
         query={query}
         searchScope={pathname}
