@@ -8,7 +8,7 @@ import { Select } from "../../components/Select/Select";
 import styles from "./Administration.module.css";
 import { SectionHeading } from "./FieldHelp";
 
-const policies = [
+export const policies = [
   {
     value: "keep",
     label: "Keep everything",
@@ -52,12 +52,14 @@ export function LibrarySettings({
   saving,
   setup,
   managed,
+  setupOnly = false,
 }: {
   setup: GetSetupResponse;
   draft: PolicyDraft;
   setDraft: (draft: PolicyDraft) => void;
   saving: boolean;
   managed: Record<string, string>;
+  setupOnly?: boolean;
 }) {
   const current = { ...setup, ...draft };
   const policy = policies.find((option) => option.policy === current.retention) ?? policies[0];
@@ -114,22 +116,24 @@ export function LibrarySettings({
           />
         </div>
       </section>
-      <section className={styles.section}>
-        <h2>
-          <Eye aria-hidden />
-          Discovery
-        </h2>
-        <div className={styles.toggle}>
-          <Switch
-            label="Allow adult mode"
-            description="Everyone can open the separate adult catalog."
-            checked={current.adultEnabled}
-            disabled={saving || !!managed.adult}
-            onCheckedChange={(adultEnabled) => update({ adultEnabled })}
-          />
-          <Source source={managed.adult} />
-        </div>
-      </section>
+      {!setupOnly && (
+        <section className={styles.section}>
+          <h2>
+            <Eye aria-hidden />
+            Discovery
+          </h2>
+          <div className={styles.toggle}>
+            <Switch
+              label="Allow adult mode"
+              description="Everyone can open the separate adult catalog."
+              checked={current.adultEnabled}
+              disabled={saving || !!managed.adult}
+              onCheckedChange={(adultEnabled) => update({ adultEnabled })}
+            />
+            <Source source={managed.adult} />
+          </div>
+        </section>
+      )}
     </>
   );
 }

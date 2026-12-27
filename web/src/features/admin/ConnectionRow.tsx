@@ -3,6 +3,7 @@ import styles from "./Connections.module.css";
 import { Source } from "./LibrarySettings";
 export function Row({
   name,
+  heading: Heading = "h3",
   detail,
   configured,
   changed,
@@ -10,6 +11,7 @@ export function Row({
   children,
 }: {
   name: string;
+  heading?: "h2" | "h3";
   detail?: string;
   configured?: boolean;
   changed?: boolean;
@@ -19,14 +21,14 @@ export function Row({
   return (
     <div className={styles.row}>
       <div>
-        <h3>
+        <Heading>
           {name}
           {changed ? (
             <small>Unsaved</small>
           ) : configured ? (
             <small className={styles.configured}>Configured</small>
           ) : null}
-        </h3>
+        </Heading>
         {detail && <p>{detail}</p>}
         <Source source={lock} />
       </div>

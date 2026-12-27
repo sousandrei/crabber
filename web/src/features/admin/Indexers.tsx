@@ -7,7 +7,13 @@ import styles from "./Connections.module.css";
 import { SectionHeading } from "./FieldHelp";
 import { IndexerFields, indexerChange, kinds, type SourceDraft } from "./IndexerFields";
 import type { Draft } from "./SaveSettings";
-export function Indexers({ settings, draft, setDraft, saving }: ConnectionProps) {
+export function Indexers({
+  settings,
+  draft,
+  setDraft,
+  saving,
+  protocols,
+}: ConnectionProps & { protocols?: { torrent: boolean; usenet: boolean } }) {
   const pending = draft.sources ?? [];
   const removed = draft.removeSources ?? [];
   const ids = new Set([...Object.keys(settings.sourceKinds), ...pending.map((s) => s.id ?? "")]);
@@ -44,7 +50,7 @@ export function Indexers({ settings, draft, setDraft, saving }: ConnectionProps)
             disabled={saving}
             apply={(data) => apply(data)}
           >
-            <IndexerFields />
+            <IndexerFields protocols={protocols} />
           </ConnectionEditor>
         </div>
       </div>

@@ -5,7 +5,7 @@ import { Button } from "../../components/Button/Button";
 import { Dialog, DialogClose } from "../../components/Overlay/Dialog";
 import styles from "./Connections.module.css";
 
-const endpoint = z.url({ protocol: /^https?$/ }).refine((value) => {
+export const endpoint = z.url({ protocol: /^https?$/ }).refine((value) => {
   if (!URL.canParse(value)) return false;
   const url = new URL(value);
   return !url.username && !url.password && !url.search && !url.hash;

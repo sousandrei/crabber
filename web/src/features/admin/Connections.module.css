@@ -28,7 +28,10 @@
 .row + .row {
   border-top: 1px solid var(--line);
 }
-.row h3 {
+.row :is(h2, h3) {
+  font-size: 1.025rem;
+  font-weight: 550;
+  margin: 0;
   display: flex;
   align-items: center;
   flex-wrap: wrap;

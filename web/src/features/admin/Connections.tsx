@@ -22,6 +22,7 @@ export type ConnectionProps = {
   draft: Draft;
   setDraft: (value: Draft) => void;
   saving: boolean;
+  clientHeading?: "h2" | "h3";
 };
 export function Connections(props: ConnectionProps) {
   const { setup, settings, draft, setDraft, saving } = props;
@@ -101,34 +102,7 @@ export function Connections(props: ConnectionProps) {
             )}
           </ConnectionEditor>
         </Row>
-        {(["qbittorrent", "sabnzbd"] as const).map((client) => {
-          const torrent = client === "qbittorrent";
-          const name = torrent ? "qBittorrent" : "SABnzbd";
-          const configured = torrent ? setup.torrents : setup.usenet;
-          return (
-            <Row
-              key={client}
-              name={name}
-              configured={configured}
-              changed={!!draft[client]}
-              lock={managed[client]}
-            >
-              <ConnectionEditor
-                name={name}
-                button={configured || draft[client] ? "Edit" : "Connect"}
-                disabled={saving}
-                description={
-                  configured
-                    ? "Enter the address and credentials again to replace this connection."
-                    : undefined
-                }
-                apply={(data) => change(clientChange(client, data))}
-              >
-                <ClientFields client={client} settings={settings} draft={draft} />
-              </ConnectionEditor>
-            </Row>
-          );
-        })}
+        <Clients {...props} />
         <Row
           name="TMDB"
           detail={draft.tmdbKey === "" ? "Key will be removed" : undefined}
@@ -166,7 +140,89 @@ export function Connections(props: ConnectionProps) {
         </Row>
       </section>
       <section className={layout.section}>
-        <Indexers {...props} />
+        <Sources {...props} />
+      </section>
+    </>
+  );
+}
+export function Clients({
+  setup,
+  settings,
+  draft,
+  setDraft,
+  saving,
+  clientHeading,
+}: ConnectionProps) {
+  const managed = settings.managedBy;
+  return (
+    <>
+      {(["qbittorrent", "sabnzbd"] as const).map((client) => {
+        const torrent = client === "qbittorrent";
+        const name = torrent ? "qBittorrent" : "SABnzbd";
+        const configured = torrent ? setup.torrents : setup.usenet;
+        return (
+          <Row
+            key={client}
+            heading={clientHeading}
+            name={name}
+            detail={torrent ? "Torrents" : "Usenet"}
+            configured={configured}
+            changed={!!draft[client]}
+            lock={managed[client]}
+          >
+            <div className={styles.actions}>
+              {draft[client] && !configured && (
+                <Button
+                  variant="ghost"
+                  disabled={saving}
+                  onClick={() => {
+                    const next = { ...draft };
+                    delete next[client];
+                    setDraft(next);
+                  }}
+                >
+                  Remove
+                </Button>
+              )}
+              <ConnectionEditor
+                name={name}
+                button={configured || draft[client] ? "Edit" : "Connect"}
+                disabled={saving}
+                description={
+                  configured
+                    ? "Enter the address and credentials again to replace this connection."
+                    : undefined
+                }
+                apply={(data) => {
+                  setDraft({ ...draft, ...clientChange(client, data) });
+                  return undefined;
+                }}
+              >
+                <ClientFields client={client} settings={settings} draft={draft} />
+              </ConnectionEditor>
+            </div>
+          </Row>
+        );
+      })}
+    </>
+  );
+}
+
+export function Sources(
+  props: ConnectionProps & { protocols?: { torrent: boolean; usenet: boolean } },
+) {
+  const { settings, draft, setDraft, saving, protocols } = props;
+  const managed = settings.managedBy;
+  const solver =
+    !protocols ||
+    settings.flaresolverrConfigured ||
+    draft.flaresolverrUrl ||
+    settings.solverSources.length > 0 ||
+    draft.sources?.some((s) => s.flaresolverr);
+  return (
+    <>
+      <Indexers {...props} />
+      {solver && (
         <Row
           name="FlareSolverr"
           configured={settings.flaresolverrConfigured}
@@ -177,7 +233,10 @@ export function Connections(props: ConnectionProps) {
             name="FlareSolverr"
             button={settings.flaresolverrConfigured || draft.flaresolverrUrl ? "Edit" : "Connect"}
             disabled={saving}
-            apply={(data) => change({ flaresolverrUrl: read(data, "url") })}
+            apply={(data) => {
+              setDraft({ ...draft, flaresolverrUrl: read(data, "url") });
+              return undefined;
+            }}
           >
             <FieldHelp
               title="FlareSolverr URL"
@@ -193,7 +252,7 @@ export function Connections(props: ConnectionProps) {
             </FieldHelp>
           </ConnectionEditor>
         </Row>
-      </section>
+      )}
     </>
   );
 }

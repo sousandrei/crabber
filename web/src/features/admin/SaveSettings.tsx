@@ -24,8 +24,8 @@ function reason(error: unknown) {
   return "Couldn’t reach Crabber. Check your connection and try again.";
 }
 
-export function SaveSettings({ draft, preview, saving, setSaving, discard }: Props) {
-  const { api, signOut } = useSession();
+export function useValidation(draft: Draft, preview = false) {
+  const { api } = useSession();
   const [checked, setChecked] = useState<{ draft: Draft; error?: string }>();
   const [retry, setRetry] = useState<{ draft: Draft }>();
 
@@ -50,6 +50,19 @@ export function SaveSettings({ draft, preview, saving, setSaving, discard }: Pro
 
   const valid = checked?.draft === draft && !checked.error;
   const error = checked?.draft === draft ? checked.error : undefined;
+  return {
+    valid,
+    error,
+    failed: (cause: unknown) => setChecked({ draft, error: reason(cause) }),
+    retry: () => {
+      setChecked(undefined);
+      setRetry({ draft });
+    },
+  };
+}
+export function SaveSettings({ draft, preview, saving, setSaving, discard }: Props) {
+  const { api, signOut } = useSession();
+  const { valid, error, failed, retry } = useValidation(draft, preview);
   async function save() {
     if (preview || !valid || saving) return;
     setSaving(true);
@@ -57,7 +70,7 @@ export function SaveSettings({ draft, preview, saving, setSaving, discard }: Pro
       await api.setup.completeSetup({ settings: draft }, { timeoutMs: 60000 });
       await signOut();
     } catch (error) {
-      setChecked({ draft, error: reason(error) });
+      failed(error);
       setSaving(false);
     }
   }
@@ -78,13 +91,7 @@ export function SaveSettings({ draft, preview, saving, setSaving, discard }: Pro
       </Button>
       {!preview &&
         (error ? (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setChecked(undefined);
-              setRetry({ draft });
-            }}
-          >
+          <Button variant="secondary" onClick={retry}>
             Check again
           </Button>
         ) : (

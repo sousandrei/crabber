@@ -4,6 +4,7 @@ import { TextInput } from "../../components/Input/TextInput";
 import { Select } from "../../components/Select/Select";
 import { read } from "./ConnectionEditor";
 import { FieldHelp } from "./FieldHelp";
+import { protocol } from "./protocol";
 import type { Draft } from "./SaveSettings";
 import { TorrentSite } from "./TorrentSite";
 
@@ -34,9 +35,18 @@ export const kinds = [
 ] as const;
 export type SourceDraft = NonNullable<Draft["sources"]>[number];
 
-export function IndexerFields({ existing }: { existing?: SourceDraft }) {
+export function IndexerFields({
+  existing,
+  protocols,
+}: {
+  existing?: SourceDraft;
+  protocols?: { torrent: boolean; usenet: boolean };
+}) {
+  const available = kinds.filter((k) => !protocols || protocols[protocol(k.value)]);
   const [kind, setKind] = useState(
-    kinds.find((option) => option.value === existing?.kind)?.value ?? "nzbgeek",
+    kinds.find((option) => option.value === existing?.kind)?.value ??
+      available[0]?.value ??
+      "nzbgeek",
   );
   const selected = kinds.find((option) => option.value === kind) ?? kinds[0];
   const geek = kind === "nzbgeek";
@@ -49,7 +59,7 @@ export function IndexerFields({ existing }: { existing?: SourceDraft }) {
         <Select
           label="Source type"
           value={kind}
-          options={kinds}
+          options={available}
           disabled={!!existing}
           onValueChange={setKind}
         />
