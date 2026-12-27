@@ -17,6 +17,7 @@ pub(crate) struct ActivityUnit {
     pub available: bool,
     pub incomplete: bool,
     pub submitted: bool,
+    pub history: Option<String>,
 }
 
 impl Database {
@@ -53,7 +54,10 @@ impl Database {
                 json_extract(a.progress,'$.shortage[1]') AS "free?: i64",
                 u.item_id IS NOT NULL AS "available!: bool",
                 coalesce(json_extract(a.progress,'$.incomplete_search'),0) AS "incomplete!: bool",
-                u.submitted AS "submitted!: bool"
+                u.submitted AS "submitted!: bool",
+                CASE WHEN json_array_length(a.progress,'$.failed') > 0
+                    AND row_number() OVER (PARTITION BY a.id ORDER BY u.title_id)=1
+                    THEN a.progress END AS "history?: String"
             FROM paths u JOIN acquisitions a ON a.id=u.acquisition_id
             JOIN title_metadata m ON m.title_id=u.title_id
             JOIN title_metadata t ON t.title_id=coalesce(u.series,u.title_id)

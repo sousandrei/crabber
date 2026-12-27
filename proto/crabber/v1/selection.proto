@@ -188,6 +188,19 @@ message ListActivityRequest {}
 
 message ListActivityResponse {
   repeated ActivityUnit units = 1;
+  repeated ReplacementHistory replacements = 2;
+}
+
+message ReplacementHistory {
+  string acquisition_id = 1;
+  repeated ReplacedRelease releases = 2;
+}
+
+message ReplacedRelease {
+  string client = 1;
+  string title = 2;
+  optional uint64 size_bytes = 3;
+  optional string reason = 4;
 }
 
 // One selected movie or episode. Join to WatchDownloads by media_id.

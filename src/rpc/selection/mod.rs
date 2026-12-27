@@ -1,3 +1,4 @@
+mod history;
 mod plan;
 use super::{
     access::{database, identity},
@@ -75,6 +76,14 @@ impl SelectionService for Service {
         identity(&ctx)?;
         let rows = database(&ctx)?.activity().await.map_err(storage)?;
 
+        let mut replacements = Vec::new();
+        for row in &rows {
+            if let Some(json) = &row.history {
+                replacements
+                    .push(history::replacements(&row.acquisition_id, json).map_err(storage)?);
+            }
+        }
+
         let units = rows
             .into_iter()
             .map(|row| {
@@ -112,6 +121,7 @@ impl SelectionService for Service {
 
         Response::ok(api::ListActivityResponse {
             units,
+            replacements,
             ..Default::default()
         })
     }

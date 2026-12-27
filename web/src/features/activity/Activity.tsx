@@ -7,13 +7,10 @@ import { Loading, RequestError } from "../../components/RequestState";
 import { Operations } from "../capacity/Capacity";
 import { CatalogArtwork } from "../media/CatalogArtwork";
 import { DownloadItem } from "./DownloadItem";
-import { activityRows, type Row } from "./rows";
+import { ReleaseHistory } from "./ReleaseHistory";
+import styles from "./ReleaseHistory.module.css";
+import { activityRows, groupHistory } from "./rows";
 import { DownloadContext } from "./useDownloads";
-
-function Transfer({ row }: { row: Row }) {
-  const title = row.units[0]?.title;
-  return <DownloadItem {...row.item} artwork={title && <CatalogArtwork title={title} />} />;
-}
 
 export function Activity() {
   return (
@@ -59,13 +56,14 @@ function Queue() {
     );
 
   const rows = activityRows(activity.data.units, snapshot.downloads, snapshot.unavailable);
+  const { active, completed } = groupHistory(activity.data.units, activity.data.replacements, rows);
   return (
     <>
       {snapshot.clientDiskFull && (
         <p role="alert">The download folder is full. Free up space to continue.</p>
       )}
       {snapshot.unavailable && <p role="status">A download client is unavailable.</p>}
-      {!rows.length && !snapshot.unavailable && !snapshot.clientDiskFull && (
+      {!rows.length && !completed.length && !snapshot.unavailable && !snapshot.clientDiskFull && (
         <ContentState
           icon={DownloadIcon}
           title="No active downloads"
@@ -73,10 +71,28 @@ function Queue() {
         />
       )}
       <div>
-        {rows.map((row) => (
-          <Transfer key={row.key} row={row} />
-        ))}
+        {rows.map((row) => {
+          const title = row.units[0]?.title;
+          return (
+            <DownloadItem
+              key={row.key}
+              {...row.item}
+              artwork={title && <CatalogArtwork title={title} />}
+              history={active
+                .get(row.key)
+                ?.map((group) => <ReleaseHistory key={group.history.acquisitionId} {...group} />)}
+            />
+          );
+        })}
       </div>
+      {completed.length > 0 && (
+        <section className={styles.completed}>
+          <h2>Completed after replacement</h2>
+          {completed.map((group) => (
+            <ReleaseHistory key={group.history.acquisitionId} {...group} completed />
+          ))}
+        </section>
+      )}
     </>
   );
 }

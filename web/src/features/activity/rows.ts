@@ -1,6 +1,6 @@
 import { TitleKind } from "../../api/generated/crabber/v1/discovery_pb";
 import type { Download } from "../../api/generated/crabber/v1/download_pb";
-import type { ActivityUnit } from "../../api/generated/crabber/v1/selection_pb";
+import type { ActivityUnit, ReplacementHistory } from "../../api/generated/crabber/v1/selection_pb";
 import { bytes } from "../capacity/sizes";
 import type { DownloadItemProps } from "./DownloadItem";
 import { finished, transferStatus, waitingStatus } from "./status";
@@ -15,7 +15,7 @@ const priority = {
   waiting: 3,
 };
 
-function episodes(units: ActivityUnit[]) {
+export function episodes(units: ActivityUnit[]) {
   const first = units[0];
   if (!first || first.title?.kind !== TitleKind.SERIES) return;
   const numbers = units
@@ -86,4 +86,31 @@ export function activityRows(units: ActivityUnit[], downloads: Download[], offli
   }
   for (const [key, group] of pending) if (group[0]) append(key, group, waitingStatus(group[0]));
   return rows.sort((a, b) => priority[a.item.state] - priority[b.item.state]);
+}
+
+export function groupHistory(units: ActivityUnit[], histories: ReplacementHistory[], rows: Row[]) {
+  const groups = new Map(
+    histories.map((history) => [history.acquisitionId, { history, units: [] as ActivityUnit[] }]),
+  );
+  for (const unit of units) groups.get(unit.acquisitionId)?.units.push(unit);
+
+  // A pack can own several requests. Show each request's history only once.
+  const active = new Map<string, { history: ReplacementHistory; units: ActivityUnit[] }[]>();
+  for (const row of rows) {
+    for (const unit of row.units) {
+      const group = groups.get(unit.acquisitionId);
+      if (!group) continue;
+      const list = active.get(row.key) ?? [];
+      list.push(group);
+      active.set(row.key, list);
+      groups.delete(unit.acquisitionId);
+    }
+  }
+
+  return {
+    active,
+    completed: [...groups.values()].filter(
+      (group) => group.units.length > 0 && group.units.every((unit) => unit.inJellyfin),
+    ),
+  };
 }

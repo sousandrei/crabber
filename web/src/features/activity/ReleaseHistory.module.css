@@ -1,0 +1,46 @@
+.history {
+  position: relative;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.attempts {
+  margin: 0;
+  padding-inline-start: 1.5rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.attempts li + li {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin-top: 12px;
+}
+
+.attempts strong {
+  color: var(--ink);
+  font-weight: 600;
+  margin-inline-end: 10px;
+}
+
+.attempts span {
+  display: inline-block;
+}
+
+.attempts p {
+  margin: 3px 0 0;
+  font-size: 0.8125rem;
+}
+
+.completed {
+  margin-block: 24px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+
+.completed h2 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  font-weight: 600;
+}

@@ -23,6 +23,7 @@ export type DownloadItemProps = {
   titleId?: string;
   src?: string;
   artwork?: ReactNode;
+  history?: ReactNode;
   episodes?: readonly string[];
   onRemove?: () => void;
 } & TransferState;
@@ -50,6 +51,7 @@ function Transfer({ item }: { item: DownloadItemProps }) {
           </span>
         )}
       </div>
+      {item.history}
     </div>
   );
 }

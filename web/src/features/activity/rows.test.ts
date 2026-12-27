@@ -2,8 +2,11 @@ import { create } from "@bufbuild/protobuf";
 import { expect, it } from "@rstest/core";
 import { TitleKind } from "../../api/generated/crabber/v1/discovery_pb";
 import { DownloadSchema } from "../../api/generated/crabber/v1/download_pb";
-import { ActivityUnitSchema } from "../../api/generated/crabber/v1/selection_pb";
-import { activityRows } from "./rows";
+import {
+  ActivityUnitSchema,
+  ReplacementHistorySchema,
+} from "../../api/generated/crabber/v1/selection_pb";
+import { activityRows, groupHistory } from "./rows";
 
 function episode(n: number) {
   return create(ActivityUnitSchema, {
@@ -73,4 +76,25 @@ it("keeps client processing and failures visible even when the previous copy is 
     progress: { state: "Storage unavailable" },
   });
   expect(activityRows([unit], [failed], false)[0]?.item.state).toBe("attention");
+});
+
+it("keeps a shared replacement history on one row until every episode reaches Jellyfin", () => {
+  const units = [episode(1), episode(2)];
+  const history = create(ReplacementHistorySchema, {
+    acquisitionId: "season",
+    releases: [{ title: "previous" }],
+  });
+  const rows = units.flatMap((unit) =>
+    activityRows(
+      [unit],
+      [create(DownloadSchema, { id: unit.mediaId, mediaIds: [unit.mediaId] })],
+      false,
+    ),
+  );
+  const result = groupHistory(units, [history], rows);
+  expect(result.active.size).toBe(1);
+  expect(result.completed).toHaveLength(0);
+  expect(groupHistory(units, [history], []).completed).toHaveLength(0);
+  const completed = units.map((unit) => ({ ...unit, inJellyfin: true }));
+  expect(groupHistory(completed, [history], []).completed).toEqual([{ history, units: completed }]);
 });
