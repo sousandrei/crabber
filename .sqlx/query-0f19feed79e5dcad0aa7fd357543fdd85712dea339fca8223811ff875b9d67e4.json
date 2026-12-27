@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO nzb_titles(job_id,title_id,season,episode)\n SELECT ?,?,season,? FROM nzb_titles WHERE job_id=? LIMIT 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "0f19feed79e5dcad0aa7fd357543fdd85712dea339fca8223811ff875b9d67e4"
+}

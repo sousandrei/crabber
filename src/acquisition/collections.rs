@@ -24,7 +24,16 @@ impl Manager {
             return Err(Error::Invalid);
         }
         let count = units.len();
-        let requests = preferences.requests(&self.db, units).await?;
+        let mut requests = preferences.requests(&self.db, units).await?;
+        // A single missing episode may use a complete archive only when the
+        // viewer explicitly selected the collection.
+        if series.is_some() && self.usenet.is_some() {
+            for request in &mut requests {
+                if request.query.episode.is_some() && request.query.season.is_some() && count > 1 {
+                    request.allow_pack = true;
+                }
+            }
+        }
         let intent;
         let encoded = serde_json::to_string(preferences)?;
         let change = if let Some(series_id) = series {

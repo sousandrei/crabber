@@ -304,7 +304,7 @@ impl Database {
              JOIN torrent_files f USING(title_id)
              JOIN torrent_jobs t USING(hash)
              LEFT JOIN torrent_removals r ON r.job_id=t.id
-             WHERE a.acquisition_id=?
+             WHERE a.acquisition_id=? AND (r.job_id IS NULL OR NOT EXISTS(SELECT 1 FROM nzb_titles n WHERE n.title_id=f.title_id))
          UNION SELECT n.id, NULL, CASE WHEN n.removing THEN 'Removing' ELSE n.state END FROM acquisition_titles a
              JOIN nzb_titles f USING(title_id)
              JOIN nzb_jobs n ON n.id=f.job_id

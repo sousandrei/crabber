@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT pack_plan FROM nzb_jobs WHERE id=? AND removing=0",
+  "describe": {
+    "columns": [
+      {
+        "name": "pack_plan",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nzb_jobs",
+            "name": "pack_plan"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "5711c6a10ca3bec916280cfc63202a405fdbc27345a57373bbd287402d24ebf4"
+}

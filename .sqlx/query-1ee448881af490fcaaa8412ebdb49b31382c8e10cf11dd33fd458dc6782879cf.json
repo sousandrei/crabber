@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS(\n                SELECT 1 FROM memberships sibling\n                WHERE sibling.parent_id IN (\n                    SELECT m.parent_id FROM acquisition_titles a\n                    JOIN memberships m ON m.member_id=a.title_id\n                    WHERE a.acquisition_id=?1\n                ) AND NOT EXISTS (\n                    SELECT 1 FROM acquisition_titles included\n                    WHERE included.title_id=sibling.member_id AND included.acquisition_id=?1\n                )\n            ) AS \"partial!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "partial!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "1ee448881af490fcaaa8412ebdb49b31382c8e10cf11dd33fd458dc6782879cf"
+}

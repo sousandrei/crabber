@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT j.id AS \"job!\", 1 AS \"torrent!: bool\", f.title_id AS \"media!\"\n               FROM torrent_files owner\n               JOIN torrent_jobs j USING(hash)\n               JOIN torrent_files f USING(hash)\n               WHERE owner.title_id=?1 AND f.title_id IS NOT NULL\n               UNION ALL\n               SELECT owner.job_id, 0, f.title_id\n               FROM nzb_titles owner JOIN nzb_titles f USING(job_id)\n               WHERE owner.title_id=?1\n               ORDER BY 3",
+  "query": "SELECT j.id AS \"job!\", 1 AS \"torrent!: bool\", f.title_id AS \"media!\"\n               FROM torrent_files owner\n               JOIN torrent_jobs j USING(hash)\n               JOIN torrent_files f USING(hash)\n               WHERE owner.title_id=?1 AND f.title_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM torrent_removals r JOIN nzb_titles n ON n.title_id=owner.title_id WHERE r.job_id=j.id)\n               UNION ALL\n               SELECT owner.job_id, 0, f.title_id\n               FROM nzb_titles owner JOIN nzb_titles f USING(job_id)\n               WHERE owner.title_id=?1\n               ORDER BY 3",
   "describe": {
     "columns": [
       {
@@ -41,5 +41,5 @@
       true
     ]
   },
-  "hash": "75abdf7a5db671d272116e983cf8fa4ca8d84f8e4e9b7d259ee113a1e637bd2c"
+  "hash": "4546d50cff2521c6470f876215352c2453c2503e450835656ca2e163e75cadcf"
 }

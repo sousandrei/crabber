@@ -1,5 +1,7 @@
+mod swap;
 use super::Database;
 use crate::media::MediaId;
+pub(crate) use swap::Swap;
 
 pub(crate) struct Job {
     pub id: String,
@@ -8,7 +10,7 @@ pub(crate) struct Job {
     pub removing: bool,
 }
 
-#[derive(Clone)]
+#[derive(Clone, serde::Deserialize)]
 pub(crate) struct Title {
     pub id: MediaId,
     pub season: Option<u32>,
@@ -19,10 +21,26 @@ pub(crate) struct Title {
 
 impl Database {
     pub(crate) async fn reserve_nzb(&self, id: &str, titles: &[Title]) -> sqlx::Result<bool> {
+        self.reserve_pack(id, titles, None).await
+    }
+    pub(crate) async fn reserve_pack(
+        &self,
+        id: &str,
+        titles: &[Title],
+        swap: Option<&Swap>,
+    ) -> sqlx::Result<bool> {
+        let plan = swap
+            .map(serde_json::to_string)
+            .transpose()
+            .map_err(|e| sqlx::Error::Decode(e.into()))?;
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
-        sqlx::query!("INSERT INTO nzb_jobs(id,state) VALUES (?,'Submitting')", id)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query!(
+            "INSERT INTO nzb_jobs(id,state,pack_plan) VALUES (?,'Submitting',?)",
+            id,
+            plan
+        )
+        .execute(&mut *tx)
+        .await?;
         for title in titles {
             let key = title.id.to_string();
             let season = title.season.map(i64::from);
@@ -67,6 +85,17 @@ impl Database {
 
     pub(crate) async fn nzb_titles(&self, id: &str) -> sqlx::Result<Vec<Title>> {
         let rows=sqlx::query!("SELECT title_id,season,episode,output,stamp FROM nzb_titles WHERE job_id=? ORDER BY title_id",id).fetch_all(&self.pool).await?;
+        if rows.is_empty()
+            && let Some(raw) =
+                sqlx::query_scalar!("SELECT retired_title FROM nzb_jobs WHERE id=?", id)
+                    .fetch_optional(&self.pool)
+                    .await?
+                    .flatten()
+        {
+            return Ok(vec![
+                serde_json::from_str(&raw).map_err(|e| sqlx::Error::Decode(e.into()))?,
+            ]);
+        }
         rows.into_iter()
             .map(|row| {
                 let invalid = || sqlx::Error::Protocol("invalid NZB selection".into());
@@ -89,6 +118,23 @@ impl Database {
             .collect()
     }
 
+    pub(crate) async fn verification_titles(&self, id: &str) -> sqlx::Result<Vec<Title>> {
+        let mut titles = self.nzb_titles(id).await?;
+        if let Some(raw) = sqlx::query_scalar!(
+            "SELECT pack_plan FROM nzb_jobs WHERE id=? AND removing=0",
+            id
+        )
+        .fetch_optional(&self.pool)
+        .await?
+        .flatten()
+        {
+            serde_json::from_str::<Swap>(&raw)
+                .map_err(|e| sqlx::Error::Decode(e.into()))?
+                .extend(&mut titles)?;
+        }
+        Ok(titles)
+    }
+
     pub(crate) async fn update_nzb(
         &self,
         id: &str,
@@ -100,6 +146,20 @@ impl Database {
         let result=sqlx::query!("UPDATE nzb_jobs SET client_id=?,state=? WHERE id=? AND (client_id IS NULL OR client_id=?)",remote,state,id,remote).execute(&mut *tx).await?;
         if result.rows_affected() != 1 {
             return Err(sqlx::Error::RowNotFound);
+        }
+        if state == "Completed"
+            && let Some(raw) = sqlx::query_scalar!(
+                "SELECT pack_plan FROM nzb_jobs WHERE id=? AND removing=0",
+                id
+            )
+            .fetch_optional(&mut *tx)
+            .await?
+            .flatten()
+        {
+            serde_json::from_str::<Swap>(&raw)
+                .map_err(|e| sqlx::Error::Decode(e.into()))?
+                .promote(&mut tx, id, outputs)
+                .await?;
         }
         for title in outputs {
             if state == "Completed" && title.stamp.is_some() && title.output.is_some() {
@@ -118,7 +178,9 @@ impl Database {
                 return Err(sqlx::Error::RowNotFound);
             }
         }
-        tx.commit().await
+        tx.commit().await?;
+        self.jobs_changed.notify_one();
+        Ok(())
     }
 
     pub(crate) async fn remove_nzb(
@@ -158,7 +220,7 @@ impl Database {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         if let Some(root) = self.library.get().and_then(|l| l.nzb.as_ref()) {
             let files = sqlx::query!(
-                "SELECT title_id, output FROM nzb_titles WHERE job_id=? AND output IS NOT NULL",
+                "SELECT title_id, output FROM nzb_titles WHERE job_id=?1 AND output IS NOT NULL UNION ALL SELECT json_extract(retired_title,'$.id'),json_extract(retired_title,'$.output') FROM nzb_jobs WHERE id=?1 AND retired_title IS NOT NULL",
                 id
             )
             .fetch_all(&mut *tx)

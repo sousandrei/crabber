@@ -20,7 +20,7 @@ impl Database {
                FROM torrent_files owner
                JOIN torrent_jobs j USING(hash)
                JOIN torrent_files f USING(hash)
-               WHERE owner.title_id=?1 AND f.title_id IS NOT NULL
+               WHERE owner.title_id=?1 AND f.title_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM torrent_removals r JOIN nzb_titles n ON n.title_id=owner.title_id WHERE r.job_id=j.id)
                UNION ALL
                SELECT owner.job_id, 0, f.title_id
                FROM nzb_titles owner JOIN nzb_titles f USING(job_id)
@@ -76,6 +76,27 @@ impl Database {
         .fetch_optional(&self.pool)
         .await?
         .is_some())
+    }
+
+    // A season archive is indivisible. Check current membership, including
+    // episodes that were already requested when this job was created.
+    pub(crate) async fn partial_season(&self, job: &str) -> sqlx::Result<bool> {
+        sqlx::query_scalar!(
+            r#"SELECT EXISTS(
+                SELECT 1 FROM memberships sibling
+                WHERE sibling.parent_id IN (
+                    SELECT m.parent_id FROM acquisition_titles a
+                    JOIN memberships m ON m.member_id=a.title_id
+                    WHERE a.acquisition_id=?1
+                ) AND NOT EXISTS (
+                    SELECT 1 FROM acquisition_titles included
+                    WHERE included.title_id=sibling.member_id AND included.acquisition_id=?1
+                )
+            ) AS "partial!: bool""#,
+            job
+        )
+        .fetch_one(&self.pool)
+        .await
     }
 
     // Refuse ambiguous numbering instead of downloading a different episode.

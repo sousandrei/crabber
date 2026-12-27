@@ -72,6 +72,7 @@ impl Preferences {
                     availability: self.availability,
                     language: self.language.clone().or(source.metadata.original_language),
                     preferred: None,
+                    allow_pack: false,
                 });
             group.titles.push((id, episode));
         }

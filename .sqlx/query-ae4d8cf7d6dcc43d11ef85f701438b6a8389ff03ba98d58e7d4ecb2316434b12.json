@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM nzb_titles WHERE job_id=?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "ae4d8cf7d6dcc43d11ef85f701438b6a8389ff03ba98d58e7d4ecb2316434b12"
+}

@@ -233,7 +233,7 @@ impl Manager {
     }
 
     async fn verify(&self, job: &Job, name: &str, slot: &Slot) -> Result<(), Error> {
-        let mut titles = self.db.nzb_titles(&job.id).await?;
+        let mut titles = self.db.verification_titles(&job.id).await?;
         let storage = self.storage.clone();
         let name = name.to_owned();
         let reported = slot.storage.clone();

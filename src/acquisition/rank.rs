@@ -123,7 +123,9 @@ fn score(
     {
         return None;
     }
-    if protocol == Protocol::Usenet && EPISODE_RANGE.is_match(&normalized) {
+    if protocol == Protocol::Usenet
+        && (EPISODE_RANGE.is_match(&normalized) || TV.find_iter(&normalized).nth(1).is_some())
+    {
         return None;
     }
     let coverage = match (req.query.season, TV.captures(&normalized)) {
@@ -253,6 +255,7 @@ mod tests {
             "Fixture.S01E01.1080p.HDCAM",
             "Fixture.S01E02.1080p",
             "Fixture.S01E01-E02.1080p",
+            "Fixture.S01E01.and.S01E03.1080p",
             "Fixture.Spinoff.S01E01.1080p",
             "Fixture.S01E01.2160p",
             "Fixture.S01.1080p",

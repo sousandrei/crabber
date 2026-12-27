@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE nzb_jobs SET pack_plan=NULL WHERE id=?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "fb36baebd586ed60e58aca8877700304c5ae46e7d79db6d1ab7d9da19810bfe1"
+}

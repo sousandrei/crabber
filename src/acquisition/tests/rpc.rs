@@ -159,8 +159,15 @@ pub(crate) async fn remove(rpc: &Client, job: &str, ids: &[MediaId]) -> anyhow::
     rpc.delete(request).await?;
     Ok(())
 }
-#[tokio::test]
-async fn shared_selection_is_idempotent_and_cancellable() -> anyhow::Result<()> {
+async fn fixture<const N: usize>(
+    archive: bool,
+) -> anyhow::Result<(
+    tempfile::TempDir,
+    Arc<Manager>,
+    Scheduler,
+    crabber_http::Metrics,
+    [MediaId; N],
+)> {
     let dir = tempfile::tempdir()?;
     let db = Arc::new(Database::open(&dir.path().join("db")).await?);
     let mut registry = crate::metrics::registry();
@@ -169,21 +176,38 @@ async fn shared_selection_is_idempotent_and_cancellable() -> anyhow::Result<()> 
         crate::scheduler::SchedulerMetrics::register(&mut registry),
     );
     let metrics = crabber_http::Metrics::register(&mut registry);
-    let settings = serde_json::from_value(
-        serde_json::json!({"url":"http://127.0.0.1:1","key":"local","complete":dir.path()}),
-    )?;
+    let (url, indexers) = if archive {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let url = format!("http://{}", listener.local_addr()?);
+        let route = axum::routing::post(|body: String| async move {
+            if body.contains("addfile") {
+                r#"{"status":true,"nzo_ids":["SABnzbd_nzo_43"]}"#
+            } else {
+                r#"{"queue":{"slots":[]}}"#
+            }
+        });
+        tokio::spawn(axum::serve(listener, Router::new().route("/api", route)).into_future());
+        let data =
+            b"<nzb><file><segments><segment bytes='10'>msg</segment></segments></file></nzb>";
+        (
+            url,
+            source("nzbgeek", data.to_vec(), "Fixture.S01.1080p.WEB-DL")
+                .await?
+                .0,
+        )
+    } else {
+        (
+            "http://127.0.0.1:1".to_owned(),
+            indexers::Settings::default(),
+        )
+    };
+    let settings =
+        serde_json::from_value(serde_json::json!({"url":url,"key":"local","complete":dir.path()}))?;
     let client =
         usenet::Manager::register(db.clone(), Some(settings), &metrics, &mut scheduler).await?;
-    let manager = Manager::register(
-        db.clone(),
-        indexers::Settings::default(),
-        &metrics,
-        &mut scheduler,
-        None,
-        client,
-    )
-    .await?;
-    let ids = [MediaId::generate(), MediaId::generate()];
+    let manager =
+        Manager::register(db.clone(), indexers, &metrics, &mut scheduler, None, client).await?;
+    let ids = std::array::from_fn(|_| MediaId::generate());
     for id in ids {
         db.resolve_or_insert(&Title {
             item: Item::Media(id, MediaKind::Episode),
@@ -197,7 +221,55 @@ async fn shared_selection_is_idempotent_and_cancellable() -> anyhow::Result<()> 
         })
         .await?;
     }
+    Ok((dir, manager, scheduler, metrics, ids))
+}
+
+#[tokio::test]
+async fn selecting_a_season_after_its_pilot_only_searches_missing_episodes_on_usenet()
+-> anyhow::Result<()> {
+    let (_dir, manager, _scheduler, _metrics, ids) = fixture::<3>(false).await?;
+    let db = &manager.db;
+    let parent = season(db, &ids).await?;
+    let preferences = crate::acquisition::Preferences {
+        quality: Quality::FullHd,
+        availability: Availability::AcceptLower,
+        language: None,
+    };
+    let pilot = manager
+        .download(
+            Item::Media(ids[0], MediaKind::Episode),
+            [ids[0]].into(),
+            &preferences,
+            "viewer",
+        )
+        .await?;
+    let jobs = manager
+        .download(
+            Item::Collection(parent.parse()?, CollectionKind::Season),
+            ids.into(),
+            &preferences,
+            "viewer",
+        )
+        .await?;
+    assert_eq!(jobs.len(), 1);
+    assert!(db.partial_season(&jobs[0]).await?);
+    manager.reconcile(&jobs[0]).await?;
+    assert_eq!(db.request_for(ids[0]).await?.as_ref(), pilot.first());
+    for (number, id) in [(2, ids[1]), (3, ids[2])] {
+        let key = db.request_for(id).await?.unwrap();
+        let spec: Request = serde_json::from_str(&db.acquisition(&key).await?.unwrap().request)?;
+        assert_eq!(spec.query.episode, Some(number));
+        assert_eq!(spec.titles, [(id, Some(number))]);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn shared_selection_is_idempotent_and_cancellable() -> anyhow::Result<()> {
+    let (_dir, manager, mut scheduler, metrics, ids) = fixture::<2>(false).await?;
+    let db = &manager.db;
     let (key, _) = download(&manager, &mut scheduler, &metrics, &ids).await?;
+    assert!(!db.partial_season(&key).await?);
     let spec: Request = serde_json::from_str(&db.acquisition(&key).await?.unwrap().request)?;
     assert_eq!(spec.titles, [(ids[0], Some(1)), (ids[1], Some(2))]);
     assert_eq!(spec.query.season, Some(1));
@@ -238,5 +310,85 @@ async fn shared_selection_is_idempotent_and_cancellable() -> anyhow::Result<()> 
             .iter()
             .any(|j| j.revision == corrected.revision)
     );
+    Ok(())
+}
+#[tokio::test]
+async fn season_archive_swaps_only_after_all_files_are_verified() -> anyhow::Result<()> {
+    use crate::database::nzb::Title as Output;
+    let (_dir, manager, _scheduler, _metrics, ids) = fixture::<3>(true).await?;
+    let db = &manager.db;
+    let parent = season(db, &ids).await?;
+    let preferences = crate::acquisition::Preferences {
+        quality: Quality::FullHd,
+        availability: Availability::AcceptLower,
+        language: None,
+    };
+    manager
+        .download(
+            Item::Media(ids[0], MediaKind::Episode),
+            [ids[0]].into(),
+            &preferences,
+            "viewer",
+        )
+        .await?;
+    let original = Output {
+        id: ids[0],
+        season: Some(1),
+        episode: Some(1),
+        output: Some("pilot.mkv".into()),
+        stamp: Some("original".into()),
+    };
+    assert!(
+        db.reserve_nzb("pilot", std::slice::from_ref(&original))
+            .await?
+    );
+    db.update_nzb("pilot", "first", "Completed", &[original])
+        .await?;
+
+    let jobs = manager
+        .download(
+            Item::Collection(parent.parse()?, CollectionKind::Season),
+            ids.into(),
+            &preferences,
+            "viewer",
+        )
+        .await?;
+    let key = &jobs[0];
+    manager.reconcile(key).await?;
+    let pack = db
+        .current_transfer(key)
+        .await?
+        .expect("season archive submitted")
+        .id;
+    let archive = pack.as_str();
+    assert_eq!(db.nzb_titles(archive).await?.len(), 2);
+    let mut verified = db.verification_titles(archive).await?;
+    assert_eq!(verified.len(), 3);
+    for title in &mut verified {
+        title.output = Some(format!("{}.mkv", title.id));
+        title.stamp = Some("verified".into());
+    }
+    assert!(
+        db.update_nzb(archive, "SABnzbd_nzo_43", "Completed", &verified[..2])
+            .await
+            .is_err()
+    );
+    assert!(!db.nzb_job("pilot").await?.unwrap().removing);
+    assert_eq!(db.download_scope(ids[0]).await?.unwrap().id, "pilot");
+
+    db.update_nzb(archive, "SABnzbd_nzo_43", "Completed", &verified)
+        .await?;
+    assert!(db.nzb_job("pilot").await?.unwrap().removing);
+    assert_eq!(
+        db.nzb_titles("pilot").await?[0].stamp.as_deref(),
+        Some("original")
+    );
+    db.finish_nzb("pilot").await?;
+    for id in ids {
+        assert_eq!(db.request_for(id).await?.as_ref(), Some(key));
+        let scope = db.download_scope(id).await?.unwrap();
+        assert_eq!(scope.id, archive);
+        assert_eq!(scope.titles.len(), 3);
+    }
     Ok(())
 }

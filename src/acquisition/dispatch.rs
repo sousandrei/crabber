@@ -1,4 +1,5 @@
 use super::{Availability, Error, Manager, Progress, Request, Wanted, rank};
+use crate::database::nzb::Swap;
 use crate::{database::acquisition::Transfer, indexers::Candidate, torrents::Plan};
 use std::path::PathBuf;
 use znab::Protocol;
@@ -42,7 +43,10 @@ impl Manager {
                         .await
                         .ok()?
                 };
-                if client.lookup(metadata.hash()).await.ok()?.is_some() {
+                // Never change file priorities on an existing pack or reserve it twice.
+                if self.db.torrent(metadata.hash()).await.ok()?.is_some()
+                    || client.lookup(metadata.hash()).await.ok()?.is_some()
+                {
                     return None;
                 }
                 let s = item.settings();
@@ -128,13 +132,25 @@ impl Manager {
         }
     }
 
-    async fn submit(&self, payload: Payload, wanted: &Wanted<'_>) -> Result<bool, Error> {
+    async fn submit(
+        &self,
+        payload: Payload,
+        wanted: &Wanted<'_>,
+        swap: Option<&Swap>,
+    ) -> Result<bool, Error> {
         Ok(match payload {
             Payload::Torrent(plan) => self
                 .torrents
                 .as_ref()
                 .ok_or(Error::Client)?
                 .submit(plan, self.media.as_deref().ok_or(Error::Client)?)
+                .await
+                .is_ok(),
+            Payload::Nzb(data) if swap.is_some() => self
+                .usenet
+                .as_ref()
+                .ok_or(Error::Client)?
+                .submit_pack(data, wanted, swap)
                 .await
                 .is_ok(),
             Payload::Nzb(data) => self
@@ -182,7 +198,11 @@ impl Manager {
                 if self.db.defer_episode(id).await? {
                     return Ok(());
                 }
-            } else if self.db.has_unaired(id).await? {
+            } else if self.db.has_unaired(id).await?
+                || (self.torrents.is_none()
+                    && self.db.partial_season(id).await?
+                    && self.db.season_swap(id).await?.is_none())
+            {
                 self.split_episodes(id, &req, None, 0).await?;
                 return Ok(());
             }
@@ -259,6 +279,53 @@ impl Manager {
         results
     }
 
+    async fn archive_safe(&self, id: &str, swap: Option<&Swap>) -> Result<bool, Error> {
+        if !self.db.partial_season(id).await? {
+            return Ok(swap.is_none());
+        }
+        Ok(swap.is_some() && self.db.season_swap(id).await?.as_ref() == swap)
+    }
+
+    async fn candidates(
+        &self,
+        id: &str,
+        req: &Request,
+        releases: &[Candidate],
+        state: &Progress,
+        replacing: bool,
+    ) -> Result<Option<(Vec<(rank::Score, Candidate)>, Option<Swap>)>, Error> {
+        let group = req.query.season.is_some() && req.query.episode.is_none();
+        let partial = (group || req.allow_pack) && self.db.partial_season(id).await?;
+        let fallback = group && !replacing && !state.target_only;
+        let mut ranked = rank::rank(req, releases.to_vec(), &self.codecs, &self.audio);
+        if fallback
+            && partial
+            && self
+                .split_available(id, req, releases, state.retries)
+                .await?
+        {
+            return Ok(None);
+        }
+        let mut swap = None;
+        if partial {
+            ranked.retain(|(score, c)| score.coverage != 3 || c.protocol() == Protocol::Torrent);
+            if !replacing
+                && self.usenet.is_some()
+                && let Some(plan) = self.db.season_swap(id).await?
+            {
+                let mut pack = req.clone();
+                pack.query.episode = None;
+                ranked.extend(
+                    rank::rank(&pack, releases.to_vec(), &self.codecs, &self.audio)
+                        .into_iter()
+                        .filter(|(s, c)| s.coverage == 3 && c.protocol() == Protocol::Usenet),
+                );
+                swap = Some(plan);
+            }
+        }
+        Ok(Some((ranked, swap)))
+    }
+
     async fn select(
         &self,
         id: &str,
@@ -276,26 +343,13 @@ impl Manager {
         } else {
             Wanted::Episodes(&episodes)
         };
-        let mut fallback = current.is_none()
-            && req.query.season.is_some()
-            && req.query.episode.is_none()
-            && !state.target_only;
-        let season = if fallback {
-            results.releases.clone()
-        } else {
-            Vec::new()
+        let Some((ranked, swap)) = self
+            .candidates(id, req, &results.releases, &state, current.is_some())
+            .await?
+        else {
+            return Ok(());
         };
-        let ranked = rank::rank(req, results.releases, &self.codecs, &self.audio);
         for (score, candidate) in ranked {
-            if fallback && score.coverage == 0 {
-                fallback = false;
-                if self
-                    .split_available(id, req, &season, state.retries)
-                    .await?
-                {
-                    return Ok(());
-                }
-            }
             let fingerprint = format!(
                 "{:?}:{}:{}",
                 candidate.protocol(),
@@ -315,6 +369,9 @@ impl Manager {
                 Payload::Torrent(plan) => plan.selected_bytes(),
                 Payload::Nzb(_) => candidate.size(),
             };
+            if swap.is_some() && matches!(payload, Payload::Nzb(_)) && size == 0 {
+                continue;
+            }
             let Ok(bytes) = i64::try_from(size) else {
                 continue;
             };
@@ -324,7 +381,12 @@ impl Manager {
             if !self.still_pending(id, req, current).await? {
                 return Ok(());
             }
-
+            if matches!(payload, Payload::Nzb(_))
+                && score.coverage == 3
+                && !self.archive_safe(id, swap.as_ref()).await?
+            {
+                continue;
+            }
             let mut next = state.selected(current.is_some(), fingerprint, score.quality);
             next.target_only = observed.0;
             if let Some(job) = current {
@@ -352,15 +414,20 @@ impl Manager {
                 self.later(id, 30).await?;
                 return self.retire(job).await;
             }
-            let submitted = self.submit(payload, &wanted).await?;
+            let plan = swap.as_ref().filter(|_| score.coverage == 3);
+            let submitted = self.submit(payload, &wanted, plan).await?;
             if submitted || self.db.current_transfer(id).await?.is_some() {
                 return Ok(());
             }
         }
 
-        if fallback
+        if current.is_none()
+            && req.query.season.is_some()
+            && req.query.episode.is_none()
+            && !state.target_only
+            && !self.db.partial_season(id).await?
             && self
-                .split_available(id, req, &season, state.retries)
+                .split_available(id, req, &results.releases, state.retries)
                 .await?
         {
             return Ok(());

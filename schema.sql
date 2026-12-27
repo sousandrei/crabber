@@ -108,6 +108,8 @@ CREATE TABLE torrent_recovery (
 );
 
 CREATE TABLE nzb_jobs (
+    pack_plan TEXT,
+    retired_title TEXT,
     playback_guard TEXT,
     id TEXT PRIMARY KEY NOT NULL,
     client_id TEXT UNIQUE,

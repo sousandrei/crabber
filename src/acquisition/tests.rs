@@ -65,6 +65,7 @@ pub(crate) fn request(ids: &[MediaId]) -> Request {
             .collect(),
         quality: Quality::FullHd,
         preferred: None,
+        allow_pack: false,
         availability: Availability::AcceptLower,
         language: None,
     }
@@ -132,6 +133,7 @@ fn rejects_partial_episode_coverage() {
         titles: vec![(MediaId::generate(), Some(4))],
         quality: Quality::FullHd,
         preferred: None,
+        allow_pack: false,
         availability: Availability::Upgrade,
         language: None,
     };

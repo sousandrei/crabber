@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT retired_title FROM nzb_jobs WHERE id=?",
+  "describe": {
+    "columns": [
+      {
+        "name": "retired_title",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nzb_jobs",
+            "name": "retired_title"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "67164ec2ebc8aab590cbb2576ed7ffea13e7057d1295649a391da2bc0fb58f62"
+}

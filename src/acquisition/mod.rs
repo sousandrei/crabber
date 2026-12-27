@@ -47,6 +47,8 @@ pub struct Request {
     pub titles: Vec<(MediaId, Option<u32>)>,
     pub language: Option<String>,
     pub preferred: Option<Protocol>,
+    #[serde(default)]
+    pub(crate) allow_pack: bool,
     pub quality: Quality,
     pub availability: Availability,
 }

@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT m.member_id AS title,m.position AS number,\n a.acquisition_id AS \"owner?\",r.nzb_id,r.torrent_id,t.hash AS \"hash?\"\n FROM memberships m\n LEFT JOIN acquisition_titles a ON a.title_id=m.member_id\n LEFT JOIN retention_units r ON r.title_id=m.member_id\n LEFT JOIN torrent_jobs t ON t.id=r.torrent_id\n WHERE m.parent_id IN (\n SELECT parent_id FROM memberships JOIN acquisition_titles ON member_id=title_id\n WHERE acquisition_id=?1)\n AND (a.acquisition_id IS NULL OR a.acquisition_id<>?1)\n ORDER BY m.member_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "title",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "member_id"
+          }
+        }
+      },
+      {
+        "name": "number",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "memberships",
+            "name": "position"
+          }
+        }
+      },
+      {
+        "name": "owner?",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "acquisition_titles",
+            "name": "acquisition_id"
+          }
+        }
+      },
+      {
+        "name": "nzb_id",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "retention_units",
+            "name": "nzb_id"
+          }
+        }
+      },
+      {
+        "name": "torrent_id",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "retention_units",
+            "name": "torrent_id"
+          }
+        }
+      },
+      {
+        "name": "hash?",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent_jobs",
+            "name": "hash"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "859f4bd9db396288660096f0e127287e5e216838196fd5e282b1244b99386ce7"
+}

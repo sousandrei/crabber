@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE retention_units SET torrent_id=NULL,nzb_id=? WHERE title_id=?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "373ae10fa90322e126f5c12a7839062073e7e618aa4d90655945b218eb468e62"
+}

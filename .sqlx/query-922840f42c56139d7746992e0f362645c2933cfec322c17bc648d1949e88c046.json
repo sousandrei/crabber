@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE acquisition_titles SET acquisition_id=? WHERE title_id=?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "922840f42c56139d7746992e0f362645c2933cfec322c17bc648d1949e88c046"
+}

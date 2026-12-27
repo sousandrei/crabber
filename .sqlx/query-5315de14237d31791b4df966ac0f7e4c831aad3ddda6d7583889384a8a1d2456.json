@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT (\n (SELECT COUNT(*) FROM acquisition_titles WHERE acquisition_id=?1)=1 AND (\n EXISTS(SELECT 1 FROM nzb_jobs n JOIN nzb_titles f ON f.job_id=n.id\n WHERE n.id=?2 AND f.title_id=?3 AND n.removing=0 AND n.state='Completed' AND f.stamp IS NOT NULL\n AND (SELECT COUNT(*) FROM nzb_titles WHERE job_id=n.id)=1)\n OR EXISTS(SELECT 1 FROM torrent_jobs t JOIN torrent_files f USING(hash)\n WHERE t.id=?2 AND f.title_id=?3 AND f.stamp IS NOT NULL AND t.stage='managed'\n AND NOT EXISTS(SELECT 1 FROM torrent_removals WHERE job_id=t.id)\n AND (SELECT COUNT(title_id) FROM torrent_files WHERE hash=t.hash)=1)\n )) AS \"eligible!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "eligible!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5315de14237d31791b4df966ac0f7e4c831aad3ddda6d7583889384a8a1d2456"
+}

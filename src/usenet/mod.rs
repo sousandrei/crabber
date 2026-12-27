@@ -140,6 +140,14 @@ impl Manager {
     /// # Errors
     /// Malformed selections, duplicate ownership, storage failure or uncertain submission.
     pub async fn submit(&self, nzb: Vec<u8>, wanted: &Wanted<'_>) -> Result<String, Error> {
+        self.submit_pack(nzb, wanted, None).await
+    }
+    pub(crate) async fn submit_pack(
+        &self,
+        nzb: Vec<u8>,
+        wanted: &Wanted<'_>,
+        swap: Option<&crate::database::nzb::Swap>,
+    ) -> Result<String, Error> {
         let make = |id, season, episode| Title {
             id,
             season,
@@ -159,7 +167,12 @@ impl Manager {
         }
         self.check().await?;
         let id = uuid::Uuid::now_v7().to_string();
-        if !self.db.reserve_nzb(&id, &titles).await? {
+        let reserved = if swap.is_some() {
+            self.db.reserve_pack(&id, &titles, swap).await?
+        } else {
+            self.db.reserve_nzb(&id, &titles).await?
+        };
+        if !reserved {
             return Err(Error::Selection);
         }
         let result = self.client.submit(&format!("crabber-{id}"), nzb).await;

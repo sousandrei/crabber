@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO nzb_jobs(id,state,pack_plan) VALUES (?,'Submitting',?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "0e31750d997edabd924ac0c004d193fe9e26daec214ba11037b802392562f36e"
+}

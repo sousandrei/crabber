@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT title_id, output FROM nzb_titles WHERE job_id=? AND output IS NOT NULL",
+  "query": "SELECT title_id, output FROM nzb_titles WHERE job_id=?1 AND output IS NOT NULL UNION ALL SELECT json_extract(retired_title,'$.id'),json_extract(retired_title,'$.output') FROM nzb_jobs WHERE id=?1 AND retired_title IS NOT NULL",
   "describe": {
     "columns": [
       {
@@ -34,5 +34,5 @@
       true
     ]
   },
-  "hash": "3b0d75a2264dadf207b8291b78743ea671a0ba23e2d272b9c4505747f3454690"
+  "hash": "653162ef49dc72377ba8e7a185c4abc465e7a51a4fcdaf3483f8c083ce2f4d7a"
 }
