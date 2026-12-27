@@ -36,6 +36,8 @@ Use [scoped reconciliation](../architecture/reconciliation.md) to act on changes
 
 ## Seeding
 
+Publish [organized hard links](file-storage.md#delivering-media-to-jellyfin) without moving, renaming or editing the files qBittorrent seeds. A client rename updates the manifest independently of the library name.
+
 Inherit qBittorrent settings by default. Apply explicit Crabber overrides per torrent. Advanced indexer or tracker overrides take highest priority for the fields they specify. Leave global qBittorrent settings untouched.
 
 Finishing seeding does not change the selection. Flag a client policy that deletes wanted files automatically, since repeated deletion would trigger repeated acquisition.
@@ -65,7 +67,7 @@ Crabber owns the shared selection. A Delete in Crabber clears intent first. Ask 
 | Pause, priority or speed limit change | Respect the change. |
 | File rename | Refresh the recorded paths. |
 | Torrent removed, files retained | Keep the media available. |
-| Torrent and files removed | Once absence is confirmed, reacquire media that is still wanted. |
+| Torrent and files removed | Check the managed library link first. Preserve surviving media. Reacquire only when both paths are confirmed absent and the media is still wanted. |
 | Unrelated torrent added | Leave it alone, except for correcting misuse of the reserved tag. |
 
 See the [qBittorrent Web API](https://github.com/qbittorrent/qBittorrent/wiki/WebUI-API-%28qBittorrent-5.0%29) and [API key authentication](https://github.com/qbittorrent/qBittorrent/wiki/API-Key-Authentication-%28%E2%89%A5v5.2.0%29).

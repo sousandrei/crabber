@@ -35,6 +35,8 @@ Recheck changed IDs over HTTP. After reconnecting, [reconcile tracked items](../
 
 Match by known Jellyfin item ID within the connected server, then shared provider IDs, then a verified managed path. Use title and year only as a tentative match. A match does not establish file ownership.
 
+Configure separate Movies and Shows libraries for [organized media](file-storage.md#delivering-media-to-jellyfin). Keep raw client folders outside the scan. Prefer read-only access for Jellyfin. Match episodes within the expected series and season, checking the verified path when needed.
+
 After a download or removal, report the changed path as Jellyfin sees it through `POST /Library/Media/Updated`. This asks Jellyfin to check the path. Confirm the result before changing availability. Retry a failed refresh separately from [file cleanup](file-storage.md#removal-by-download).
 
 ## Existing media
@@ -47,4 +49,4 @@ Explicit adoption is a possible future feature. The current scope excludes impor
 
 ## Watch
 
-Open the matched item in Jellyfin's web interface using the browser address. Keep credentials out of the link. Jellyfin handles playback and enforces the viewer's library access.
+Open the matched movie or top-level series in Jellyfin's web interface using the browser address. Keep credentials out of the link. Jellyfin handles playback and enforces the viewer's library access.

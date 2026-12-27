@@ -24,4 +24,6 @@ Test proposed settings automatically. Enable Save only after the current values 
 | Indexer | Connection, credentials and compatible search capabilities where available |
 | Optional media verification | Check FFmpeg and FFprobe only when enabling [media health](media-health.md) |
 
+Check that Jellyfin maps Movies to `library/movies` and Shows to `library/shows` under the shared media root. Test actual hard-link creation with temporary files from each enabled client destination to its corresponding library folders. Clean up the probes. If linking fails, explain which folders must share a writable filesystem with hard-link support.
+
 Once setup is complete, a temporary outage leaves the installation configured. Report the affected integration as unavailable and retry. Never reopen the wizard solely because a dependency is offline.

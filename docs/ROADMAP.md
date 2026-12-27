@@ -49,6 +49,8 @@ Exclude site-specific Rust clients, complex multi-step authentication, interacti
 
 ## Jellyfin backend
 
+[Media organization](features/file-storage.md#delivering-media-to-jellyfin) uses hard links for both download clients and separate Jellyfin libraries. Watch opens the movie or series. Verify recovery from a missing client or library path, protection of externally replaced files and setup checks on each supported filesystem.
+
 [Sign-in and library discovery](../proto/crabber/v1/access.proto) and [Watch links](../proto/crabber/v1/discovery.proto) are available. The [service account](features/jellyfin.md#connection-and-sign-in) handles background work after logout and restart. Verified library changes after a headless restart against Jellyfin 12.4.0 in Docker. Tests cover session renewal, scoped polling and skipping existing episodes without claiming ownership.
 
 The [download API](../proto/crabber/v1/download.proto) currently streams progress. Download, Cancel and Delete still need to connect the signed-in user and shared selection to the internal acquisition and removal flows.

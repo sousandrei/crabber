@@ -11,7 +11,27 @@ Native installations use the same logical separation. Crabber can cache title in
 
 ## Delivering media to Jellyfin
 
-Crabber gives the download client a destination folder. Jellyfin reads the completed files there. Aim to keep peak disk usage close to the size of the media, with room for some overhead.
+After verification, create a hard link for each selected video. The client and library names share one file. Use the same approach for torrents and Usenet. Keep peak disk use close to the media size, allowing for metadata, unpacking and verified replacements.
+
+| Path relative to the shared media folder | Purpose |
+| --- | --- |
+| `movies/` and `shows/` | qBittorrent's original files |
+| `usenet/` | Default SABnzbd completed folder in Compose |
+| `library/movies/Title (Year)/Title (Year).mkv` | Jellyfin Movies |
+| `library/shows/Title (Year)/Season 01/Title (Year) S01E02.mkv` | Jellyfin Shows |
+
+Preserve the video extension and omit unknown years. Keep the download client's names and paths intact. Never edit video contents in place through either name because changes affect both. Keep sidecar metadata separate. Require [hard-link support](setup.md#validate-before-saving) between the actual folders. Never silently copy files or substitute symbolic links.
+
+Record the library path and file identity alongside the verified download manifest. Reconcile only the affected media. A missing path is meaningful only on available storage.
+
+| Observation for wanted media | Action |
+| --- | --- |
+| Library name missing, verified original present | Recreate the library link and notify Jellyfin. |
+| Original missing, verified library file present | Preserve playback and restore the client path from the surviving file. Respect the client's current ownership and seeding state. |
+| Both names missing | Confirm absence with the client and reacquire wanted media. Respect pack boundaries and existing transfers. |
+| Unexpected identity or unavailable storage | Preserve the files and report the problem. Never overwrite or remove a replacement. |
+
+During confirmed deletion, remove both managed names and retry failed cleanup independently. Disk space is released only after the last link and any open handles are gone.
 
 ## Space before submission
 

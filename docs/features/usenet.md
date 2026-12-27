@@ -6,6 +6,8 @@ SABnzbd is the only Usenet download client in the initial scope. Crabber manages
 
 Crabber searches NZBGeek, ranks releases against the [current selection](../PLAN.md#what-the-user-wants) and retrieves the chosen NZB file. SABnzbd manages the Usenet server connection, retrieval, verification, repair and unpacking. Verify the resulting media after extraction because archive names alone may not identify the episodes inside.
 
+After verification, [hard-link the selected videos](file-storage.md#delivering-media-to-jellyfin) into the same organized library used for torrents. Leave SABnzbd's completed filenames and job history intact. Check both paths before treating a completed job as missing.
+
 Track the job ID, selected titles and verified output files in SQLite. Use the [shared refresh strategy](../architecture/reconciliation.md#events-and-polling) to show progress through post-processing. Confirm Jellyfin availability before offering Watch.
 
 Retry a different release when the client confirms an unrecoverable release failure. Connection errors, unavailable storage and invalid credentials require separate recovery. Respect manual pauses. Removing client history alone leaves the selection and available files intact.
