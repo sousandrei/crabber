@@ -7,6 +7,29 @@ fn invalid(message: &'static str) -> ConnectError {
     ConnectError::failed_precondition(message)
 }
 
+fn torrent_error(error: &crate::torrents::Error) -> ConnectError {
+    use crate::torrents::Error::{Client, UnsafeOutput};
+    use qbittorrent::Error::{
+        Credentials, Forbidden, InvalidDestination, InvalidResponse, MissingDestination,
+        Unauthorized, Unsupported,
+    };
+
+    invalid(match error {
+        Client(Credentials | Unauthorized) => {
+            "Check the qBittorrent username and password or API key"
+        }
+        Client(Forbidden) => {
+            "qBittorrent denied access. Check the API key or Web UI access settings"
+        }
+        Client(InvalidDestination | MissingDestination) | UnsafeOutput => {
+            "Check the folder in qBittorrent. If it runs in Docker, use the path inside the container"
+        }
+        Client(Unsupported(_)) => "Use qBittorrent 5.2 or newer",
+        Client(InvalidResponse) => "Expected the qBittorrent Web API. Check the Web UI URL",
+        _ => "Could not reach qBittorrent. Check the Web UI address and port",
+    })
+}
+
 async fn writable(path: &Path) -> Result<(), ConnectError> {
     let root = path.to_owned();
     tokio::task::spawn_blocking(move || {
@@ -81,7 +104,7 @@ pub(super) async fn validate(
         client
             .validate(root, metrics)
             .await
-            .map_err(|_| invalid("Check qBittorrent credentials, version and destination"))?;
+            .map_err(|error| torrent_error(&error))?;
     }
     if let Some(client) = settings.sabnzbd {
         writable(&client.complete).await?;
