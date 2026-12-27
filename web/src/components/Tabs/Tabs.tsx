@@ -4,7 +4,7 @@ import styles from "./Tabs.module.css";
 
 type TabsProps = {
   label: string;
-  items: readonly { value: string; label: string; content: ReactNode }[];
+  items: readonly { value: string; label: string; content: ReactNode; keepMounted?: boolean }[];
 };
 
 export function Tabs({ label, items }: TabsProps) {
@@ -19,7 +19,12 @@ export function Tabs({ label, items }: TabsProps) {
         <Base.Indicator className={styles.indicator} />
       </Base.List>
       {items.map((item) => (
-        <Base.Panel key={item.value} value={item.value} className={styles.panel}>
+        <Base.Panel
+          keepMounted={item.keepMounted}
+          key={item.value}
+          value={item.value}
+          className={styles.panel}
+        >
           {item.content}
         </Base.Panel>
       ))}
