@@ -14,6 +14,7 @@ function useRequests(id: string) {
   const cache = useQueryClient();
   const saved = useQuery({
     queryKey: ["request-defaults"],
+    enabled: downloadsConfigured,
     queryFn: ({ signal }) => api.selections.getRequestDefaults({}, { signal }),
   });
   const selection = useQuery({
@@ -56,7 +57,7 @@ function useRequests(id: string) {
     },
   });
   const busy =
-    mutation.isPending || saved.isPending || (downloadsConfigured && selection.isPending);
+    mutation.isPending || (downloadsConfigured && (saved.isPending || selection.isPending));
   const failed = saved.isError || selection.isError;
   const ready = !!selection.data && !!saved.data && !busy && !failed;
   return {

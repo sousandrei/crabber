@@ -25,6 +25,14 @@ function Primary({ id, kind }: Props) {
   const { snapshot } = useContext(DownloadContext);
   const transfer = snapshot?.downloads.find((download) => download.mediaIds.includes(id));
   const item = selection?.selected.find((row) => row.mediaId === id);
+  if (!downloadsConfigured)
+    return administrator ? (
+      <a className={styles.setup} href="/settings?tab=connections">
+        Connect a download client
+      </a>
+    ) : (
+      <span>Downloads aren’t configured.</span>
+    );
   if (kind === TitleKind.SERIES)
     return (
       <Button
@@ -36,14 +44,6 @@ function Primary({ id, kind }: Props) {
         {!choosing && <Download aria-hidden />}
         {choosing ? "Cancel selection" : "Download"}
       </Button>
-    );
-  if (!downloadsConfigured)
-    return administrator ? (
-      <a className={styles.setup} href="/settings?tab=connections">
-        Connect a download client
-      </a>
-    ) : (
-      <span>Downloads aren’t configured.</span>
     );
   if (item?.downloadId || transfer)
     return (
@@ -114,7 +114,7 @@ export function TitleActions(props: Props) {
           </a>
         )}
         {(!canWatch || props.kind === TitleKind.SERIES) && <Primary {...props} />}
-        {!busy && !failed && (
+        {downloadsConfigured && !busy && !failed && (
           <DownloadOptions
             value={value}
             onChange={setDraft}

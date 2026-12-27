@@ -27,7 +27,7 @@ function ordered(members: TitleMember[]) {
 }
 
 export function Series({ id }: { id: string }) {
-  const { api, administrator, downloadsConfigured } = useSession();
+  const { api } = useSession();
   const { choosing, setChoosing, change, busy, ready, error } = useTitleRequests();
   const [picks, setPicks] = useState<Picks>(new Map());
   const section = useRef<HTMLElement>(null);
@@ -131,24 +131,18 @@ export function Series({ id }: { id: string }) {
       {choosing && (
         <div className={styles.confirm}>
           <span role="status">{summary(picks, id)}</span>
-          {downloadsConfigured ? (
-            <Button
-              disabled={!ready || !ids.length}
-              pending={busy}
-              onClick={() =>
-                change(
-                  { kind: "batch", ids, onAccepted: accepted },
-                  { onSuccess: () => setChoosing(false) },
-                )
-              }
-            >
-              Download selected
-            </Button>
-          ) : administrator ? (
-            <a href="/settings?tab=connections">Connect a download client</a>
-          ) : (
-            <span>Downloads aren’t configured.</span>
-          )}
+          <Button
+            disabled={!ready || !ids.length}
+            pending={busy}
+            onClick={() =>
+              change(
+                { kind: "batch", ids, onAccepted: accepted },
+                { onSuccess: () => setChoosing(false) },
+              )
+            }
+          >
+            Download selected
+          </Button>
           {error && (
             <span role="alert">Couldn’t finish. The remaining items are still selected.</span>
           )}
