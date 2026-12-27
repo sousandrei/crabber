@@ -64,7 +64,7 @@ async fn lost_response_recovers_once_then_tracks_pause_unpack_and_failure() -> a
                     json!({"history":false})
                 }
                 9 => {
-                    json!({"history":{"slots":[{"nzo_id":client,"status":"Failed","fail_message":"Not enough repair blocks"}],"last_history_update":3}})
+                    json!({"history":{"slots":[{"nzo_id":client,"status":"Failed","fail_message":"Aborted, cannot be completed - https://sabnzbd.org/not-complete"}],"last_history_update":3}})
                 }
                 _ => panic!("unexpected request"),
             };

@@ -14,14 +14,20 @@ use super::reconcile::failed;
 
 #[test]
 fn only_confirmed_release_failures_request_replacement() {
-    assert_eq!(
-        failed("Repair failed, not enough repair blocks"),
-        "Needs replacement"
-    );
+    for reason in [
+        "Repair failed, not enough repair blocks",
+        "Aborted, cannot be completed",
+        "Abgebrochen - https://sabnzbd.org/not-complete",
+    ] {
+        assert_eq!(failed(reason), "Needs replacement");
+    }
+
     for reason in [
         "Disk full",
         "Access denied",
         "Server unavailable",
+        "Aborted, encryption detected",
+        "Authentication failed",
         "Unknown",
     ] {
         assert_eq!(failed(reason), "Failed");
