@@ -1,0 +1,49 @@
+import { pbkdf2Sync, randomBytes } from "node:crypto";
+import { chownSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { loadAccounts, saveAccounts } from "./accounts.mjs";
+
+function prepareMedia() {
+  const uid = Number(process.env.PUID);
+  const gid = Number(process.env.PGID);
+
+  for (const folder of ["", "movies", "shows", "usenet", "incomplete"]) {
+    const path = `/media/${folder}`;
+    mkdirSync(path, { recursive: true });
+    chownSync(path, uid, gid);
+  }
+}
+
+function admin() {
+  return { username: "admin", password: randomBytes(18).toString("base64url") };
+}
+
+function prepareTorrent(password) {
+  const config = "/torrent/qBittorrent/qBittorrent.conf";
+  if (existsSync(config)) return;
+
+  // qBittorrent's Web UI reads a base64 salt and PBKDF2 digest on first boot.
+  const salt = randomBytes(16);
+  const digest = pbkdf2Sync(password, salt, 100000, 64, "sha512");
+  const credentials = `${salt.toString("base64")}:${digest.toString("base64")}`;
+
+  mkdirSync("/torrent/qBittorrent", { recursive: true });
+  const settings = String.raw`[BitTorrent]
+Session\DefaultSavePath=/media/movies
+Session\DHTEnabled=false
+Session\LSDEnabled=false
+Session\PeXEnabled=false
+
+[Network]
+PortForwardingEnabled=false
+
+[WebUI]
+Port=18080
+Password_PBKDF2="@ByteArray(${credentials})"
+`;
+  writeFileSync(config, settings, { flag: "wx" });
+}
+
+prepareMedia();
+const accounts = loadAccounts() ?? { jellyfin: admin(), qbittorrent: admin() };
+saveAccounts(accounts);
+prepareTorrent(accounts.qbittorrent.password);
