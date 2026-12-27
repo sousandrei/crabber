@@ -1,7 +1,7 @@
 import { Avatar } from "@base-ui/react/avatar";
 import { Button } from "@base-ui/react/button";
 import { NavigationMenu } from "@base-ui/react/navigation-menu";
-import { Activity, LogOut, Settings } from "lucide-react";
+import { LogOut, Settings } from "lucide-react";
 import { DropdownMenu } from "../../components/DropdownMenu/DropdownMenu";
 import { SearchInput } from "../../components/Input/SearchInput";
 import styles from "./NavigationBar.module.css";
@@ -68,7 +68,6 @@ export function NavigationBar({
                     active={current === id}
                     className={styles.link}
                   >
-                    {activity && <Activity aria-hidden size={18} />}
                     <span>{label}</span>
                     {count && (
                       <>

@@ -10,10 +10,18 @@
 .content > section + section {
   margin-top: 16px;
 }
-:is(.preview, .embedded)[data-top="true"] {
-  --mobile-bar-position: static;
+@media (max-width: 780px) {
+  .preview {
+    --page-gutter: clamp(16px, 5.25vw, 32px);
+    padding-inline: var(--page-gutter);
+  }
+  .content {
+    padding-block: 22px 32px;
+  }
+  .content > section + section {
+    margin-top: 4px;
+  }
 }
-
 .embedded .content {
   padding: 0;
 }

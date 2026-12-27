@@ -45,7 +45,7 @@ function Content({
   );
 }
 
-export function NavigationExample({ top = false, viewer = false, embedded = false }) {
+export function NavigationExample({ viewer = false, embedded = false }) {
   const [route, setRoute] = useState(() => ({ current: page(), revision: 0 }));
   const { current } = route;
   const [term, search] = useState("");
@@ -68,7 +68,7 @@ export function NavigationExample({ top = false, viewer = false, embedded = fals
   const Wrapper = embedded ? "div" : "main";
 
   return (
-    <div className={embedded ? styles.embedded : styles.preview} data-top={top}>
+    <div className={embedded ? styles.embedded : styles.preview}>
       <NavigationBar
         key={route.revision}
         current={term ? null : current}

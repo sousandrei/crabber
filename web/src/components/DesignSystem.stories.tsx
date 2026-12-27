@@ -211,7 +211,7 @@ function Gallery() {
       <MediaCarousel title="Media Carousel" items={movies} />
       <section>
         <h2>Navigation Bar</h2>
-        <NavigationExample embedded top />
+        <NavigationExample embedded />
       </section>
     </Board>
   );

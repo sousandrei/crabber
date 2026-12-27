@@ -19,7 +19,6 @@ const phone = {
   globals: { viewport: { value: "phone", isRotated: false } },
 } as const;
 
-export const MobileBottom: StoryObj = { ...phone, render: () => <NavigationExample /> };
-export const MobileTop: StoryObj = { ...phone, render: () => <NavigationExample top /> };
+export const MobileTop: StoryObj = { ...phone, render: () => <NavigationExample /> };
 
 export const Viewer: StoryObj = { render: () => <NavigationExample viewer /> };
