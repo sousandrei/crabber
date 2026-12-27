@@ -30,6 +30,7 @@ services:
         condition: service_completed_successfully
     environment:
       CRABBER_SERVER_HOST: 0.0.0.0
+      CRABBER_INDEXERS_FLARESOLVERR: http://flaresolverr:8191
       CRABBER_SERVER_PORT: "2722"
       CRABBER_DATABASE_PATH: /data/crabber.db
       CRABBER_JELLYFIN_URL: http://jellyfin:8096
@@ -103,8 +104,12 @@ services:
       - *media
 
   flaresolverr:
-    profiles: [solver]
-    image: ghcr.io/flaresolverr/flaresolverr:latest
+    image: ghcr.io/flaresolverr/flaresolverr@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8191/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
     ports: ["127.0.0.1:18191:8191"]
 
 volumes:

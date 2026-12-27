@@ -27,7 +27,7 @@ tasks:
   dev:down:
     desc: Stop the integration stack and retain its data
     cmds:
-      - docker compose --profile solver down
+      - docker compose down
 
   dev:preview:
     desc: Run React against the Compose backend
