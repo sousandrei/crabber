@@ -1,0 +1,82 @@
+import { ArrowDown, CirclePause, PackageOpen, Unplug, X } from "lucide-react";
+import { Artwork } from "../../components/Artwork/Artwork";
+import { Badge } from "../../components/Badge/Badge";
+import { IconButton } from "../../components/IconButton/IconButton";
+import { AlertDialog } from "../../components/Overlay/AlertDialog";
+import { Progress } from "../../components/Progress/Progress";
+import styles from "./DownloadItem.module.css";
+
+const states = {
+  downloading: { label: "Downloading", icon: ArrowDown, tone: "accent" },
+  stalled: { label: "Stalled", icon: CirclePause, tone: "warning" },
+  processing: { label: "Processing", icon: PackageOpen, tone: "neutral" },
+  unavailable: { label: "Client offline", icon: Unplug, tone: "danger" },
+} as const;
+
+export type DownloadItemProps = {
+  title: string;
+  src?: string;
+  episodes?: readonly string[];
+  onRemove: () => void;
+} & (
+  | { state: "downloading"; percent: number; size?: string; speed?: string; eta?: string }
+  | { state: "stalled"; percent: number; size?: string; message: string }
+  | { state: "processing" | "unavailable"; message: string }
+);
+
+function Transfer({ item }: { item: DownloadItemProps }) {
+  return (
+    <div className={styles.transfer}>
+      {"percent" in item && <Progress value={item.percent} label={`${item.title} download`} />}
+      <div className={styles.stats}>
+        {"percent" in item && (
+          <span>
+            <strong>{item.percent}%</strong> {item.size}
+          </span>
+        )}
+        {item.state === "downloading" ? (
+          <span>{[item.speed, item.eta].filter(Boolean).join(" · ")}</span>
+        ) : (
+          <span>{item.message}</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function DownloadItem(item: DownloadItemProps) {
+  const { title, src, episodes, onRemove } = item;
+  const status = states[item.state];
+  return (
+    <article className={styles.row} aria-label={title}>
+      <div className={styles.image}>
+        <Artwork src={src} alt="" />
+      </div>
+      <div className={styles.heading}>
+        <strong>{title}</strong>
+        <Badge tone={status.tone} icon={status.icon}>
+          {status.label}
+        </Badge>
+      </div>
+      <div className={styles.action}>
+        <AlertDialog
+          title="Remove download?"
+          description="This stops the download and removes its files for everyone."
+          confirmLabel="Stop and remove"
+          onConfirm={onRemove}
+          trigger={<IconButton label={`Remove download of ${title}`} icon={X} />}
+        >
+          <strong>{title}</strong>
+          {episodes?.length ? (
+            <ul className={styles.episodes}>
+              {episodes.map((episode) => (
+                <li key={episode}>{episode}</li>
+              ))}
+            </ul>
+          ) : null}
+        </AlertDialog>
+      </div>
+      <Transfer item={item} />
+    </article>
+  );
+}
