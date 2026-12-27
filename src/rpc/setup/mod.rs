@@ -30,6 +30,9 @@ pub(crate) struct State {
     metrics: crabber_http::Metrics,
     key: PathBuf,
     media: Option<String>,
+    host: String,
+    port: u16,
+    tmdb_configured: bool,
     status: api::GetSetupResponse,
     complete: AtomicBool,
     reloading: AtomicBool,
@@ -67,6 +70,9 @@ impl State {
             metrics,
             key,
             media: settings.indexers.media.clone(),
+            host: settings.server.host.clone(),
+            port: settings.server.port,
+            tmdb_configured: settings.tmdb.key.is_some(),
             status,
             complete: AtomicBool::new(complete),
             reloading: AtomicBool::new(false),
@@ -159,29 +165,65 @@ pub(super) async fn preconfigured(ctx: &RequestContext, login: &jellyfin::Login)
     }
 }
 
+async fn status(ctx: &RequestContext) -> Result<api::GetSetupResponse, ConnectError> {
+    let state = state(ctx)?;
+    let mut status = state.status.clone();
+    status.complete = state.complete();
+    let db = database(ctx)?;
+    status.jellyfin_configured = db.library.get().is_some();
+    let (database, storage_ready) = db.health().await;
+    status.database_unavailable = !database;
+    status.storage_unavailable = !storage_ready;
+    if !database {
+        return Ok(status);
+    }
+    status.service_account_ready = db
+        .jellyfin_connection()
+        .await
+        .map_err(storage)?
+        .is_some_and(|c| c.encrypted_account.is_some());
+    Ok(status)
+}
+
 impl SetupService for Service {
     async fn get_setup<'a>(
         &'a self,
         ctx: RequestContext,
         _: ServiceRequest<'_, api::GetSetupRequest>,
     ) -> ServiceResult<impl Encodable<api::GetSetupResponse> + Send + use<'a>> {
-        let state = state(&ctx)?;
-        let mut status = state.status.clone();
-        status.complete = state.complete();
-        let db = database(&ctx)?;
-        status.jellyfin_configured = db.library.get().is_some();
-        let (database, storage_ready) = db.health().await;
-        status.database_unavailable = !database;
-        status.storage_unavailable = !storage_ready;
-        if !database {
-            return Response::ok(status);
+        Response::ok(status(&ctx).await?)
+    }
+
+    async fn get_settings<'a>(
+        &'a self,
+        ctx: RequestContext,
+        _: ServiceRequest<'_, api::GetSettingsRequest>,
+    ) -> ServiceResult<impl Encodable<api::GetSettingsResponse> + Send + use<'a>> {
+        if !identity(&ctx)?.administrator {
+            return Err(ConnectError::permission_denied("Administrator required"));
         }
-        status.service_account_ready = db
-            .jellyfin_connection()
-            .await
-            .map_err(storage)?
-            .is_some_and(|c| c.encrypted_account.is_some());
-        Response::ok(status)
+        let state = state(&ctx)?;
+        let managed_by = [
+            "retention",
+            "history",
+            "adult",
+            "server.host",
+            "server.port",
+            "indexers.media",
+        ]
+        .into_iter()
+        .filter_map(|key| Some((key.to_owned(), state.deployment.managed_by(key)?.to_owned())))
+        .collect();
+
+        Response::ok(api::GetSettingsResponse {
+            setup: status(&ctx).await?.into(),
+            host: state.host.clone(),
+            port: state.port.into(),
+            media: state.media.clone(),
+            tmdb_configured: state.tmdb_configured,
+            managed_by,
+            ..Default::default()
+        })
     }
 
     async fn list_indexers<'a>(

@@ -30,6 +30,10 @@ async fn deployment_overrides_do_not_replace_saved_settings() -> Result<()> {
 
         let deployment = Deployment::from_sources(file, Environment::default().source(Some(vars)))?;
         assert_eq!(deployment.path, path);
+        assert_eq!(
+            deployment.managed_by("server.port"),
+            port.map(|_| "environment").or(file.map(|_| "YAML"))
+        );
         let settings = deployment.resolve(db.shared_settings().await?)?;
         assert_eq!(
             settings.server.host,

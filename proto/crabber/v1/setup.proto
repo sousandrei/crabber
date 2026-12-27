@@ -5,6 +5,8 @@ package crabber.v1;
 service SetupService {
   // Public bootstrap state. Never returns paths or secrets.
   rpc GetSetup(GetSetupRequest) returns (GetSetupResponse);
+  // Effective non-secret settings and deployment overrides. Administrator only.
+  rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse);
   // Only for installations with no Jellyfin URL. Returns an administrator session.
   rpc ConnectJellyfin(ConnectJellyfinRequest) returns (ConnectJellyfinResponse);
   // List community definitions without contacting individual sites. Admin only.
@@ -16,6 +18,17 @@ service SetupService {
 }
 
 message GetSetupRequest {}
+message GetSettingsRequest {}
+message GetSettingsResponse {
+  GetSetupResponse setup = 1;
+  string host = 2;
+  uint32 port = 3;
+  optional string media = 4;
+  bool tmdb_configured = 5;
+  // Only entries for fields managed outside the application. Values are YAML or environment.
+  map<string, string> managed_by = 6;
+}
+
 message GetSetupResponse {
   bool jellyfin_configured = 1;
   bool complete = 2;

@@ -4,7 +4,7 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use config::{Config, Environment, File, FileFormat};
+use config::{Config, Environment, File, FileFormat, Source};
 use serde::{Deserialize, Deserializer, de};
 
 use crate::{
@@ -17,6 +17,7 @@ use crate::{
 pub(crate) struct Deployment {
     pub(crate) path: PathBuf,
     overrides: Config,
+    environment_keys: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -74,6 +75,14 @@ fn tmdb_key<'de, D: Deserializer<'de>>(input: D) -> Result<Option<tmdb::ApiKey>,
 }
 
 impl Deployment {
+    pub(crate) fn managed_by(&self, key: &str) -> Option<&'static str> {
+        if self.environment_keys.iter().any(|name| name == key) {
+            Some("environment")
+        } else {
+            self.locked(key).then_some("YAML")
+        }
+    }
+
     pub(crate) fn locked(&self, key: &str) -> bool {
         self.overrides.get::<config::Value>(key).is_ok()
     }
@@ -89,9 +98,9 @@ impl Deployment {
             builder = builder.add_source(Self::read_yaml(path)?);
         }
 
-        let merged = builder
-            .add_source(environment.prefix("CRABBER").separator("_"))
-            .build()?;
+        let environment = environment.prefix("CRABBER").separator("_");
+        let environment_keys = environment.collect()?.into_keys().collect();
+        let merged = builder.add_source(environment).build()?;
 
         let bootstrap: Settings = merged
             .clone()
@@ -101,6 +110,7 @@ impl Deployment {
         Ok(Self {
             path: bootstrap.database.resolve()?,
             overrides: merged,
+            environment_keys,
         })
     }
 
