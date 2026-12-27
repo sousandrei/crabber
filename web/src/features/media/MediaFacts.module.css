@@ -1,0 +1,37 @@
+.facts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 12px;
+  color: var(--facts-color, var(--muted));
+  font-size: 0.9rem;
+  font-weight: 520;
+  line-height: 1.4;
+}
+.rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+.rating svg {
+  color: var(--star-color, var(--accent));
+}
+.facts[data-compact="true"] {
+  font-size: 0.875rem;
+  gap: 3px 12px;
+  margin-top: 4px;
+}
+@container (width < 12rem) {
+  .facts[data-compact="true"] {
+    font-size: 0.8125rem;
+    column-gap: 7px;
+  }
+  .facts[data-compact="true"] .scale {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

@@ -22,27 +22,6 @@
   letter-spacing: -0.04em;
   text-wrap: balance;
 }
-.facts {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  margin-top: 12px;
-  color: var(--muted);
-  font-size: 0.9rem;
-  font-weight: 520;
-}
-.facts:empty {
-  display: none;
-}
-.facts span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.facts svg {
-  color: var(--accent);
-}
 .synopsis {
   margin: 0;
   max-width: 58ch;
@@ -85,12 +64,8 @@
     max-width: 41cqi;
     padding: 4cqi;
     color: #fff9f3;
-  }
-  .art + .identity .facts {
-    color: inherit;
-  }
-  .art + .identity .facts svg {
-    color: #ffad82;
+    --facts-color: #fff9f3;
+    --star-color: #ffad82;
   }
   .actions {
     grid-area: 2 / 2;

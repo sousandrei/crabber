@@ -1,14 +1,11 @@
-import { Star } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { Artwork } from "../../components/Artwork/Artwork";
+import { MediaFacts, type MediaFactsProps } from "./MediaFacts";
 import styles from "./TitleDetails.module.css";
 
-type TitleDetailsProps = {
+type TitleDetailsProps = MediaFactsProps & {
   title: string;
   src?: string;
-  year?: number;
-  runtime?: string;
-  rating?: number;
   synopsis?: string;
   actions: ReactNode;
   heading?: "h1" | "h2";
@@ -37,16 +34,7 @@ export function TitleDetails({
           <Heading className={styles.title} id={id}>
             {title}
           </Heading>
-          <div className={styles.facts}>
-            {year != null && <span>{year}</span>}
-            {runtime && <span>{runtime}</span>}
-            {rating != null && (
-              <span>
-                <Star aria-hidden size={15} fill="currentColor" />
-                {rating.toLocaleString(undefined, { maximumFractionDigits: 1 })}/10
-              </span>
-            )}
-          </div>
+          <MediaFacts year={year} runtime={runtime} rating={rating} />
         </div>
         {synopsis && <p className={styles.synopsis}>{synopsis}</p>}
         <div className={styles.actions}>{actions}</div>
