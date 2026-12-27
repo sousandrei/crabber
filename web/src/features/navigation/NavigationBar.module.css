@@ -201,6 +201,10 @@
   .search > div {
     padding-inline-end: 0;
   }
+  .search:not(:focus-within) > div {
+    background: transparent;
+    border-color: transparent;
+  }
   .search input {
     padding: 10px 4px 10px 31px;
     min-height: 44px;
@@ -219,6 +223,11 @@
   .search:focus-within > div > svg {
     inset-inline-start: 10px;
     width: 16px;
+  }
+  @media (hover: hover) {
+    .search:not(:focus-within):hover > div > svg {
+      color: var(--accent);
+    }
   }
   .search kbd,
   .search:not(:focus-within) button {
