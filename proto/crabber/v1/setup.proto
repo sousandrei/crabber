@@ -27,6 +27,14 @@ message GetSettingsResponse {
   bool tmdb_configured = 5;
   // Only entries for fields managed outside the application. Values are YAML or environment.
   map<string, string> managed_by = 6;
+  // Saved mappings for editable connections. Never return credentials or endpoint URLs.
+  optional string jellyfin_media = 7;
+  optional string torrent_remote = 8;
+  optional string usenet_complete = 9;
+  optional string usenet_remote = 10;
+  map<string, string> source_kinds = 11;
+  repeated string solver_sources = 12;
+  bool flaresolverr_configured = 13;
 }
 
 message GetSetupResponse {
@@ -81,6 +89,8 @@ message SetupSettings {
   optional bool adult_enabled = 8;
   optional string flaresolverr_url = 9;
   repeated string remove_sources = 10;
+  // Write-only TMDB v3 API key. An empty value removes the saved key.
+  optional string tmdb_key = 11;
 }
 
 enum RetentionPolicy {

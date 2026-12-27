@@ -25,6 +25,20 @@ pub(super) fn merge(
     default_root: Option<&str>,
 ) -> Result<Value, ConnectError> {
     let media = input.media.as_deref().or(default_root);
+    if let Some(key) = &input.tmdb_key {
+        if key.is_empty() {
+            if deploy.locked("tmdb.key") {
+                return Err(ConnectError::failed_precondition(
+                    "TMDB is managed by the deployment",
+                ));
+            }
+            if let Some(object) = data.as_object_mut() {
+                object.remove("tmdb");
+            }
+        } else {
+            set(deploy, &mut data, "tmdb.key", json!(key))?;
+        }
+    }
     let root = || media.ok_or_else(|| ConnectError::invalid_argument("Choose a media folder"));
     if let Some(path) = &input.media {
         set(deploy, &mut data, "indexers.media", json!(path))?;

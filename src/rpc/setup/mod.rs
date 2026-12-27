@@ -1,3 +1,4 @@
+mod connections;
 mod settings;
 use buffa::MessageView as _;
 mod validate;
@@ -29,10 +30,7 @@ pub(crate) struct State {
     deployment: Deployment,
     metrics: crabber_http::Metrics,
     key: PathBuf,
-    media: Option<String>,
-    host: String,
-    port: u16,
-    tmdb_configured: bool,
+    details: api::GetSettingsResponse,
     status: api::GetSetupResponse,
     complete: AtomicBool,
     reloading: AtomicBool,
@@ -50,10 +48,8 @@ impl State {
         let key = defaults.indexers.keyfile.unwrap_or_else(|| db.key_path());
         let saved = db.installation(&key).await?;
         let complete = cfg!(feature = "dev-auth") || saved.is_some();
-        let settings = deployment.effective(
-            db.shared_settings().await?,
-            &saved.unwrap_or_else(|| serde_json::json!({})),
-        )?;
+        let saved = saved.unwrap_or_else(|| serde_json::json!({}));
+        let settings = deployment.effective(db.shared_settings().await?, &saved)?;
         let retention = api::RetentionPolicy::from(settings.retention);
         let status = api::GetSetupResponse {
             jellyfin_configured: settings.jellyfin.is_some(),
@@ -66,13 +62,10 @@ impl State {
             ..Default::default()
         };
         let state = Self {
+            details: connections::details(&deployment, &settings, &saved),
             deployment,
             metrics,
             key,
-            media: settings.indexers.media.clone(),
-            host: settings.server.host.clone(),
-            port: settings.server.port,
-            tmdb_configured: settings.tmdb.key.is_some(),
             status,
             complete: AtomicBool::new(complete),
             reloading: AtomicBool::new(false),
@@ -127,11 +120,19 @@ async fn check(
         .await
         .map_err(storage)?
         .unwrap_or_else(|| serde_json::json!({}));
-    let proposed = settings::merge(&state.deployment, saved, input, state.media.as_deref())?;
+    let proposed = settings::merge(
+        &state.deployment,
+        saved,
+        input,
+        state.details.media.as_deref(),
+    )?;
     let effective = state
         .deployment
         .effective(db.shared_settings().await.map_err(storage)?, &proposed)
         .map_err(|_| ConnectError::invalid_argument("Check client and indexer settings"))?;
+    if let Some(key) = input.tmdb_key.as_deref().filter(|key| !key.is_empty()) {
+        connections::check_tmdb(key, &state.metrics).await?;
+    }
     let (torrents, usenet) =
         validate::validate(db, login, effective, &active.indexers, &state.metrics).await?;
 
@@ -139,7 +140,10 @@ async fn check(
         db.save_installation(&state.key, &proposed)
             .await
             .map_err(storage)?;
-        if proposed == serde_json::json!({}) && state.status.jellyfin_configured {
+        if !state.complete()
+            && proposed == serde_json::json!({})
+            && state.status.jellyfin_configured
+        {
             state.complete.store(true, Ordering::Release);
         } else {
             state.reloading.store(true, Ordering::Release);
@@ -203,26 +207,9 @@ impl SetupService for Service {
             return Err(ConnectError::permission_denied("Administrator required"));
         }
         let state = state(&ctx)?;
-        let managed_by = [
-            "retention",
-            "history",
-            "adult",
-            "server.host",
-            "server.port",
-            "indexers.media",
-        ]
-        .into_iter()
-        .filter_map(|key| Some((key.to_owned(), state.deployment.managed_by(key)?.to_owned())))
-        .collect();
-
         Response::ok(api::GetSettingsResponse {
             setup: status(&ctx).await?.into(),
-            host: state.host.clone(),
-            port: state.port.into(),
-            media: state.media.clone(),
-            tmdb_configured: state.tmdb_configured,
-            managed_by,
-            ..Default::default()
+            ..state.details.clone()
         })
     }
 

@@ -76,7 +76,12 @@ fn tmdb_key<'de, D: Deserializer<'de>>(input: D) -> Result<Option<tmdb::ApiKey>,
 
 impl Deployment {
     pub(crate) fn managed_by(&self, key: &str) -> Option<&'static str> {
-        if self.environment_keys.iter().any(|name| name == key) {
+        if self.environment_keys.iter().any(|name| {
+            name == key
+                || name
+                    .strip_prefix(key)
+                    .is_some_and(|suffix| suffix.starts_with('.'))
+        }) {
             Some("environment")
         } else {
             self.locked(key).then_some("YAML")
@@ -91,7 +96,7 @@ impl Deployment {
         Self::from_sources(path, Environment::default())
     }
 
-    fn from_sources(path: Option<&Path>, environment: Environment) -> Result<Self> {
+    pub(crate) fn from_sources(path: Option<&Path>, environment: Environment) -> Result<Self> {
         let mut builder = Config::builder();
 
         if let Some(path) = path {
