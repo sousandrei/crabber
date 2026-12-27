@@ -8,5 +8,18 @@ export default {
 } satisfies Meta<typeof NavigationBar>;
 
 export const Overview: StoryObj = { render: () => <NavigationExample /> };
-export const MobileTop: StoryObj = { render: () => <NavigationExample top /> };
+const phone = {
+  parameters: {
+    viewport: {
+      options: {
+        phone: { name: "Phone", styles: { width: "390px", height: "700px" }, type: "mobile" },
+      },
+    },
+  },
+  globals: { viewport: { value: "phone", isRotated: false } },
+} as const;
+
+export const MobileBottom: StoryObj = { ...phone, render: () => <NavigationExample /> };
+export const MobileTop: StoryObj = { ...phone, render: () => <NavigationExample top /> };
+
 export const Viewer: StoryObj = { render: () => <NavigationExample viewer /> };
