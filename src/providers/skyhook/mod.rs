@@ -31,7 +31,7 @@ pub enum Error {
 
 #[derive(Clone)]
 pub struct Skyhook {
-    client: Client,
+    pub(crate) client: Client,
     database: Arc<Database>,
 }
 

@@ -13,6 +13,8 @@ service DiscoveryService {
   rpc GetTrendingMovies(GetTrendingMoviesRequest) returns (GetTrendingMoviesResponse);
   // Open a stored title. Series details populate its seasons and episodes.
   rpc GetTitle(GetTitleRequest) returns (GetTitleResponse);
+  // Optional top-level credits and ratings load separately from playback and actions.
+  rpc GetTitleExtras(GetTitleExtrasRequest) returns (GetTitleExtrasResponse);
   // List the seasons and specials groups of a series in catalog order.
   rpc ListSeasons(ListSeasonsRequest) returns (ListSeasonsResponse);
   // List episodes or specials belonging directly to a season, specials group or series.
@@ -178,4 +180,36 @@ message GetArtworkRequest {
 message GetArtworkResponse {
   string content_type = 1;
   bytes data = 2;
+}
+
+message GetTitleExtrasRequest {
+  string id = 1;
+}
+
+message CastMember {
+  string name = 1;
+  string character = 2;
+  string portrait = 3;
+}
+
+message SourceRating {
+  string source = 1;
+  double value = 2;
+  uint32 votes = 3;
+}
+
+message GetTitleExtrasResponse {
+  repeated string genres = 1;
+  string certification = 2;
+  repeated CastMember cast = 3;
+  repeated SourceRating ratings = 4;
+  string filmmaker = 5;
+  string trailer_id = 6;
+  string status = 7;
+  string network = 8;
+  string next_episode = 9;
+  string next_date = 10;
+  string imdb_id = 11;
+  uint32 tmdb_id = 12;
+  string country = 13;
 }

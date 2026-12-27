@@ -106,7 +106,7 @@ fn local(title: Title) -> Page {
     }
 }
 
-fn external(title: &Title, system: &str) -> Option<String> {
+pub(super) fn external(title: &Title, system: &str) -> Option<String> {
     let mut values = title.external_ids.iter().filter(|id| id.system() == system);
     let value = values.next()?;
     values.next().is_none().then(|| value.value().to_owned())

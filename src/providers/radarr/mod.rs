@@ -31,7 +31,7 @@ pub type MovieResult = super::ProviderResult<Title>;
 
 #[derive(Clone)]
 pub struct Radarr {
-    client: Client,
+    pub(crate) client: Client,
     database: Arc<Database>,
 }
 

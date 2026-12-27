@@ -1,4 +1,5 @@
 mod convert;
+mod extras;
 mod members;
 
 use connectrpc::{
@@ -107,6 +108,15 @@ impl DiscoveryService for Service {
             status: status.into(),
             ..Default::default()
         })
+    }
+
+    async fn get_title_extras<'a>(
+        &'a self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, api::GetTitleExtrasRequest>,
+    ) -> ServiceResult<impl Encodable<api::GetTitleExtrasResponse> + Send + use<'a>> {
+        let data = discovery(&ctx)?.extras(request.id).await?;
+        Response::ok(extras::convert(data))
     }
 
     async fn get_title<'a>(

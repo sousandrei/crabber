@@ -8,6 +8,7 @@ mod homepage;
 mod page;
 mod request;
 mod sources;
+pub(crate) use sources::Extras;
 #[cfg(test)]
 mod tests;
 
@@ -31,6 +32,7 @@ use request::{Action, Request};
 #[derive(Clone)]
 pub struct Discovery {
     cache: Arc<Cache>,
+    sources: Option<Arc<sources::Sources>>,
     jobs: Jobs,
     tmdb_enabled: bool,
     pub artwork: artwork::Artwork,
@@ -46,12 +48,15 @@ impl Discovery {
         let adult = Arc::default();
         let tmdb_enabled = key.is_some();
         let sources = Arc::new(sources::Sources::new(db.clone(), metrics, &adult, key)?);
+        let shared = sources.clone();
         let fetch: Arc<Fetch> = Arc::new(move |request| {
             let sources = sources.clone();
             Box::pin(async move { sources.fetch(request).await })
         });
 
-        Self::with_fetch(db, scheduler, fetch, adult, metrics, tmdb_enabled)
+        let mut service = Self::with_fetch(db, scheduler, fetch, adult, metrics, tmdb_enabled)?;
+        service.sources = Some(shared);
+        Ok(service)
     }
 
     fn with_fetch(
@@ -77,6 +82,7 @@ impl Discovery {
         });
         let service = Self {
             cache,
+            sources: None,
             jobs,
             tmdb_enabled,
             artwork,

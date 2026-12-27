@@ -116,3 +116,59 @@ impl Sources {
         Ok(results)
     }
 }
+
+pub(crate) enum Extras {
+    Movie(Box<::radarr::extras::Extras>),
+    Series(Box<::skyhook::Show>, Option<::tmdb::series::Series>),
+}
+
+impl super::Discovery {
+    pub(crate) async fn extras(&self, id: &str) -> Result<Extras, Error> {
+        use super::details::external;
+        use crate::media::{CollectionKind, Item, MediaKind};
+        use crate::providers::Mode;
+
+        let item = self.lookup(id, Mode::General).await?;
+        let sources = self.sources.as_ref().ok_or(Error::Unavailable)?;
+        let title = sources
+            .db
+            .title(item.id())
+            .await?
+            .ok_or(Error::Unavailable)?;
+        let number = |key| {
+            external(&title, key)
+                .and_then(|v| v.parse().ok())
+                .ok_or(Error::Unavailable)
+        };
+
+        match item {
+            Item::Media(_, MediaKind::Movie) => {
+                let data = sources
+                    .radarr
+                    .client
+                    .extras(number("tmdb")?)
+                    .await
+                    .map_err(|_| Error::Unavailable)?;
+                Ok(Extras::Movie(Box::new(data)))
+            }
+            Item::Collection(_, CollectionKind::Series) => {
+                let show = sources
+                    .skyhook
+                    .client
+                    .details(number("tvdb")?)
+                    .await
+                    .map_err(|_| Error::Unavailable)?;
+                let supplement = if let (Some(client), Some(key)) = (
+                    &sources.tmdb,
+                    show.tmdb_id.and_then(std::num::NonZeroU32::new),
+                ) {
+                    client.series(key).await.ok().flatten()
+                } else {
+                    None
+                };
+                Ok(Extras::Series(Box::new(show), supplement))
+            }
+            _ => Err(Error::Unavailable),
+        }
+    }
+}
