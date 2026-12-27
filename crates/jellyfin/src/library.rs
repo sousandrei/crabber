@@ -76,6 +76,23 @@ impl Client {
     }
 
     /// # Errors
+    /// Requires a valid Jellyfin series ID and an accessible season.
+    pub async fn season_episodes(&self, series: &str, season: u32) -> Result<Vec<Item>, Error> {
+        let id = uuid::Uuid::parse_str(series).map_err(|_| Error::Invalid)?;
+        let page: Page = self
+            .get(
+                &format!("Shows/{}/Episodes", id.simple()),
+                &[
+                    ("season", season.to_string()),
+                    ("fields", "ProviderIds,Path".to_owned()),
+                    ("enableImages", "false".to_owned()),
+                ],
+            )
+            .await?;
+        Ok(page.items)
+    }
+
+    /// # Errors
     /// Rejects empty IDs to prevent accidentally enumerating a library.
     pub async fn by_ids(&self, ids: &[String]) -> Result<Vec<Item>, Error> {
         if ids.is_empty() || ids.iter().any(|id| uuid::Uuid::parse_str(id).is_err()) {

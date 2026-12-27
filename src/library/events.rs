@@ -106,7 +106,9 @@ pub(super) async fn recheck(db: &Database, ids: &[String]) -> Result<()> {
             continue;
         }
         for title in db.affected_titles(id).await? {
-            if let Some(job) = db.request_for(title.parse()?).await? {
+            if let Ok(media) = title.parse()
+                && let Some(job) = db.request_for(media).await?
+            {
                 db.schedule_job(
                     "acquisition",
                     &job,

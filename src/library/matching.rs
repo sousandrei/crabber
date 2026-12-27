@@ -72,6 +72,49 @@ impl Library {
         .await
     }
 
+    // Jellyfin can replace a filename with an episode title after fetching metadata.
+    // Search only the expected series and season, then require the exact verified path.
+    async fn organized_episode(
+        db: &Database,
+        client: &jellyfin::Client,
+        title: &Title,
+        path: &str,
+    ) -> Result<Option<String>> {
+        let TitleId::Media(id) = title.item.id() else {
+            return Ok(None);
+        };
+        let Some((parent, season, number)) = db.episode_parent(id).await? else {
+            return Ok(None);
+        };
+        let key = TitleId::Collection(parent);
+        let Some(folder) = db.published_path(key).await? else {
+            return Ok(None);
+        };
+        let Some(series) = db.title(key).await? else {
+            return Ok(None);
+        };
+        for item in client
+            .candidates("Series", series.metadata.display_title())
+            .await?
+        {
+            if item.path.as_deref() != Some(&folder) || shared(&series, &item) == Some(false) {
+                continue;
+            }
+            for entry in client.season_episodes(&item.id, season).await? {
+                if playable(&entry, "Episode")
+                    && entry.path.as_deref() == Some(path)
+                    && entry.index_number == Some(number)
+                    && entry.parent_index_number == Some(season)
+                    && shared(title, &entry) != Some(false)
+                {
+                    db.match_jellyfin(key, &item.id).await?;
+                    return Ok(Some(entry.id));
+                }
+            }
+        }
+        Ok(None)
+    }
+
     async fn find_item(
         db: &Database,
         client: &jellyfin::Client,
@@ -90,6 +133,14 @@ impl Library {
                 return Ok(Some(client.watch(&known)));
             }
             db.unmatch_jellyfin(&known).await?;
+        }
+
+        if kind == "Episode"
+            && let Some(path) = managed
+            && let Some(item) = Self::organized_episode(db, client, title, path).await?
+        {
+            db.match_jellyfin(id, &item).await?;
+            return Ok(Some(client.watch(&item)));
         }
 
         let mut terms = vec![title.metadata.title.clone()];
