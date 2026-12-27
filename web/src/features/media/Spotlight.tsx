@@ -40,10 +40,8 @@ export function Spotlight({ rows }: { rows: HomepageRow[] }) {
   const { url, loading } = useImage(lead);
   if (!lead || (!loading && !url)) return null;
 
-  const split =
-    import.meta.env.DEV &&
-    others.length === 2 &&
-    new URLSearchParams(location.search).get("layout") === "split";
+  const split = others.length === 2;
+
   return (
     <section className={styles.feature} data-split={split} aria-label="Featured today">
       <div className={styles.lead}>
