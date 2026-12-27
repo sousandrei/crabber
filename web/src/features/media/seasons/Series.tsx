@@ -28,7 +28,8 @@ function ordered(members: TitleMember[]) {
 
 export function Series({ id }: { id: string }) {
   const { api } = useSession();
-  const { choosing, setChoosing, change, busy, ready, error } = useTitleRequests();
+  const { choosing, setChoosing, change, busy, ready, error, removalFailed, selection } =
+    useTitleRequests();
   const [picks, setPicks] = useState<Picks>(new Map());
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -52,6 +53,8 @@ export function Series({ id }: { id: string }) {
     title.kind === TitleKind.SPECIALS || position === 0;
   seasons.sort((a, b) => Number(special(a)) - Number(special(b)));
   const first = seasons[0];
+  const managing = !!selection?.selected.length;
+  const heading = managing ? "Manage downloads" : "Choose what to download";
   const whole = picks.get(id) === "all";
   const ids = targets(picks);
   const seasonIds = seasons.map((season) => season.id);
@@ -64,6 +67,7 @@ export function Series({ id }: { id: string }) {
     return (
       <EpisodeChoices
         id={parent}
+        canRemove={ready && !ids.length}
         picked={whole ? "all" : picks.get(parent)}
         disabled={busy}
         onPick={(available, episode, checked) =>
@@ -82,12 +86,12 @@ export function Series({ id }: { id: string }) {
   }
   return (
     <section ref={section} tabIndex={-1} aria-label="Series episodes" className={styles.seasons}>
-      <h2>{choosing ? "Choose what to download" : first ? "Seasons" : "Episodes"}</h2>
+      <h2>{choosing ? heading : first ? "Seasons" : "Episodes"}</h2>
       {choosing && (
         <div className={styles.picker}>
           <div>
             <Checkbox
-              label="Whole series"
+              label={managing ? "Add whole series" : "Whole series"}
               checked={whole}
               disabled={busy}
               onCheckedChange={(checked) => setPicks(toggleGroup(new Map(), id, checked))}
@@ -107,7 +111,7 @@ export function Series({ id }: { id: string }) {
                 <div className={styles.check}>
                   <Checkbox
                     hideLabel
-                    label={`Select ${title.displayTitle}`}
+                    label={`${managing ? "Add" : "Select"} ${title.displayTitle}`}
                     checked={whole || picked === "all"}
                     indeterminate={!whole && picked instanceof Set}
                     disabled={busy}
@@ -130,7 +134,9 @@ export function Series({ id }: { id: string }) {
       )}
       {choosing && (
         <div className={styles.confirm}>
-          <span role="status">{summary(picks, id)}</span>
+          <span role="status">
+            {managing && !ids.length ? "Uncheck an episode to review removal." : summary(picks, id)}
+          </span>
           <Button
             disabled={!ready || !ids.length}
             pending={busy}
@@ -144,7 +150,11 @@ export function Series({ id }: { id: string }) {
             Download selected
           </Button>
           {error && (
-            <span role="alert">Couldn’t finish. The remaining items are still selected.</span>
+            <span role="alert">
+              {removalFailed
+                ? "Couldn’t remove this selection. Review it and try again."
+                : "Couldn’t finish. The remaining items are still selected."}
+            </span>
           )}
         </div>
       )}

@@ -18,12 +18,13 @@ type Props = {
   id: string;
   picked?: "all" | Set<string>;
   disabled: boolean;
+  canRemove: boolean;
   onPick: (available: string[], episode: string, checked: boolean) => void;
 };
 
-export function EpisodeChoices({ id, picked, disabled, onPick }: Props) {
+export function EpisodeChoices({ id, picked, canRemove, disabled, onPick }: Props) {
   const { api } = useSession();
-  const { selection, choosing } = useTitleRequests();
+  const { selection, choosing, review } = useTitleRequests();
   const result = useQuery({
     queryKey: ["episodes", id],
     queryFn: ({ signal }) => api.discovery.listEpisodes({ parentId: id }, { signal }),
@@ -51,7 +52,12 @@ export function EpisodeChoices({ id, picked, disabled, onPick }: Props) {
         const detail = [
           airDate(title.releases?.aired),
           facts(title).runtime,
-          item && (item.downloadId ? "Managed" : "Requested"),
+          item &&
+            (item.downloadId
+              ? item.affectedMediaIds.length > 1
+                ? `Pack of ${item.affectedMediaIds.length} episodes`
+                : "Individual download"
+              : "Requested"),
         ]
           .filter(Boolean)
           .join(" · ");
@@ -68,10 +74,12 @@ export function EpisodeChoices({ id, picked, disabled, onPick }: Props) {
               <div className={styles.check}>
                 <Checkbox
                   hideLabel
-                  label={`Select episode ${position ?? ""} ${title.displayTitle}`}
+                  label={`${item ? "Review removal of" : "Select"} episode ${position ?? ""} ${title.displayTitle}`}
                   checked={!!item || picked === "all" || !!picked?.has(id)}
-                  disabled={disabled || !!item}
-                  onCheckedChange={(checked) => onPick(available, id, checked)}
+                  disabled={disabled || (!!item && !canRemove)}
+                  onCheckedChange={(checked) =>
+                    item ? review(item) : onPick(available, id, checked)
+                  }
                 />
               </div>
             )}

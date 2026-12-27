@@ -1,16 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { useSession } from "../../../api/context";
+import type { SelectedMedia } from "../../../api/generated/crabber/v1/selection_pb";
 import type { DownloadPreferences } from "./DownloadFields";
 import { policies, preferences, request } from "./preferences";
 
 type Change =
+  | { kind: "delete"; id: string; mediaIds: string[] }
   | { kind: "download" | "stop" | "cancel" | "retention"; id: string }
   | { kind: "batch"; ids: string[]; onAccepted: (id: string) => void };
 
 function useRequests(id: string) {
   const { api, downloadsConfigured, administrator } = useSession();
   const [choosing, setChoosing] = useState(false);
+  const [removal, review] = useState<SelectedMedia>();
   const cache = useQueryClient();
   const saved = useQuery({
     queryKey: ["request-defaults"],
@@ -28,6 +31,13 @@ function useRequests(id: string) {
   const mutation = useMutation({
     mutationFn: async (change: Change) => {
       switch (change.kind) {
+        case "delete":
+          await api.selections.delete({
+            downloadId: change.id,
+            confirmedMediaIds: change.mediaIds,
+          });
+          await cache.invalidateQueries({ queryKey: ["title", id] });
+          break;
         case "batch":
           for (const target of change.ids) {
             await api.selections.download(request(target, value));
@@ -61,6 +71,8 @@ function useRequests(id: string) {
   const failed = saved.isError || selection.isError;
   const ready = !!selection.data && !!saved.data && !busy && !failed;
   return {
+    removal,
+    review,
     choosing,
     setChoosing,
     value,
@@ -73,6 +85,9 @@ function useRequests(id: string) {
     retentionChanged: value.retention !== initial.retention,
     change: mutation.mutate,
     error: mutation.isError,
+    removalFailed:
+      mutation.isError &&
+      (mutation.variables.kind === "delete" || mutation.variables.kind === "cancel"),
     failed,
     retry: () => {
       if (saved.isError) void saved.refetch();

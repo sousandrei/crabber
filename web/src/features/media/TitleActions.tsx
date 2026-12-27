@@ -7,6 +7,7 @@ import { DownloadContext } from "../activity/useDownloads";
 import { DownloadOptions } from "./options/DownloadOptions";
 import { audioChoices } from "./options/preferences";
 import { useTitleRequests } from "./options/Requests";
+import { Removal } from "./seasons/Removal";
 import styles from "./TitleActions.module.css";
 
 type Props = { id: string; name: string; kind: TitleKind; watch?: string };
@@ -42,7 +43,11 @@ function Primary({ id, kind }: Props) {
         onClick={() => setChoosing(!choosing)}
       >
         {!choosing && <Download aria-hidden />}
-        {choosing ? "Cancel selection" : "Download"}
+        {choosing
+          ? "Close selection"
+          : selection?.selected.length
+            ? "Manage downloads"
+            : "Download"}
       </Button>
     );
   if (item?.downloadId || transfer)
@@ -96,8 +101,11 @@ export function TitleActions(props: Props) {
     failed,
     error,
     retry,
+    removal,
+    review,
   } = useTitleRequests();
   const { watch, name, id } = props;
+  const managed = selection?.selected.find((row) => row.mediaId === id && row.downloadId);
   const canWatch = watch && /^https?:\/\//i.test(watch);
   const retention =
     administrator &&
@@ -114,6 +122,11 @@ export function TitleActions(props: Props) {
           </a>
         )}
         {(!canWatch || props.kind === TitleKind.SERIES) && <Primary {...props} />}
+        {managed && (
+          <Button variant="ghost" disabled={!ready} onClick={() => review(managed)}>
+            Delete download
+          </Button>
+        )}
         {downloadsConfigured && !busy && !failed && (
           <DownloadOptions
             value={value}
@@ -123,6 +136,7 @@ export function TitleActions(props: Props) {
           />
         )}
       </div>
+      {removal && <Removal item={removal} id={id} name={name} />}
       {selection?.futureRequestedBy && !choosing && (
         <AlertDialog
           title="Stop future episodes?"

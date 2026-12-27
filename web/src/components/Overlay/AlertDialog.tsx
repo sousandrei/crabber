@@ -4,7 +4,10 @@ import { Button } from "../Button/Button";
 import type { DialogProps } from "./Dialog";
 import styles from "./Overlay.module.css";
 
-type AlertDialogProps = Pick<DialogProps, "trigger" | "title" | "children"> & {
+type AlertDialogProps = Pick<DialogProps, "title" | "children"> & {
+  trigger?: DialogProps["trigger"];
+  onDismiss?: () => void;
+  confirmDisabled?: boolean;
   description: string;
   confirmLabel: string;
   onConfirm: () => void;
@@ -12,6 +15,8 @@ type AlertDialogProps = Pick<DialogProps, "trigger" | "title" | "children"> & {
 
 export function AlertDialog({
   trigger,
+  onDismiss,
+  confirmDisabled,
   title,
   description,
   children,
@@ -21,8 +26,13 @@ export function AlertDialog({
   const cancel = useRef<HTMLButtonElement>(null);
 
   return (
-    <Base.Root>
-      <Base.Trigger render={trigger} />
+    <Base.Root
+      defaultOpen={!trigger}
+      onOpenChange={(open) => {
+        if (!open) onDismiss?.();
+      }}
+    >
+      {trigger && <Base.Trigger render={trigger} />}
       <Base.Portal>
         <Base.Backdrop className={styles.backdrop} />
         <Base.Popup className={styles.dialog} initialFocus={cancel}>
@@ -32,6 +42,7 @@ export function AlertDialog({
           <div className={styles.actions}>
             <Base.Close ref={cancel} render={<Button variant="ghost">Cancel</Button>} />
             <Base.Close
+              disabled={confirmDisabled}
               onClick={onConfirm}
               render={<Button variant="danger">{confirmLabel}</Button>}
             />
