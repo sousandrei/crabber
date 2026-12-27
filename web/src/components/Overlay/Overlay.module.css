@@ -125,3 +125,53 @@
     border: 1px solid CanvasText;
   }
 }
+.dialog[role="alertdialog"] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.dialog[role="alertdialog"] .body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.dialog[role="alertdialog"] .actions {
+  flex: none;
+  background: var(--popup);
+  padding-block: 12px var(--pad);
+  margin-block: 8px calc(-1 * var(--pad));
+  z-index: 1;
+}
+@media (height < 42rem), (width < 30rem) {
+  .dialog[role="alertdialog"] {
+    --pad: 18px;
+  }
+  .dialog[role="alertdialog"] .title {
+    font-size: 1.8rem;
+  }
+  .dialog[role="alertdialog"] .body {
+    margin-top: 14px;
+  }
+  .dialog[role="alertdialog"] .description {
+    font-size: 0.9rem;
+  }
+}
+@media (height < 28rem) {
+  .dialog[role="alertdialog"] {
+    width: min(38rem, calc(100% - 24px));
+    --pad: 12px;
+    max-height: calc(100dvh - 16px);
+    overflow: auto;
+  }
+  .dialog[role="alertdialog"] .body {
+    min-height: 6rem;
+    margin-top: 8px;
+  }
+  .dialog[role="alertdialog"] .description {
+    margin-top: 5px;
+  }
+  .dialog[role="alertdialog"] .actions {
+    margin-top: 0;
+    padding-top: 8px;
+  }
+}

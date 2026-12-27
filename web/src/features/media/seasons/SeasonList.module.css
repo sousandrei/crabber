@@ -91,11 +91,21 @@
   margin-top: 8px;
 }
 .affected {
-  padding-inline-start: 18px;
+  list-style: none;
+  padding: 0;
   margin: 0;
 }
+.affected li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 6px;
+  line-height: 1.35;
+  font-size: 0.93rem;
+}
 .affected li + li {
-  margin-top: 5px;
+  border-top: 1px solid var(--line);
 }
 @container (max-width: 30rem) {
   .row {
@@ -193,4 +203,39 @@
   .confirm {
     padding: 12px;
   }
+}
+.scope {
+  min-width: 0;
+}
+.list {
+  max-height: min(28dvh, 15rem);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-inline-end: 14px;
+  overflow-wrap: anywhere;
+}
+.list:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.review small {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+@media (max-height: 36rem) {
+  .list {
+    max-height: clamp(4rem, calc(100dvh - 322px), 8rem);
+  }
+}
+.bar {
+  display: flex;
+  justify-content: center;
+  width: 10px;
+  touch-action: none;
+}
+.thumb {
+  width: 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 35%, transparent);
 }

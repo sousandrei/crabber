@@ -1,3 +1,4 @@
+import { ScrollArea } from "@base-ui/react/scroll-area";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "../../../api/context";
 import type {
@@ -6,6 +7,9 @@ import type {
 } from "../../../api/generated/crabber/v1/discovery_pb";
 import type { SelectedMedia } from "../../../api/generated/crabber/v1/selection_pb";
 import { AlertDialog } from "../../../components/Overlay/AlertDialog";
+import { useFileSizes } from "../../capacity/queries";
+import { Recovery } from "../../capacity/Recovery";
+import { bytes } from "../../capacity/sizes";
 import { useTitleRequests } from "../options/Requests";
 import styles from "./SeasonList.module.css";
 import type { RemovalJob } from "./selection";
@@ -87,6 +91,8 @@ function unchanged(item: SelectedMedia, current?: SelectedMedia) {
 export function Removal({ id, name, items, additions = [], onConfirm, onDismiss }: Props) {
   const { review, change, ready, selection } = useTitleRequests();
   const ids = items.flatMap((item) => item.affectedMediaIds);
+  const files = useFileSizes(ids);
+  const sizes = new Map([...files].map(([key, file]) => [key, bytes(file.bytes)]));
   const labels = useLabels(id, name, ids);
   const cache = useQueryClient();
   const seasons = cache.getQueryData<ListSeasonsResponse>(["seasons", id])?.seasons ?? [];
@@ -156,43 +162,64 @@ export function Removal({ id, name, items, additions = [], onConfirm, onDismiss 
       ) : labels.isPending || extra.isPending ? (
         <span role="status">Checking affected episodes…</span>
       ) : (
-        <div className={styles.review}>
-          {additions.length > 0 && (
-            <>
-              <strong>Download</strong>
-              <ul className={styles.affected}>
-                {additions
-                  .filter((key) => names.has(key))
-                  .map((key) => (
-                    <li key={key}>{names.get(key)}</li>
-                  ))}
-                {extra.data.map(({ id, label }) => (
-                  <li key={id}>{label}</li>
-                ))}
-              </ul>
-            </>
-          )}
-          {retained.size > 0 && (
-            <>
-              <strong>Request again</strong>
-              <ul className={styles.affected}>
-                {labels.data
-                  .filter((row) => retained.has(row.id))
-                  .map(({ id, label }) => (
-                    <li key={id}>{label}</li>
-                  ))}
-              </ul>
-            </>
-          )}
-          {mixed && <strong>{hasDownload ? "Remove" : "Cancel request"}</strong>}
-          <ul className={styles.affected}>
-            {labels.data
-              .filter((row) => !retained.has(row.id))
-              .map(({ id, label }) => (
-                <li key={id}>{label}</li>
-              ))}
-          </ul>
-        </div>
+        <>
+          {hasDownload && <Recovery items={items} files={files} mixed={mixed} />}
+          <ScrollArea.Root className={styles.scope}>
+            <ScrollArea.Viewport className={styles.list} aria-label="Affected titles">
+              <ScrollArea.Content>
+                <div className={styles.review}>
+                  {additions.length > 0 && (
+                    <>
+                      <strong>Download</strong>
+                      <ul className={styles.affected}>
+                        {additions
+                          .filter((key) => names.has(key))
+                          .map((key) => (
+                            <li key={key}>{names.get(key)}</li>
+                          ))}
+                        {extra.data.map(({ id, label }) => (
+                          <li key={id}>
+                            <span>{label}</span>
+                            {sizes.get(id) && <small>{sizes.get(id)}</small>}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                  {retained.size > 0 && (
+                    <>
+                      <strong>Request again</strong>
+                      <ul className={styles.affected}>
+                        {labels.data
+                          .filter((row) => retained.has(row.id))
+                          .map(({ id, label }) => (
+                            <li key={id}>
+                              <span>{label}</span>
+                              {sizes.get(id) && <small>{sizes.get(id)}</small>}
+                            </li>
+                          ))}
+                      </ul>
+                    </>
+                  )}
+                  {mixed && <strong>{hasDownload ? "Remove" : "Cancel request"}</strong>}
+                  <ul className={styles.affected}>
+                    {labels.data
+                      .filter((row) => !retained.has(row.id))
+                      .map(({ id, label }) => (
+                        <li key={id}>
+                          <span>{label}</span>
+                          {sizes.get(id) && <small>{sizes.get(id)}</small>}
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              </ScrollArea.Content>
+            </ScrollArea.Viewport>
+            <ScrollArea.Scrollbar className={styles.bar}>
+              <ScrollArea.Thumb className={styles.thumb} />
+            </ScrollArea.Scrollbar>
+          </ScrollArea.Root>
+        </>
       )}
     </AlertDialog>
   );
