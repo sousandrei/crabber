@@ -48,7 +48,7 @@ async fn lost_response_recovers_once_then_tracks_pause_unpack_and_failure() -> a
                         .split('&')
                         .next()
                         .unwrap();
-                    assert!(key.starts_with("crabber-"));
+                    assert!(key.starts_with("crabber-Test-Series-S01-"));
                     json!({"queue":{"slots":[{"filename":key,"status":"Paused","nzo_id":client}]}})
                 }
                 3 => json!({"history":{"slots":[],"last_history_update":1}}),
@@ -93,7 +93,9 @@ async fn lost_response_recovers_once_then_tracks_pause_unpack_and_failure() -> a
         ),
     ]);
     assert!(matches!(
-        manager.submit(vec![1], &Wanted::Episodes(&wanted)).await,
+        manager
+            .submit("Test: /Series?", vec![1], &Wanted::Episodes(&wanted), None)
+            .await,
         Err(Error::Client(sabnzbd::Error::Invalid))
     ));
     let id = manager.db.nzb_ids().await?.pop().unwrap();

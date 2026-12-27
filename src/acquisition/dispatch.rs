@@ -146,6 +146,7 @@ impl Manager {
     async fn submit(
         &self,
         payload: Payload,
+        title: &str,
         wanted: &Wanted<'_>,
         swap: Option<&Swap>,
     ) -> Result<bool, Error> {
@@ -157,18 +158,11 @@ impl Manager {
                 .submit(plan, self.media.as_deref().ok_or(Error::Client)?)
                 .await
                 .is_ok(),
-            Payload::Nzb(data) if swap.is_some() => self
-                .usenet
-                .as_ref()
-                .ok_or(Error::Client)?
-                .submit_pack(data, wanted, swap)
-                .await
-                .is_ok(),
             Payload::Nzb(data) => self
                 .usenet
                 .as_ref()
                 .ok_or(Error::Client)?
-                .submit(data, wanted)
+                .submit(title, data, wanted, swap)
                 .await
                 .is_ok(),
         })
@@ -427,7 +421,9 @@ impl Manager {
                 return self.retire(job).await;
             }
             let plan = swap.as_ref().filter(|_| score.coverage == 3);
-            let submitted = self.submit(payload, &wanted, plan).await?;
+            let submitted = self
+                .submit(payload, &req.query.title, &wanted, plan)
+                .await?;
             if submitted || self.db.current_transfer(id).await?.is_some() {
                 return Ok(());
             }

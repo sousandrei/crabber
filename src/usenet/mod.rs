@@ -71,6 +71,36 @@ pub struct Manager {
 
 const KIND: &str = "sabnzbd";
 
+// Persist the label with the UUID so history lookup and cleanup keep using
+// the original name even if the catalog title changes after submission.
+fn submission_id(title: &str, titles: &[Title]) -> String {
+    let mut label = title
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join("-");
+    label.truncate(48);
+    let label = label.trim_end_matches('-');
+    let label = if label.is_empty() { "Media" } else { label };
+    let uuid = uuid::Uuid::now_v7();
+    match titles {
+        [
+            Title {
+                season: Some(s),
+                episode: Some(e),
+                ..
+            },
+        ] => format!("{label}-S{s:02}E{e:02}-{uuid}"),
+        [
+            Title {
+                season: Some(s), ..
+            },
+            rest @ ..,
+        ] if rest.iter().all(|t| t.season == Some(*s)) => format!("{label}-S{s:02}-{uuid}"),
+        _ => format!("{label}-{uuid}"),
+    }
+}
+
 impl Manager {
     pub(crate) fn folder(&self) -> &std::path::Path {
         self.storage.folder()
@@ -150,11 +180,9 @@ impl Manager {
 
     /// # Errors
     /// Malformed selections, duplicate ownership, storage failure or uncertain submission.
-    pub async fn submit(&self, nzb: Vec<u8>, wanted: &Wanted<'_>) -> Result<String, Error> {
-        self.submit_pack(nzb, wanted, None).await
-    }
-    pub(crate) async fn submit_pack(
+    pub(crate) async fn submit(
         &self,
+        title: &str,
         nzb: Vec<u8>,
         wanted: &Wanted<'_>,
         swap: Option<&crate::database::nzb::Swap>,
@@ -177,7 +205,7 @@ impl Manager {
             return Err(Error::Selection);
         }
         self.check().await?;
-        let id = uuid::Uuid::now_v7().to_string();
+        let id = submission_id(title, &titles);
         let reserved = if swap.is_some() {
             self.db.reserve_pack(&id, &titles, swap).await?
         } else {
