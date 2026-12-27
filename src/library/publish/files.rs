@@ -194,13 +194,58 @@ pub(super) fn remove(root: &Path, target: &str, stamp: &str) -> Result<()> {
         return Ok(());
     }
     ensure!(identity(&output)? == stamp, "library file was replaced");
-    fs::remove_file(output)?;
+    fs::remove_file(&output)?;
+    prune_empty_folders(root, &output)
+}
+
+// Only try the season and title directories above this verified link.
+// remove_dir checks emptiness atomically, including files added during cleanup.
+fn prune_empty_folders(root: &Path, output: &Path) -> Result<()> {
+    let library = root.join("library");
+    for folder in output.ancestors().skip(1).take(2) {
+        if folder.parent() == Some(library.as_path()) {
+            break;
+        }
+        match fs::remove_dir(folder) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) if error.kind() == io::ErrorKind::DirectoryNotEmpty => break,
+            Err(error) => return Err(error.into()),
+        }
+    }
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pruning_preserves_siblings_and_library_roots() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let root = temp.path();
+        let series = root.join("library/shows/Example");
+        let season = series.join("Season 01");
+        let sibling = series.join("Season 02");
+        fs::create_dir_all(&season)?;
+        fs::create_dir(&sibling)?;
+        fs::write(season.join("E02.mkv"), b"keep")?;
+
+        let episode = season.join("E01.mkv");
+        prune_empty_folders(root, &episode)?;
+        assert_eq!(fs::read(season.join("E02.mkv"))?, b"keep");
+        fs::remove_file(season.join("E02.mkv"))?;
+        prune_empty_folders(root, &episode)?;
+        assert!(!season.exists());
+        assert!(sibling.is_dir());
+
+        let movies = root.join("library/movies");
+        fs::create_dir_all(movies.join("Film"))?;
+        prune_empty_folders(root, &movies.join("Film/Film.mkv"))?;
+        assert!(!movies.join("Film").exists());
+        assert!(movies.is_dir());
+        Ok(())
+    }
 
     #[test]
     fn recovery_restores_only_verified_names_and_never_replaces_files() -> Result<()> {
@@ -284,7 +329,8 @@ mod tests {
             file_id::get_file_id(&output)?
         );
         remove(root, target, &stamp)?;
-        assert!(!output.exists());
+        assert!(!root.join("library/shows/Example").exists());
+        assert!(root.join("library/shows").is_dir());
         assert_eq!(fs::read(&input)?, b"original");
 
         let torrent = Source {
