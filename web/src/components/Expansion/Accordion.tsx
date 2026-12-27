@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import styles from "./Expansion.module.css";
 
 type AccordionProps = {
-  items: readonly { value: string; label: string; content: ReactNode }[];
+  items: readonly { value: string; label: ReactNode; content: ReactNode }[];
   defaultValue?: string[];
 };
 
