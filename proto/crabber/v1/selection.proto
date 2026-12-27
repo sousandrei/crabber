@@ -13,6 +13,8 @@ service SelectionService {
   rpc ListSelections(ListSelectionsRequest) returns (ListSelectionsResponse);
   // Browse the shared selection grouped by movie or series before pagination.
   rpc ListLibrary(ListLibraryRequest) returns (ListLibraryResponse);
+  // Resolve pending requests and client transfers to their catalog titles.
+  rpc ListActivity(ListActivityRequest) returns (ListActivityResponse);
   // Select a title or the known members of a collection. Safe to repeat.
   rpc Download(DownloadRequest) returns (DownloadResponse);
   // Inspect wanted units, requester and whole-job removal scope.
@@ -180,4 +182,26 @@ message LibraryEntry {
   repeated string media_ids = 2;
   uint32 in_jellyfin = 3;
   bool following = 4;
+}
+
+message ListActivityRequest {}
+
+message ListActivityResponse {
+  repeated ActivityUnit units = 1;
+}
+
+// One selected movie or episode. Join to WatchDownloads by media_id.
+message ActivityUnit {
+  string media_id = 1;
+  string acquisition_id = 2;
+  Title title = 3;
+  optional uint32 season = 4;
+  optional uint32 episode = 5;
+  optional string release_date = 6;
+  optional int64 next_attempt = 7;
+  optional uint64 required_bytes = 8;
+  optional uint64 free_bytes = 9;
+  bool in_jellyfin = 10;
+  bool incomplete_search = 11;
+  bool submitted = 12;
 }

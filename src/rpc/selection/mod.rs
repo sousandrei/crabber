@@ -67,6 +67,55 @@ impl SelectionService for Service {
         })
     }
 
+    async fn list_activity<'a>(
+        &'a self,
+        ctx: RequestContext,
+        _request: ServiceRequest<'_, api::ListActivityRequest>,
+    ) -> ServiceResult<impl Encodable<api::ListActivityResponse> + Send + use<'a>> {
+        identity(&ctx)?;
+        let rows = database(&ctx)?.activity().await.map_err(storage)?;
+
+        let units = rows
+            .into_iter()
+            .map(|row| {
+                let title = api::Title {
+                    kind: match row.kind.as_str() {
+                        "series" => api::TitleKind::Series,
+                        "movie" => api::TitleKind::Movie,
+                        "special" => api::TitleKind::Special,
+                        _ => api::TitleKind::Episode,
+                    }
+                    .into(),
+                    id: Some(row.id),
+                    display_title: row.title,
+                    has_poster: row.poster.is_some(),
+                    has_background: row.background.is_some(),
+                    ..Default::default()
+                };
+                api::ActivityUnit {
+                    media_id: row.media_id,
+                    acquisition_id: row.acquisition_id,
+                    title: title.into(),
+                    season: row.season.and_then(|n| n.try_into().ok()),
+                    episode: row.episode.and_then(|n| n.try_into().ok()),
+                    release_date: row.release,
+                    next_attempt: row.next_attempt,
+                    required_bytes: row.required.and_then(|n| n.try_into().ok()),
+                    free_bytes: row.free.and_then(|n| n.try_into().ok()),
+                    in_jellyfin: row.available,
+                    incomplete_search: row.incomplete,
+                    submitted: row.submitted,
+                    ..Default::default()
+                }
+            })
+            .collect();
+
+        Response::ok(api::ListActivityResponse {
+            units,
+            ..Default::default()
+        })
+    }
+
     async fn list_library<'a>(
         &'a self,
         ctx: RequestContext,

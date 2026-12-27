@@ -127,6 +127,8 @@ pub(super) async fn download(
     assert_eq!(entry.title.kind.as_known(), Some(api::TitleKind::Series));
     assert_ne!(entry.title.id.as_ref(), Some(&id));
 
+    verify_activity(&rpc, entry, ids.len()).await?;
+
     let duplicate = rpc.download(request.clone()).await?;
     assert_eq!(duplicate.view().acquisition_ids.len(), 0);
     let selection = rpc
@@ -455,5 +457,25 @@ async fn narrowing_a_pack_keeps_the_chosen_episode_requested_through_cleanup() -
             .iter()
             .any(|job| job.scope == next)
     );
+    Ok(())
+}
+
+async fn verify_activity(
+    rpc: &Client,
+    entry: &api::LibraryEntry,
+    count: usize,
+) -> anyhow::Result<()> {
+    let activity = rpc
+        .list_activity(api::ListActivityRequest::default())
+        .await?
+        .view()
+        .to_owned_message()?;
+    assert_eq!(activity.units.len(), count);
+    for (number, unit) in (1..).zip(&activity.units) {
+        assert_eq!(unit.title.id, entry.title.id);
+        assert_eq!((unit.season, unit.episode), (Some(1), Some(number)));
+        assert!(!unit.submitted);
+    }
+
     Ok(())
 }
