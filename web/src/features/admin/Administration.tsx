@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { ShieldAlert } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useSession } from "../../api/context";
@@ -23,6 +23,7 @@ export function Administration() {
 }
 
 function Settings() {
+  const { tab } = useSearch({ from: "/settings" });
   const { administrator, api } = useSession();
   const [library, setLibrary] = useState<PolicyDraft>({});
   const [connections, setConnections] = useState<Draft>({});
@@ -56,6 +57,7 @@ function Settings() {
   return (
     <>
       <Tabs
+        defaultValue={tab}
         label="Administration"
         items={[
           {

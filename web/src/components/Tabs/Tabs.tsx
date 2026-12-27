@@ -4,12 +4,13 @@ import styles from "./Tabs.module.css";
 
 type TabsProps = {
   label: string;
+  defaultValue?: string;
   items: readonly { value: string; label: string; content: ReactNode; keepMounted?: boolean }[];
 };
 
-export function Tabs({ label, items }: TabsProps) {
+export function Tabs({ label, items, defaultValue }: TabsProps) {
   return (
-    <Base.Root defaultValue={items[0]?.value} className={styles.root}>
+    <Base.Root defaultValue={defaultValue ?? items[0]?.value} className={styles.root}>
       <Base.List aria-label={label} activateOnFocus className={styles.list}>
         {items.map((item) => (
           <Base.Tab key={item.value} value={item.value} className={styles.tab}>

@@ -33,6 +33,8 @@ const activity = createRoute({ getParentRoute: () => root, path: "activity", com
 const settings = createRoute({
   getParentRoute: () => root,
   path: "settings",
+  validateSearch: (input): { tab?: "connections" } =>
+    input.tab === "connections" ? { tab: "connections" } : {},
   component: Administration,
 });
 const search = createRoute({
