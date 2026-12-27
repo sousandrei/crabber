@@ -1,0 +1,206 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            WITH units AS (\n                SELECT a.title_id,a.acquisition_id, j.item_id,\n                    EXISTS(SELECT 1 FROM torrent_files WHERE title_id=a.title_id)\n                    OR EXISTS(SELECT 1 FROM nzb_titles WHERE title_id=a.title_id) AS submitted\n                FROM acquisition_titles a\n                JOIN titles t ON t.id=a.title_id AND t.audience='general'\n                LEFT JOIN jellyfin_items j ON j.title_id=a.title_id\n                WHERE (?1 IS NULL OR a.title_id=?1)\n            ), paths AS (\n                SELECT u.*,s.id AS series,\n                    CASE WHEN p.kind='season' THEN parent.position WHEN p.kind='specials' THEN 0 END AS season,\n                    m.position AS episode,\n                    row_number() OVER (PARTITION BY u.title_id ORDER BY s.id IS NULL,s.id,p.id) AS path\n                FROM units u\n                LEFT JOIN memberships m ON m.member_id=u.title_id\n                LEFT JOIN titles p ON p.id=m.parent_id AND p.audience='general'\n                LEFT JOIN memberships parent ON parent.member_id=p.id AND p.kind IN ('season','specials')\n                LEFT JOIN titles s ON s.id=coalesce(parent.parent_id,p.id) AND s.kind='series' AND s.audience='general'\n                WHERE u.item_id IS NULL OR u.submitted\n            )\n            SELECT u.title_id AS \"media_id!: String\",u.acquisition_id AS \"acquisition_id!: String\",\n                t.title_id AS \"id!: String\",coalesce(nullif(t.original_title,''),t.title) AS \"title!: String\",\n                t.poster AS \"poster?: String\",t.background AS \"background?: String\",root.kind AS \"kind!: String\",\n                u.season AS \"season?: i64\",CASE WHEN u.series IS NOT NULL THEN u.episode END AS \"episode?: i64\",\n                coalesce(m.aired,m.digital,m.physical,m.released,m.theatrical) AS \"release?: String\",\n                job.next_run AS \"next_attempt?: i64\",\n                json_extract(a.progress,'$.shortage[0]') AS \"required?: i64\",\n                json_extract(a.progress,'$.shortage[1]') AS \"free?: i64\",\n                u.item_id AS \"jellyfin_item?: String\",\n                coalesce(json_extract(a.progress,'$.incomplete_search'),0) AS \"incomplete!: bool\",\n                u.submitted AS \"submitted!: bool\",\n                (u.item_id IS NULL AND coalesce(checking.scheduled_at,r.completed_at) <= unixepoch()-?2\n                    AND EXISTS(SELECT 1 FROM library_links WHERE title_id=u.title_id))\n                    IS TRUE AS \"jellyfin_delayed!: bool\",\n                r.completed_at AS \"completed_at?: i64\",\n                coalesce(r.torrent_id,r.nzb_id) AS \"completed_download_id?: String\",\n                CASE WHEN r.torrent_id IS NOT NULL THEN 'qBittorrent'\n                     WHEN r.nzb_id IS NOT NULL THEN 'SABnzbd' END AS \"completed_client?: String\",\n                CASE WHEN json_array_length(a.progress,'$.failed') > 0\n                    AND row_number() OVER (PARTITION BY a.id ORDER BY u.title_id)=1\n                    THEN a.progress END AS \"history?: String\"\n            FROM paths u JOIN acquisitions a ON a.id=u.acquisition_id\n            JOIN title_metadata m ON m.title_id=u.title_id\n            JOIN title_metadata t ON t.title_id=coalesce(u.series,u.title_id)\n            JOIN titles root ON root.id=t.title_id\n            LEFT JOIN scheduled_jobs checking ON checking.kind='jellyfin_check' AND checking.scope=u.title_id\n            LEFT JOIN retention_units r ON r.title_id=u.title_id\n            LEFT JOIN scheduled_jobs job ON job.kind='acquisition' AND job.scope=u.acquisition_id\n            WHERE u.path=1 ORDER BY u.acquisition_id,u.season,u.episode,u.title_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "name": "media_id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "acquisition_titles",
+            "name": "title_id"
+          }
+        }
+      },
+      {
+        "name": "acquisition_id!: String",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "acquisition_titles",
+            "name": "acquisition_id"
+          }
+        }
+      },
+      {
+        "name": "id!: String",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "title_id"
+          }
+        }
+      },
+      {
+        "name": "title!: String",
+        "ordinal": 3,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "poster?: String",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "poster"
+          }
+        }
+      },
+      {
+        "name": "background?: String",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "background"
+          }
+        }
+      },
+      {
+        "name": "kind!: String",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "titles",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "season?: i64",
+        "ordinal": 7,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "episode?: i64",
+        "ordinal": 8,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "release?: String",
+        "ordinal": 9,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "next_attempt?: i64",
+        "ordinal": 10,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "scheduled_jobs",
+            "name": "next_run"
+          }
+        }
+      },
+      {
+        "name": "required?: i64",
+        "ordinal": 11,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "free?: i64",
+        "ordinal": 12,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "jellyfin_item?: String",
+        "ordinal": 13,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "jellyfin_items",
+            "name": "item_id"
+          }
+        }
+      },
+      {
+        "name": "incomplete!: bool",
+        "ordinal": 14,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "submitted!: bool",
+        "ordinal": 15,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "jellyfin_delayed!: bool",
+        "ordinal": 16,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "completed_at?: i64",
+        "ordinal": 17,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "retention_units",
+            "name": "completed_at"
+          }
+        }
+      },
+      {
+        "name": "completed_download_id?: String",
+        "ordinal": 18,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "completed_client?: String",
+        "ordinal": 19,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "history?: String",
+        "ordinal": 20,
+        "type_info": "Null",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      true,
+      true,
+      false,
+      null,
+      null,
+      null,
+      false,
+      null,
+      null,
+      false,
+      null,
+      null,
+      null,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "954185a71240a42185696d718305c8cbd4a7404652eee1678782ea651e7e7413"
+}

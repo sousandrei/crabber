@@ -15,6 +15,8 @@ service SelectionService {
   rpc ListLibrary(ListLibraryRequest) returns (ListLibraryResponse);
   // Resolve pending requests and client transfers to their catalog titles.
   rpc ListActivity(ListActivityRequest) returns (ListActivityResponse);
+  // Ask Jellyfin to index a published download again, without downloading it again.
+  rpc RetryLibraryUpdate(RetryLibraryUpdateRequest) returns (RetryLibraryUpdateResponse);
   // Select a title or the known members of a collection. Safe to repeat.
   rpc Download(DownloadRequest) returns (DownloadResponse);
   // Inspect wanted units, requester and whole-job removal scope.
@@ -203,6 +205,12 @@ message ReplacedRelease {
   optional string reason = 4;
 }
 
+message RetryLibraryUpdateRequest {
+  string media_id = 1;
+}
+
+message RetryLibraryUpdateResponse {}
+
 // One selected movie or episode. Join to WatchDownloads by media_id.
 message ActivityUnit {
   string media_id = 1;
@@ -221,4 +229,5 @@ message ActivityUnit {
   optional int64 completed_at = 13;
   optional string completed_download_id = 14;
   optional string completed_client = 15;
+  bool jellyfin_delayed = 16;
 }

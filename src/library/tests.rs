@@ -6,6 +6,28 @@ use crate::{
 };
 
 #[tokio::test]
+async fn indexing_survives_restart_and_a_stale_check_cannot_replace_a_retry() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("db");
+    let db = Database::open(&path).await?;
+    let key = MediaId::generate().to_string();
+    db.start_library_check(&key).await?;
+    let initial = db.upcoming_jobs(1).await?.remove(0);
+    db.advance_library_check(initial.revision, 30).await?;
+    db.finish_job(initial.revision, None).await?;
+    db.close().await;
+
+    let db = Database::open(&path).await?;
+    let next = db.upcoming_jobs(1).await?.remove(0);
+    assert_eq!(next.next_run, initial.scheduled_at + 30);
+    db.start_library_check(&key).await?;
+    db.advance_library_check(next.revision, 60).await?;
+    let retry = db.upcoming_jobs(1).await?.remove(0);
+    assert_eq!(retry.next_run, retry.scheduled_at + 10);
+    Ok(())
+}
+
+#[tokio::test]
 async fn verified_changes_survive_cleanup_and_preserve_the_jellyfin_path() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("db");

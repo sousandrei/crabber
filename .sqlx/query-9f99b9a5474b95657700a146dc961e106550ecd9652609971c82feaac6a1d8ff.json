@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO scheduled_jobs(kind,scope,scheduled_at,next_run)\n             SELECT kind,scope,scheduled_at,scheduled_at+? FROM scheduled_jobs WHERE revision=?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "9f99b9a5474b95657700a146dc961e106550ecd9652609971c82feaac6a1d8ff"
+}

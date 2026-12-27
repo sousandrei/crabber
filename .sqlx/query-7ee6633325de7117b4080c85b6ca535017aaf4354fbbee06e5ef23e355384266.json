@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT revision AS \"revision!\", unixepoch()-scheduled_at AS \"age!: i64\"\n               FROM scheduled_jobs WHERE kind='jellyfin_check' AND scope=?",
+  "describe": {
+    "columns": [
+      {
+        "name": "revision!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "scheduled_jobs",
+            "name": "revision"
+          }
+        }
+      },
+      {
+        "name": "age!: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "7ee6633325de7117b4080c85b6ca535017aaf4354fbbee06e5ef23e355384266"
+}

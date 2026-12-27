@@ -111,6 +111,19 @@ impl Client {
         .await
     }
 
+    /// Queue a recursive scan of one virtual folder.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid folder ID or a rejected refresh.
+    pub async fn refresh_library(&self, id: &str) -> Result<(), Error> {
+        uuid::Uuid::parse_str(id).map_err(|_| Error::Invalid)?;
+        self.post(
+            &format!("Items/{id}/Refresh?Recursive=true"),
+            &serde_json::json!({}),
+        )
+        .await
+    }
+
     #[must_use]
     pub fn watch(&self, id: &str) -> String {
         let mut url = self.server.public.clone();

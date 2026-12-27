@@ -2,6 +2,8 @@
 mod account;
 mod events;
 pub(crate) use events::listen;
+mod indexing;
+pub(crate) const INDEXING_DEADLINE: i64 = 300;
 mod matching;
 mod playback;
 pub(crate) mod publish;
@@ -57,6 +59,7 @@ pub(crate) struct Library {
     service: account::Service,
     changed: Arc<tokio::sync::Notify>,
     reconnect: tokio::sync::Notify,
+    refreshes: indexing::Refreshes,
 }
 
 impl Settings {
@@ -105,6 +108,11 @@ impl Library {
         scheduler: &mut Scheduler,
     ) -> Result<()> {
         let database = db.clone();
+        scheduler.register("jellyfin_check", move |scope| {
+            let db = database.clone();
+            async move { indexing::check(&db, &scope).await }
+        });
+        let database = db.clone();
         scheduler.register("jellyfin", move |scope| {
             let db = database.clone();
             async move {
@@ -113,15 +121,26 @@ impl Library {
                 };
                 let (title, path, change): (MediaId, String, jellyfin::Update) =
                     serde_json::from_str(&scope)?;
+                let published =
+                    matches!(change, jellyfin::Update::Created) && db.media_root.is_some();
+                if published
+                    && db.published_path(TitleId::Media(title)).await?.as_ref() != Some(&path)
+                {
+                    return Ok(());
+                }
                 library
                     .request(&db, |client| {
                         let path = &path;
                         async move { client.updated(path, change).await }
                     })
                     .await?;
-                // This notification only requests a scan. Check what Jellyfin actually sees.
-                let verified = matches!(change, jellyfin::Update::Created).then_some(path.as_str());
-                library.lookup(&db, TitleId::Media(title), verified).await?;
+                if published {
+                    db.start_library_check(&title.to_string()).await?;
+                } else {
+                    let verified =
+                        matches!(change, jellyfin::Update::Created).then_some(path.as_str());
+                    library.lookup(&db, TitleId::Media(title), verified).await?;
+                }
                 Ok(())
             }
         });
@@ -163,6 +182,7 @@ impl Library {
             service: account::Service::default(),
             changed,
             reconnect: tokio::sync::Notify::new(),
+            refreshes: indexing::Refreshes::default(),
         })
     }
 

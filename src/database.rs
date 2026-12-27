@@ -9,6 +9,7 @@ mod indexers;
 mod installation;
 pub(crate) mod jobs;
 mod library;
+mod library_checks;
 mod my_media;
 mod narrow;
 pub(crate) mod nzb;

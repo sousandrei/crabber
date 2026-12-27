@@ -68,6 +68,23 @@ impl SelectionService for Service {
         })
     }
 
+    async fn retry_library_update<'a>(
+        &'a self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, api::RetryLibraryUpdateRequest>,
+    ) -> ServiceResult<impl Encodable<api::RetryLibraryUpdateResponse> + Send + use<'a>> {
+        identity(&ctx)?;
+        let db = database(&ctx)?;
+        let id = request
+            .media_id
+            .parse::<MediaId>()
+            .map_err(|_| ConnectError::invalid_argument("Invalid media ID"))?;
+        if !db.retry_library_update(id).await.map_err(storage)? {
+            return Err(changed());
+        }
+        Response::ok(api::RetryLibraryUpdateResponse::default())
+    }
+
     async fn list_activity<'a>(
         &'a self,
         ctx: RequestContext,
@@ -111,7 +128,8 @@ impl SelectionService for Service {
                     next_attempt: row.next_attempt,
                     required_bytes: row.required.and_then(|n| n.try_into().ok()),
                     free_bytes: row.free.and_then(|n| n.try_into().ok()),
-                    in_jellyfin: row.available,
+                    in_jellyfin: row.jellyfin_item.is_some(),
+                    jellyfin_delayed: row.jellyfin_delayed,
                     incomplete_search: row.incomplete,
                     submitted: row.submitted,
                     completed_at: row.completed_at,

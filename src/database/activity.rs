@@ -14,7 +14,8 @@ pub(crate) struct ActivityUnit {
     pub next_attempt: Option<i64>,
     pub required: Option<i64>,
     pub free: Option<i64>,
-    pub available: bool,
+    pub jellyfin_item: Option<String>,
+    pub jellyfin_delayed: bool,
     pub incomplete: bool,
     pub submitted: bool,
     pub history: Option<String>,
@@ -27,6 +28,13 @@ impl Database {
     // A unit can have several catalog memberships. Choose one series path
     // for the display label, keeping one row per selected unit.
     pub(crate) async fn activity(&self) -> sqlx::Result<Vec<ActivityUnit>> {
+        self.activity_for(None).await
+    }
+
+    pub(super) async fn activity_for(
+        &self,
+        media: Option<&str>,
+    ) -> sqlx::Result<Vec<ActivityUnit>> {
         sqlx::query_as!(ActivityUnit, r#"
             WITH units AS (
                 SELECT a.title_id,a.acquisition_id, j.item_id,
@@ -35,6 +43,7 @@ impl Database {
                 FROM acquisition_titles a
                 JOIN titles t ON t.id=a.title_id AND t.audience='general'
                 LEFT JOIN jellyfin_items j ON j.title_id=a.title_id
+                WHERE (?1 IS NULL OR a.title_id=?1)
             ), paths AS (
                 SELECT u.*,s.id AS series,
                     CASE WHEN p.kind='season' THEN parent.position WHEN p.kind='specials' THEN 0 END AS season,
@@ -55,9 +64,12 @@ impl Database {
                 job.next_run AS "next_attempt?: i64",
                 json_extract(a.progress,'$.shortage[0]') AS "required?: i64",
                 json_extract(a.progress,'$.shortage[1]') AS "free?: i64",
-                u.item_id IS NOT NULL AS "available!: bool",
+                u.item_id AS "jellyfin_item?: String",
                 coalesce(json_extract(a.progress,'$.incomplete_search'),0) AS "incomplete!: bool",
                 u.submitted AS "submitted!: bool",
+                (u.item_id IS NULL AND coalesce(checking.scheduled_at,r.completed_at) <= unixepoch()-?2
+                    AND EXISTS(SELECT 1 FROM library_links WHERE title_id=u.title_id))
+                    IS TRUE AS "jellyfin_delayed!: bool",
                 r.completed_at AS "completed_at?: i64",
                 coalesce(r.torrent_id,r.nzb_id) AS "completed_download_id?: String",
                 CASE WHEN r.torrent_id IS NOT NULL THEN 'qBittorrent'
@@ -69,9 +81,10 @@ impl Database {
             JOIN title_metadata m ON m.title_id=u.title_id
             JOIN title_metadata t ON t.title_id=coalesce(u.series,u.title_id)
             JOIN titles root ON root.id=t.title_id
+            LEFT JOIN scheduled_jobs checking ON checking.kind='jellyfin_check' AND checking.scope=u.title_id
             LEFT JOIN retention_units r ON r.title_id=u.title_id
             LEFT JOIN scheduled_jobs job ON job.kind='acquisition' AND job.scope=u.acquisition_id
             WHERE u.path=1 ORDER BY u.acquisition_id,u.season,u.episode,u.title_id
-        "#).fetch_all(&self.pool).await
+        "#, media, crate::library::INDEXING_DEADLINE).fetch_all(&self.pool).await
     }
 }
