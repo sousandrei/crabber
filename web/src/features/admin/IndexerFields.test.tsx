@@ -7,7 +7,11 @@ import { IndexerFields, indexerChange } from "./IndexerFields";
 rs.mock("../../api/context", () => ({
   useSession: () => ({
     api: {
-      setup: { listIndexers: async () => ({ definitions: [{ id: "sample", name: "Sample" }] }) },
+      setup: {
+        listIndexers: async ({ refresh }: { refresh?: boolean }) => ({
+          definitions: refresh ? [{ id: "sample", name: "Sample" }] : [],
+        }),
+      },
     },
   }),
 }));
@@ -25,13 +29,14 @@ it("drops the previous indexer ID and credentials when changing to a community d
   await user.type(screen.getByLabelText("API key"), "previousKey");
 
   async function select(name: string, choice: string) {
-    await user.click(screen.getByRole("combobox", { name }));
+    await user.click(await screen.findByRole("combobox", { name }));
     await user.click(await screen.findByRole("option", { name: choice }));
   }
-  await select("Type", "Community (Cardigann)");
-  await select("Community indexer", "Sample");
+  await select("Source type", "Browse torrent sites");
+  await select("Torrent site", "Sample");
 
   const data = new FormData(view.container.querySelector("form") ?? undefined);
+  expect(data.has("key")).toBe(false);
   expect(data.getAll("id")).toEqual(["sample"]);
   expect(indexerChange(data)).toMatchObject({ kind: "cardigann", id: "sample", key: undefined });
 });

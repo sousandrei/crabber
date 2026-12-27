@@ -1,169 +1,109 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
-import { useSession } from "../../api/context";
-import { Button } from "../../components/Button/Button";
-import { Switch } from "../../components/Choice/Switch";
 import { PasswordInput } from "../../components/Input/PasswordInput";
 import { TextInput } from "../../components/Input/TextInput";
 import { Select } from "../../components/Select/Select";
 import { read } from "./ConnectionEditor";
+import { FieldHelp } from "./FieldHelp";
 import type { Draft } from "./SaveSettings";
+import { TorrentSite } from "./TorrentSite";
 
 export const kinds = [
-  { value: "nzbgeek", label: "NZBGeek" },
-  { value: "newznab", label: "Newznab" },
-  { value: "torznab", label: "Torznab" },
-  { value: "cardigann", label: "Community (Cardigann)" },
+  {
+    value: "nzbgeek",
+    label: "NZBGeek (Usenet)",
+    description:
+      "Choose this if you have an NZBGeek account. Crabber uses it to find releases for SABnzbd.",
+  },
+  {
+    value: "cardigann",
+    label: "Browse torrent sites",
+    description: "Pick a torrent site from the community list. qBittorrent handles the downloads.",
+  },
+  {
+    value: "newznab",
+    label: "Custom Usenet (Newznab)",
+    description:
+      "Use this if your Usenet indexer gave you a Newznab API address. SABnzbd handles the downloads.",
+  },
+  {
+    value: "torznab",
+    label: "Custom torrents (Torznab)",
+    description:
+      "Use this if your torrent indexer gave you a Torznab API address. qBittorrent handles the downloads.",
+  },
 ] as const;
 export type SourceDraft = NonNullable<Draft["sources"]>[number];
-
-function Community({ id, onChoose }: { id?: string; onChoose: (id: string) => void }) {
-  const { api } = useSession();
-  const [chosen, setChosen] = useState(id ?? "");
-  const cache = useQueryClient();
-  const refresh = useMutation({
-    mutationFn: () => api.setup.listIndexers({ supported: true, refresh: true }),
-    onSuccess: (data) => cache.setQueryData(["community"], data),
-  });
-  const query = useQuery({
-    queryKey: ["community"],
-    queryFn: ({ signal }) => api.setup.listIndexers({ supported: true }, { signal }),
-  });
-  const definitions = query.data?.definitions ?? [];
-  const definition = definitions.find((item) => item.id === chosen);
-  const options = definitions
-    .map((item) => ({ value: item.id, label: item.name }))
-    .sort((a, b) => a.label.localeCompare(b.label));
-  return (
-    <>
-      {id ? (
-        <input name="id" type="hidden" value={id} />
-      ) : (
-        <Select
-          name="id"
-          label="Community indexer"
-          value={chosen}
-          options={[{ value: "", label: "Choose an indexer", disabled: true }, ...options]}
-          onValueChange={(value) => {
-            setChosen(value);
-            onChoose(value);
-          }}
-        />
-      )}
-      {query.isPending ? (
-        <span role="status">Loading community indexers…</span>
-      ) : (
-        !definition &&
-        options.length === 0 && (
-          <>
-            {(refresh.isError || refresh.data?.refreshFailed) && (
-              <span role="alert">
-                Couldn’t load the catalog. Check the server connection and retry.
-              </span>
-            )}
-            <Button
-              type="button"
-              variant="secondary"
-              pending={refresh.isPending}
-              onClick={() => refresh.mutate()}
-            >
-              Load community catalog
-            </Button>
-          </>
-        )
-      )}
-      {definition?.loginMethod && <span>Sign-in method · {definition.loginMethod}</span>}
-    </>
-  );
-}
 
 export function IndexerFields({ existing }: { existing?: SourceDraft }) {
   const [kind, setKind] = useState(
     kinds.find((option) => option.value === existing?.kind)?.value ?? "nzbgeek",
   );
-  const community = kind === "cardigann";
   const geek = kind === "nzbgeek";
-  const [definition, setDefinition] = useState(existing?.id ?? "");
-  const [solver, setSolver] = useState(!!existing?.flaresolverr);
   return (
     <>
-      <Select
-        label="Type"
-        value={kind}
-        options={kinds}
-        disabled={!!existing}
-        onValueChange={setKind}
-      />
+      <FieldHelp
+        title="Source type"
+        text="An indexer searches for releases. Choose NZBGeek or browse the list of torrent sites. The custom options connect to an indexer using its API address."
+      >
+        <Select
+          label="Source type"
+          value={kind}
+          options={kinds}
+          disabled={!!existing}
+          onValueChange={setKind}
+        />
+      </FieldHelp>
+      <span role="status">{kinds.find((item) => item.value === kind)?.description}</span>
       <input name="kind" type="hidden" value={kind} />
-      {community ? (
-        <Community
-          id={existing?.id}
-          onChoose={(id) => {
-            setDefinition(id);
-            setSolver(false);
-          }}
-        />
+      {kind === "cardigann" ? (
+        <TorrentSite existing={existing} />
       ) : (
-        <TextInput
-          key={`id-${kind}`}
-          name="id"
-          label="Indexer ID"
-          defaultValue={existing?.id ?? (geek ? "nzbgeek" : "")}
-          readOnly={!!existing}
-          required
-          pattern={"[a-zA-Z0-9_\\-]+"}
-        />
-      )}
-      <Fragment key={`${kind}-${definition}`}>
-        {!geek && (
-          <TextInput
-            name="url"
-            label="Indexer URL"
-            type="url"
-            defaultValue={existing?.url}
-            required={!community}
-            hint={
-              community
-                ? "Required for private sites. Leave blank for the default public site."
-                : undefined
-            }
-          />
-        )}
-        <PasswordInput
-          name="key"
-          label={geek ? "API key" : "API key (optional)"}
-          required={geek}
-          autoComplete="new-password"
-          defaultValue={existing?.key}
-        />
-        {community && (
-          <>
+        <Fragment key={kind}>
+          <FieldHelp
+            title="Indexer ID"
+            text="A short name Crabber uses to identify this source. Use letters, numbers, hyphens or underscores. Each source needs a unique ID, which stays fixed once added."
+          >
             <TextInput
-              name="username"
-              label="Username (optional)"
-              defaultValue={existing?.username}
+              name="id"
+              label="Indexer ID"
+              defaultValue={existing?.id ?? (geek ? "nzbgeek" : "")}
+              readOnly={!!existing}
+              required
+              pattern={"[a-zA-Z0-9_\\-]+"}
             />
+          </FieldHelp>
+          {!geek && (
+            <FieldHelp
+              title="API address"
+              text="Copy the API URL from your indexer’s settings, including the path. Enter the key separately and leave any query parameters out of the address."
+            >
+              <TextInput
+                name="url"
+                label="API address"
+                type="url"
+                required
+                defaultValue={existing?.url}
+              />
+            </FieldHelp>
+          )}
+          <FieldHelp
+            title="API key"
+            text={
+              geek
+                ? "Copy the API key from your NZBGeek account. This lets Crabber search NZBGeek. SABnzbd has its own separate key."
+                : "Use the key from this indexer’s account settings. Leave this blank if the indexer allows searches without a key."
+            }
+          >
             <PasswordInput
-              name="password"
-              label="Password (optional)"
+              name="key"
+              label={geek ? "API key" : "API key (optional)"}
+              required={geek}
               autoComplete="new-password"
-              defaultValue={existing?.password}
+              defaultValue={existing?.key}
             />
-            <PasswordInput
-              name="cookie"
-              label="Cookie (optional)"
-              autoComplete="new-password"
-              defaultValue={existing?.cookie}
-            />
-            <Switch
-              label="Use FlareSolverr"
-              checked={solver}
-              onCheckedChange={setSolver}
-              name="solver"
-            />
-          </>
-        )}
-      </Fragment>
+          </FieldHelp>
+        </Fragment>
+      )}
     </>
   );
 }

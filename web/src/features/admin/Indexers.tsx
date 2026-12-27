@@ -21,7 +21,7 @@ export function Indexers({ settings, draft, setDraft, saving }: ConnectionProps)
   }
   function apply(data: FormData, editing?: string) {
     const source = indexerChange(data);
-    if (!source.id) return "Choose an indexer or enter an ID.";
+    if (!source.id) return "Choose a torrent site or enter an indexer ID.";
     if (!editing && ids.has(source.id))
       return "That ID is already in use. Edit the existing indexer instead.";
     update(source.id, source);
@@ -71,7 +71,11 @@ export function Indexers({ settings, draft, setDraft, saving }: ConnectionProps)
         );
       })}
       <div className={styles.row}>
-        <p>{ids.size ? "Add another release source." : "Choose a source for your downloads."}</p>
+        <p>
+          {ids.size
+            ? "Add another release source."
+            : "Indexers find releases for your torrent or Usenet client."}
+        </p>
         <ConnectionEditor
           name="Add indexer"
           button="Add indexer"

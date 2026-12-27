@@ -66,3 +66,36 @@
     margin-left: auto;
   }
 }
+.helpField {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  align-items: start;
+  gap: 4px;
+  --select-white-space: normal;
+}
+.info {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+  margin-top: 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.info:is(:hover, :focus-visible, [data-popup-open]) {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.info:focus-visible {
+  outline: 2px solid currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .info {
+    transition:
+      background-color 160ms,
+      color 160ms;
+  }
+}
