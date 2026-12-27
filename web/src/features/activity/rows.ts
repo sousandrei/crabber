@@ -3,7 +3,7 @@ import type { Download } from "../../api/generated/crabber/v1/download_pb";
 import type { ActivityUnit, ReplacementHistory } from "../../api/generated/crabber/v1/selection_pb";
 import { bytes } from "../capacity/sizes";
 import type { DownloadItemProps } from "./DownloadItem";
-import { finished, transferStatus, waitingStatus } from "./status";
+import { finished, indexingStatus, transferStatus, waitingStatus } from "./status";
 
 export type Row = { key: string; units: ActivityUnit[]; item: DownloadItemProps };
 const priority = {
@@ -69,7 +69,7 @@ export function activityRows(units: ActivityUnit[], downloads: Download[], offli
     append(
       job.id,
       group,
-      state,
+      group.some((u) => u.jellyfinDelayed) ? indexingStatus(true) : state,
       job.progress?.sizeBytes ? bytes(job.progress.sizeBytes) : undefined,
     );
   }
@@ -79,7 +79,15 @@ export function activityRows(units: ActivityUnit[], downloads: Download[], offli
   for (const u of units) {
     if (owned.has(u.mediaId) || u.inJellyfin) continue;
     const date = u.releaseDate && u.releaseDate > today ? u.releaseDate : "";
-    const key = [u.acquisitionId, u.title?.id, u.season, date, u.submitted].join(":");
+    const key = [
+      u.acquisitionId,
+      u.title?.id,
+      u.season,
+      date,
+      u.submitted,
+      u.completedAt !== undefined,
+      u.jellyfinDelayed,
+    ].join(":");
     const group = pending.get(key) ?? [];
     group.push(u);
     pending.set(key, group);

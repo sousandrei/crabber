@@ -17,7 +17,14 @@ function retry(message: string, at?: bigint) {
   return `${message} · Next try ${date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`;
 }
 
+export function indexingStatus(delayed: boolean): TransferState {
+  return delayed
+    ? { state: "attention", message: "Downloaded, but still missing from Jellyfin." }
+    : { state: "processing", stage: "Downloaded", message: "Adding to Jellyfin" };
+}
+
 export function waitingStatus(unit: ActivityUnit): TransferState {
+  if (unit.completedAt !== undefined) return indexingStatus(unit.jellyfinDelayed);
   if (unit.submitted) return { state: "waiting", message: "Waiting for a client update" };
   if (unit.requiredBytes !== undefined && unit.freeBytes !== undefined)
     return {
@@ -82,12 +89,7 @@ export function transferStatus(p: DownloadProgress | undefined, offline: boolean
     };
   const issue = issues.get(state);
   if (issue) return { state: "attention", message: issue };
-  if (finished(p))
-    return {
-      state: "processing",
-      stage: "Downloaded",
-      message: "Waiting for Jellyfin to add this to your library",
-    };
+  if (finished(p)) return indexingStatus(false);
 
   if (state.includes("check") || state.includes("verif"))
     return { state: "processing", message: "Checking files" };

@@ -40,7 +40,13 @@ it("keeps a completed pack until all episodes reach Jellyfin, including stalled 
   });
   const units = [{ ...episode(1), inJellyfin: true }, episode(2)];
   const [row] = activityRows(units, [pack], false);
-  expect(row?.item).toMatchObject({ state: "processing", subtitle: "Season 1 · Episodes 1–2" });
+  expect(row?.item).toMatchObject({
+    state: "processing",
+    message: "Adding to Jellyfin",
+    subtitle: "Season 1 · Episodes 1–2",
+  });
+  const delayed = units.map((unit) => ({ ...unit, jellyfinDelayed: !unit.inJellyfin }));
+  expect(activityRows(delayed, [pack], false)[0]?.item.state).toBe("attention");
   expect(
     activityRows(
       units.map((u) => ({ ...u, inJellyfin: true })),

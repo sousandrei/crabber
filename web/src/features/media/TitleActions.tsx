@@ -53,7 +53,7 @@ function Primary({ id, kind }: Props) {
   if (item?.downloadId || transfer)
     return (
       <a className={styles.setup} href="/activity">
-        {finished(transfer?.progress) ? "Waiting for Jellyfin" : "View progress"}
+        {finished(transfer?.progress) ? "Adding to Jellyfin" : "View progress"}
         {transfer?.progress &&
           !finished(transfer.progress) &&
           ` · ${Math.floor(transfer.progress.fraction * 100)}%`}
@@ -137,7 +137,7 @@ export function TitleActions(props: Props) {
         )}
         {downloaded && !canWatch && props.kind === TitleKind.SERIES && (
           <a className={styles.setup} href="/activity">
-            Waiting for Jellyfin
+            Adding to Jellyfin
           </a>
         )}
         {(!canWatch || props.kind === TitleKind.SERIES) && <Primary {...props} />}

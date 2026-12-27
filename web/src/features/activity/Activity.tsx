@@ -1,6 +1,8 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Download as DownloadIcon } from "lucide-react";
 import { useContext } from "react";
 import { useSession } from "../../api/context";
+import { Button } from "../../components/Button/Button";
 import { ContentState } from "../../components/ContentState/ContentState";
 import { Loading, RequestError } from "../../components/RequestState";
 import { Operations } from "../capacity/Capacity";
@@ -20,6 +22,28 @@ export function Activity() {
       <Operations />
       <Queue />
     </>
+  );
+}
+
+function RetryIndexing({ ids }: { ids: string[] }) {
+  const { api } = useSession();
+  const client = useQueryClient();
+  const retry = useMutation({
+    mutationFn: async () => {
+      for (const mediaId of ids) await api.selections.retryLibraryUpdate({ mediaId });
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: ["selections", "activity"] }),
+  });
+
+  return (
+    <div>
+      <Button variant="secondary" pending={retry.isPending} onClick={() => retry.mutate()}>
+        Retry Jellyfin update
+      </Button>
+      {retry.isError && (
+        <p role="alert">Couldn’t request an update. Check your Jellyfin connection.</p>
+      )}
+    </div>
   );
 }
 
@@ -74,10 +98,14 @@ function Queue() {
       <div>
         {rows.map((row) => {
           const title = row.units[0]?.title;
+          const delayed = row.units
+            .filter((unit) => unit.jellyfinDelayed)
+            .map((unit) => unit.mediaId);
           return (
             <DownloadItem
               key={row.key}
               {...row.item}
+              recovery={delayed.length > 0 && <RetryIndexing ids={delayed} />}
               artwork={title && <CatalogArtwork title={title} />}
               history={active
                 .get(row.key)
