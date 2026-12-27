@@ -235,3 +235,60 @@ async fn missing_socket_rechecks_only_tracked_items_without_a_viewer() -> Result
 }
 
 mod upgrade;
+
+#[tokio::test]
+async fn empty_seasons_do_not_keep_a_series_watchable() -> Result<()> {
+    use crate::media::{CollectionId, CollectionKind, ExternalId};
+
+    let dir = tempfile::tempdir()?;
+    let db = Arc::new(Database::open(&dir.path().join("db")).await?);
+    let series = Item::Collection(CollectionId::generate(), CollectionKind::Series);
+    db.resolve_or_insert(&Title {
+        item: series,
+        audience: Audience::General,
+        anime: false,
+        metadata: Metadata {
+            title: "Example".into(),
+            ..Metadata::default()
+        },
+        external_ids: [ExternalId::new("tvdb", "42")?].into(),
+    })
+    .await?;
+
+    let item = "213b69d361905f9faed1c7eb7dbbfe3b";
+    let episodes = Arc::new(AtomicUsize::new(1));
+    let count = episodes.clone();
+    let routes = account_fixture(&db, Arc::default()).await?.route(
+        "/jf/Items",
+        get(move |uri: axum::http::Uri| {
+            let present = count.load(Ordering::SeqCst) > 0;
+            async move {
+                let query = uri.query().unwrap();
+                if query.contains("parentId=") {
+                    assert!(query.contains(item) && query.contains("includeItemTypes=Episode"));
+                    if !present {
+                        return json!({"Items":[],"TotalRecordCount":0}).to_string();
+                    }
+                    return json!({"Items":[{"Id":"episode","Type":"Episode","Path":"/show/episode.mkv"}],"TotalRecordCount":1}).to_string();
+                }
+                json!({"Items":[{"Id":item,"Type":"Series","ChildCount":2,"ProviderIds":{"Tvdb":"42"}}],"TotalRecordCount":1}).to_string()
+            }
+        }),
+    );
+    let socket = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let url = format!("http://{}/jf", socket.local_addr()?);
+    tokio::spawn(axum::serve(socket, routes).into_future());
+
+    let mut registry = crate::metrics::registry();
+    let mut scheduler = Scheduler::new(db.clone(), SchedulerMetrics::register(&mut registry));
+    let metrics = crabber_http::Metrics::register(&mut registry);
+    let settings = serde_json::from_value(json!({"url":url}))?;
+    Library::register(&db, Some(settings), None, &metrics, &mut scheduler).await?;
+    let library = db.library.get().unwrap();
+    assert!(library.lookup(&db, series.id(), None).await?.is_some());
+
+    episodes.store(0, Ordering::SeqCst);
+    assert!(library.lookup(&db, series.id(), None).await?.is_none());
+    assert!(db.jellyfin_item(series.id()).await?.is_none());
+    Ok(())
+}

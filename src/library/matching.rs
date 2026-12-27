@@ -43,6 +43,13 @@ pub(super) fn playable(entry: &Entry, kind: &str) -> bool {
         }
 }
 
+async fn has_content(client: &jellyfin::Client, item: &str, kind: &str) -> Result<bool> {
+    if matches!(kind, "Season" | "Series") {
+        return Ok(client.has_episode(item).await?);
+    }
+    Ok(true)
+}
+
 // A mixed library may classify a standalone episode as a movie named after
 // its SABnzbd job directory. Only accept that fallback at the verified file.
 fn mixed_episode(entry: &Entry, kind: &str, managed: Option<&str>) -> bool {
@@ -129,7 +136,8 @@ impl Library {
                 e.id == known
                     && (playable(e, kind) || mixed_episode(e, kind, managed))
                     && shared(title, e) != Some(false)
-            }) {
+            }) && has_content(client, &known, kind).await?
+            {
                 return Ok(Some(client.watch(&known)));
             }
             db.unmatch_jellyfin(&known).await?;
@@ -177,7 +185,7 @@ impl Library {
                     continue;
                 }
                 match shared(title, &entry) {
-                    Some(true) => {
+                    Some(true) if has_content(client, &entry.id, kind).await? => {
                         db.match_jellyfin(id, &entry.id).await?;
                         return Ok(Some(client.watch(&entry.id)));
                     }
@@ -200,7 +208,9 @@ impl Library {
                 }
             }
         }
-        if let Some(item) = path_match {
+        if let Some(item) = path_match
+            && has_content(client, &item, kind).await?
+        {
             db.match_jellyfin(id, &item).await?;
             return Ok(Some(client.watch(&item)));
         }

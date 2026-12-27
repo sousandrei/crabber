@@ -75,6 +75,33 @@ impl Client {
             .await
     }
 
+    /// Empty season folders count as series children, but cannot be watched.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid parent ID or failed Jellyfin query.
+    pub async fn has_episode(&self, parent: &str) -> Result<bool, Error> {
+        uuid::Uuid::parse_str(parent).map_err(|_| Error::Invalid)?;
+        let page: Page = self
+            .get(
+                "Items",
+                &[
+                    ("parentId", parent),
+                    ("recursive", "true"),
+                    ("includeItemTypes", "Episode"),
+                    ("excludeLocationTypes", "Virtual"),
+                    ("fields", "Path"),
+                    ("enableImages", "false"),
+                    ("limit", "1"),
+                ],
+            )
+            .await?;
+        Ok(page.items.iter().any(|item| {
+            item.kind == "Episode"
+                && item.location_type.as_deref() != Some("Virtual")
+                && item.path.as_ref().is_some_and(|path| !path.is_empty())
+        }))
+    }
+
     /// # Errors
     /// Requires a valid Jellyfin series ID and an accessible season.
     pub async fn season_episodes(&self, series: &str, season: u32) -> Result<Vec<Item>, Error> {
