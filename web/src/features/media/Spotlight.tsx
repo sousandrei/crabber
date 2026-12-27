@@ -4,9 +4,9 @@ import {
   type HomepageRow,
   type Title,
 } from "../../api/generated/crabber/v1/discovery_pb";
-import { facts } from "./Catalog";
+
 import { useImage } from "./CatalogArtwork";
-import { MediaFacts } from "./MediaFacts";
+import { facts, MediaFacts } from "./MediaFacts";
 import styles from "./Spotlight.module.css";
 
 function featured(rows: HomepageRow[]) {

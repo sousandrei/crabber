@@ -1,8 +1,8 @@
 import { type Title, TitleKind } from "../../api/generated/crabber/v1/discovery_pb";
 import { Skeleton } from "../../components/Skeleton/Skeleton";
-import { facts } from "./Catalog";
 import { CatalogArtwork } from "./CatalogArtwork";
 import { MediaCard } from "./MediaCard";
+import { facts } from "./MediaFacts";
 import styles from "./PosterGrid.module.css";
 
 export function poster(title: Title) {

@@ -1,11 +1,13 @@
 import { type ReactNode, useId } from "react";
 import { Artwork } from "../../components/Artwork/Artwork";
+import { Skeleton } from "../../components/Skeleton/Skeleton";
 import { MediaFacts, type MediaFactsProps } from "./MediaFacts";
 import styles from "./TitleDetails.module.css";
 
 type TitleDetailsProps = MediaFactsProps & {
   title: string;
   src?: string;
+  loadingArtwork?: boolean;
   synopsis?: string;
   actions: ReactNode;
   heading?: "h1" | "h2";
@@ -14,6 +16,7 @@ type TitleDetailsProps = MediaFactsProps & {
 export function TitleDetails({
   title,
   src,
+  loadingArtwork,
   year,
   runtime,
   rating,
@@ -25,9 +28,9 @@ export function TitleDetails({
   return (
     <section aria-labelledby={id} className={styles.details}>
       <div className={styles.layout}>
-        {src && (
+        {(src || loadingArtwork) && (
           <div className={styles.art}>
-            <Artwork src={src} alt="" />
+            {src ? <Artwork src={src} alt="" /> : <Skeleton height="100%" borderRadius={20} />}
           </div>
         )}
         <div className={styles.identity}>

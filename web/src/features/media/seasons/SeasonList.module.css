@@ -1,4 +1,5 @@
 .seasons {
+  margin-top: 32px;
   container-type: inline-size;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
@@ -110,4 +111,18 @@
   .detail {
     font-size: 0.8125rem;
   }
+}
+a.info {
+  color: inherit;
+  text-decoration: none;
+  display: block;
+  padding-block: 4px;
+}
+a.info:hover strong {
+  color: var(--accent);
+}
+a.info:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
 }

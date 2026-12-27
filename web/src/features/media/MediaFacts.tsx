@@ -1,4 +1,5 @@
 import { Star } from "lucide-react";
+import type { Title } from "../../api/generated/crabber/v1/discovery_pb";
 import styles from "./MediaFacts.module.css";
 
 export type MediaFactsProps = {
@@ -33,4 +34,16 @@ export function MediaFacts({
       )}
     </span>
   );
+}
+
+export function facts(title: Title) {
+  const minutes = Math.round((title.runtimeSeconds ?? 0) / 60);
+  return {
+    title: title.displayTitle,
+    year: title.year,
+    rating: title.rating,
+    runtime: minutes
+      ? new Intl.NumberFormat(undefined, { style: "unit", unit: "minute" }).format(minutes)
+      : undefined,
+  };
 }
