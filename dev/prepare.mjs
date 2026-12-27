@@ -6,6 +6,8 @@ function prepareMedia() {
   const uid = Number(process.env.PUID);
   const gid = Number(process.env.PGID);
 
+  chownSync("/data", uid, gid);
+
   for (const folder of ["", "movies", "shows", "usenet", "incomplete"]) {
     const path = `/media/${folder}`;
     mkdirSync(path, { recursive: true });

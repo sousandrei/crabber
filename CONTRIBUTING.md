@@ -35,21 +35,23 @@ Run `task db:prepare` with SQLx CLI after changing queries or migrations. It mig
 
 ## Local integration preview
 
-Install Docker Compose v2 with `docker compose wait` support, Bun, Buf and Task alongside the Rust toolchain. Run `bun install --frozen-lockfile` in `web/` once. From the repository root, run `task dev` and open [Crabber](http://127.0.0.1:3001/). Rust and Rsbuild run locally. Compose provisions the three services and leaves Crabber’s setup wizard to you.
+Run `bun install --frozen-lockfile` in `web/` once. From the repository root, run `task dev` with Docker Compose, Task, Bun and the Buf plugins above installed. The task generates bindings on the host, builds the Linux API and starts the services. React runs locally on [port 3001](http://127.0.0.1:3001/) with hot reload. The API listens on [port 12722](http://127.0.0.1:12722/docs) on the host.
 
-Fresh Compose installations use `admin` / `crabber123` for Jellyfin and qBittorrent. SABnzbd uses `crabber123` as its API key. qBittorrent issues its own optional API key. Keep this development stack on loopback. Open the ignored `.local/accounts.json` for the local service credentials. Keep this file private. Use the absolute media folder printed at startup wherever Crabber asks for a local path.
+Use these addresses **in the wizard**. Only the public Jellyfin URL needs to resolve from your browser.
 
-| Wizard connection | Address | Credentials | Folder inside the container |
+| Service | Address for Crabber | Browser address | Local credentials |
 | --- | --- | --- | --- |
-| Jellyfin | `http://127.0.0.1:18096` | Jellyfin administrator | `/media` |
-| qBittorrent | `http://127.0.0.1:18080` | Choose username and password | `/media` |
-| SABnzbd | `http://127.0.0.1:18081` | SABnzbd API key | `/media/usenet` |
+| Jellyfin | `http://jellyfin:8096` | `http://127.0.0.1:18096` | `admin` / `crabber123` |
+| qBittorrent | `http://qbittorrent:18080` | `http://127.0.0.1:18080` | Username and password, `admin` / `crabber123` |
+| SABnzbd | `http://sabnzbd:8080` | `http://127.0.0.1:18081` | API key `crabber123` |
 
-For SABnzbd, use the absolute path to `.local/media/usenet` as the local completed folder. Jellyfin reads movies, shows and completed Usenet files. On Linux, set `LOCAL_UID` and `LOCAL_GID` if your user or group differs from 1000.
+Enter `/media` for storage and `/media/usenet` for completed NZBs. Leave the optional folder mappings blank. Every container sees the same paths. The files are in `.local/media` on the host. On Linux, set `LOCAL_UID` and `LOCAL_GID` before first startup if your user or group differs from 1000.
 
-Select a matching indexer for each enabled protocol in the wizard. The preview keeps only the optional `CRABBER_TMDB_KEY` from existing Crabber environment overrides. SABnzbd has no live news server. NZBGeek is an indexer and cannot supply that connection. The clients are real. Avoid submitting requests against live sources during setup checks.
+Keep the stack on loopback. Existing installations retain their passwords. The ignored `.local/accounts.json` contains service credentials, including qBittorrent’s generated API key. Only the optional `CRABBER_TMDB_KEY` is forwarded from your Crabber configuration. Choose one matching indexer per enabled protocol. SABnzbd has no live news server. Avoid initiating downloads during setup checks.
 
-- Run `task dev:check` in a second terminal to check the web proxy, setup API and service connections without signing into Crabber or starting downloads.
-- Stop the native processes with Ctrl+C. Use `task dev:down` to stop Compose. The database, credentials, libraries and service settings persist.
-- Run `task dev:up` for services alone. It runs Compose, waits for provisioning and exports the credentials. Use `task dev:preview` to restart just the native processes.
-- Run `docker compose logs configure` to inspect provisioning failures. Format and lint development scripts with `web/node_modules/.bin/biome check --config-path=web/biome.json --write dev`.
+- `task dev:check` checks the web proxy, service network, folders and both qBittorrent login methods without signing into Crabber or starting downloads.
+- `task dev:up` builds and starts the containers. Run again after Rust changes. Inspect failures with `docker compose logs configure crabber`.
+- `task dev:preview` starts only the React server. Ctrl+C stops it. `task dev:down` stops Compose and retains the database and service volumes.
+- For native debugging, stop the container with `docker compose stop crabber` and run `task dev:api`. This uses a separate database in `.local/crabber.db`, the browser addresses above and absolute host paths mapped to the container folders. Stop the native API before resuming the Docker backend. Both modes share media files, so only use one database to manage a given download.
+
+Format and lint development scripts with `web/node_modules/.bin/biome check --config-path=web/biome.json --write dev`.

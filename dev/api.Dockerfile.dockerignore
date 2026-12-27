@@ -1,0 +1,9 @@
+**
+!Cargo.toml
+!Cargo.lock
+!build.rs
+!crates/
+!migrations/
+!.sqlx/
+!generated/
+!src/

@@ -1,6 +1,6 @@
 name: crabber-dev
 
-# One persistent host directory for native Crabber and the Linux containers.
+# Every service sees the same media paths.
 x-media: &media
   type: bind
   source: ./.local/media
@@ -21,11 +21,35 @@ x-prepared: &prepared
     condition: service_completed_successfully
 
 services:
+  crabber:
+    build:
+      context: .
+      dockerfile: dev/api.Dockerfile
+    depends_on:
+      configure:
+        condition: service_completed_successfully
+    environment:
+      CRABBER_SERVER_HOST: 0.0.0.0
+      CRABBER_SERVER_PORT: "2722"
+      CRABBER_DATABASE_PATH: /data/crabber.db
+      CRABBER_TMDB_KEY:
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    ports: ["127.0.0.1:12722:2722"]
+    volumes:
+      - crabber:/data
+      - *media
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:2722/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
   prepare:
     <<: *bootstrap
     command: ["prepare.mjs"]
     volumes:
       - accounts:/state
+      - crabber:/data
       - *media
       - qbittorrent:/torrent
 
@@ -82,6 +106,7 @@ services:
     ports: ["127.0.0.1:18191:8191"]
 
 volumes:
+  crabber:
   accounts:
   jellyfin:
   jellyfin-cache:

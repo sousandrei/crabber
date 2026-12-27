@@ -12,13 +12,20 @@ fn main() {
         println!("cargo:rerun-if-changed={input}");
     }
 
+    println!("cargo:rerun-if-env-changed=CRABBER_PREGENERATED");
+    if std::env::var_os("CRABBER_PREGENERATED").is_none() {
+        generate_bindings();
+    }
+
+    embed_scalar();
+}
+
+fn generate_bindings() {
     let status = Command::new("buf")
         .arg("generate")
         .status()
         .expect("install Buf and the Rust generators listed in CONTRIBUTING.md");
     assert!(status.success(), "Buf could not generate the RPC bindings");
-
-    embed_scalar();
 }
 
 fn embed_scalar() {
