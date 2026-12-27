@@ -1,4 +1,4 @@
-import { checkTorrent, checkUsenet } from "./clients.mjs";
+import { checkUsenet } from "./clients.mjs";
 import { request } from "./docker.mjs";
 
 async function checkSetup() {
@@ -27,7 +27,6 @@ try {
   await Promise.all([
     checkSetup(),
     checkJellyfin(),
-    checkTorrent("http://127.0.0.1:18080", accounts.qbittorrent),
     checkUsenet("http://127.0.0.1:18081", accounts.sabnzbd.key),
   ]);
 } catch (error) {

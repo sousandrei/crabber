@@ -4,13 +4,17 @@ import { configureJellyfin } from "./jellyfin.mjs";
 
 async function configure() {
   const accounts = loadAccounts();
-  const [key] = await Promise.all([
+  const [key, torrentKey] = await Promise.all([
     configureUsenet(),
     configureTorrent(accounts.qbittorrent),
     configureJellyfin(accounts.jellyfin),
   ]);
 
-  saveAccounts({ ...accounts, sabnzbd: { key } });
+  saveAccounts({
+    ...accounts,
+    qbittorrent: { ...accounts.qbittorrent, key: torrentKey },
+    sabnzbd: { key },
+  });
   console.log("Services ready. Continue in Crabber’s setup wizard.");
 }
 

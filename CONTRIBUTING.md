@@ -37,7 +37,7 @@ Run `task db:prepare` with SQLx CLI after changing queries or migrations. It mig
 
 Install Docker Compose v2 with `docker compose wait` support, Bun, Buf and Task alongside the Rust toolchain. Run `bun install --frozen-lockfile` in `web/` once. From the repository root, run `task dev` and open [Crabber](http://127.0.0.1:3001/). Rust and Rsbuild run locally. Compose provisions the three services and leaves Crabber’s setup wizard to you.
 
-Fresh Compose installations use `admin` / `crabber123` for Jellyfin. Keep this development stack on loopback. Open the ignored `.local/accounts.json` for the local service credentials. Keep this file private. Use the absolute media folder printed at startup wherever Crabber asks for a local path.
+Fresh Compose installations use `admin` / `crabber123` for Jellyfin and qBittorrent. SABnzbd uses `crabber123` as its API key. qBittorrent issues its own optional API key. Keep this development stack on loopback. Open the ignored `.local/accounts.json` for the local service credentials. Keep this file private. Use the absolute media folder printed at startup wherever Crabber asks for a local path.
 
 | Wizard connection | Address | Credentials | Folder inside the container |
 | --- | --- | --- | --- |

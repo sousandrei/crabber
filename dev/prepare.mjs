@@ -42,7 +42,7 @@ Password_PBKDF2="@ByteArray(${credentials})"
 prepareMedia();
 const accounts = loadAccounts() ?? {
   jellyfin: { username: "admin", password: "crabber123" },
-  qbittorrent: { username: "admin", password: randomBytes(18).toString("base64url") },
+  qbittorrent: { username: "admin", password: "crabber123" },
 };
 saveAccounts(accounts);
 prepareTorrent(accounts.qbittorrent.password);

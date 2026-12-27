@@ -21,6 +21,7 @@ tasks:
     desc: Check the real preview and service APIs without submitting downloads
     cmds:
       - bun dev/check.mjs
+      - cargo test --locked -p qbittorrent --test compose -- --ignored
 
   dev:down:
     desc: Stop the integration stack and retain its data

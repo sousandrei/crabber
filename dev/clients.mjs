@@ -6,14 +6,12 @@ const usenet = "http://sabnzbd:8080";
 
 export async function configureTorrent(credentials) {
   await ready("qBittorrent", () => request(torrent));
-  await checkTorrent(torrent, credentials);
-}
+  const { username, password } = credentials;
 
-export async function checkTorrent(torrent, credentials) {
   const login = await request(`${torrent}/api/v2/auth/login`, {
     method: "POST",
     headers: { Referer: torrent },
-    body: new URLSearchParams(credentials),
+    body: new URLSearchParams({ username, password }),
   });
   const cookie = login.headers.get("set-cookie")?.split(";")[0];
   if (!cookie) throw new Error("Check the development qBittorrent credentials.");
@@ -22,6 +20,19 @@ export async function checkTorrent(torrent, credentials) {
   try {
     const version = await request(`${torrent}/api/v2/app/version`, { headers });
     console.log("qBittorrent", await version.text());
+
+    // qBittorrent generates its own bearer tokens. Never rotate an existing key.
+    const response = await request(`${torrent}/api/v2/app/preferences`, { headers });
+    const { web_ui_api_key: existing } = await response.json();
+    if (existing) return existing;
+
+    const generated = await request(`${torrent}/api/v2/app/rotateAPIKey`, {
+      method: "POST",
+      headers,
+    });
+    const { apiKey } = await generated.json();
+    if (!apiKey) throw new Error("qBittorrent did not issue an API key.");
+    return apiKey;
   } finally {
     await request(`${torrent}/api/v2/auth/logout`, { method: "POST", headers });
   }
@@ -60,8 +71,18 @@ export async function configureUsenet() {
     }
   }
 
-  await checkUsenet(usenet, key);
-  return key;
+  const demoKey = "crabber123";
+  if (key !== demoKey) {
+    await sabnzbd(usenet, key, {
+      mode: "set_config",
+      section: "misc",
+      keyword: "api_key",
+      value: demoKey,
+    });
+  }
+
+  await checkUsenet(usenet, demoKey);
+  return demoKey;
 }
 
 export async function checkUsenet(server, key) {
