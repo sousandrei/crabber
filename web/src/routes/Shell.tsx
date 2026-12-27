@@ -8,7 +8,7 @@ import styles from "./Shell.module.css";
 const links = { discover: "/", media: "/media", activity: "/activity" } as const;
 
 export function Shell() {
-  const { username, signOut } = useSession();
+  const { username, signOut, administrator } = useSession();
   const downloads = useDownloads();
   const navigate = useNavigate();
   const router = useRouter();
@@ -28,6 +28,7 @@ export function Shell() {
     "/media": "My Media",
     "/activity": "Activity",
     "/search": "Search",
+    "/settings": "Administration",
   };
   const page = heading[pathname] ?? "Page not found";
 
@@ -68,17 +69,22 @@ export function Shell() {
         username={username}
         query={query}
         onSearch={find}
+        onSettings={administrator ? () => void navigate({ to: "/settings" }) : undefined}
         onSignOut={signOut}
       />
       <main className={styles.content}>
         {!pathname.startsWith("/title/") && (
           <>
             <title>{`${page} · Crabber`}</title>
-            <h1
-              className={current === "media" || current === "activity" ? undefined : styles.srOnly}
-            >
-              {page}
-            </h1>
+            {pathname !== "/settings" && (
+              <h1
+                className={
+                  current === "media" || current === "activity" ? undefined : styles.srOnly
+                }
+              >
+                {page}
+              </h1>
+            )}
           </>
         )}
         <DownloadContext.Provider value={downloads}>
