@@ -4,6 +4,23 @@ import { bytes } from "../capacity/sizes";
 import styles from "./ReleaseHistory.module.css";
 import { episodes } from "./rows";
 
+function explanation(reason?: string) {
+  switch (reason) {
+    case "Missing Usenet articles":
+      return "Some parts of this download were missing on the Usenet server.";
+    case "Insufficient repair data":
+      return "Too many parts were missing or damaged for SABnzbd to repair this copy.";
+    case "Torrent stalled":
+      return "The torrent stopped making progress.";
+    case "Quality upgrade":
+      return "Crabber found a copy closer to your preferred quality.";
+    case "Incomplete release":
+      return "SABnzbd couldn’t download the complete file.";
+    default:
+      return reason ?? "Crabber tried another copy. The reason wasn’t saved.";
+  }
+}
+
 export function ReleaseHistory({
   history,
   units,
@@ -18,17 +35,18 @@ export function ReleaseHistory({
   if (!unit || !releases.length) return null;
 
   const count = releases.length;
-  const previous = `${count} previous ${count === 1 ? "release" : "releases"}`;
+  const previous =
+    count === 1 ? "Why Crabber tried another copy" : `Why Crabber tried ${count} other copies`;
   const status = completed
-    ? "Completed"
+    ? undefined
     : unit.submitted
-      ? `Attempt ${count + 1}`
-      : "Finding a replacement";
+      ? "Trying another copy"
+      : "Looking for another copy";
   const label = [
     completed && unit.title?.displayTitle,
     completed && episodes(units),
     status,
-    previous,
+    completed ? previous : `${count} earlier ${count === 1 ? "copy" : "copies"}`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -39,7 +57,7 @@ export function ReleaseHistory({
         <ol className={styles.attempts} reversed>
           {[...releases].reverse().map((release) => (
             <li key={`${release.client}:${release.title}:${release.sizeBytes}`}>
-              <strong>{release.reason ?? "Reason not recorded"}</strong>
+              <strong>{explanation(release.reason)}</strong>
               <span>
                 {release.client}
                 {release.sizeBytes ? ` · ${bytes(release.sizeBytes)}` : ""}

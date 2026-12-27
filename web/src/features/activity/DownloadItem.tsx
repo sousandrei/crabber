@@ -12,7 +12,7 @@ const states = {
   attention: { label: "Needs attention", icon: CircleAlert, tone: "danger" },
   downloading: { label: "Downloading", icon: ArrowDown, tone: "accent" },
   stalled: { label: "Stalled", icon: CirclePause, tone: "warning" },
-  processing: { label: "Processing", icon: PackageOpen, tone: "neutral" },
+  processing: { label: "Finishing up", icon: PackageOpen, tone: "neutral" },
   unavailable: { label: "Client offline", icon: Unplug, tone: "danger" },
 } as const;
 
@@ -31,7 +31,8 @@ export type DownloadItemProps = {
 export type TransferState =
   | { state: "downloading"; percent: number; size?: string; speed?: string; eta?: string }
   | { state: "stalled"; percent: number; size?: string; message: string }
-  | { state: "processing" | "unavailable" | "waiting" | "attention"; message: string };
+  | { state: "processing"; message: string; stage?: string }
+  | { state: "unavailable" | "waiting" | "attention"; message: string };
 
 function Transfer({ item }: { item: DownloadItemProps }) {
   return (
@@ -74,7 +75,7 @@ export function DownloadItem(item: DownloadItemProps) {
           {item.subtitle && <span>{item.subtitle}</span>}
         </div>
         <Badge tone={status.tone} icon={status.icon}>
-          {status.label}
+          {item.state === "processing" ? (item.stage ?? status.label) : status.label}
         </Badge>
       </div>
       {onRemove && (

@@ -33,7 +33,8 @@ function status({ entry, transfers }: Omit<Props, "files">) {
       tone: "active",
     };
   }
-  if (states.some((s) => s.state === "processing")) return { icon: Clock3, text: "Processing" };
+  const processing = states.find((s) => s.state === "processing");
+  if (processing && "message" in processing) return { icon: Clock3, text: processing.message };
 
   const total = entry.mediaIds.length;
   if (entry.inJellyfin)

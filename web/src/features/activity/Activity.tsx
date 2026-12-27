@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { Download as DownloadIcon } from "lucide-react";
 import { useContext } from "react";
 import { useSession } from "../../api/context";
@@ -10,6 +9,7 @@ import { DownloadItem } from "./DownloadItem";
 import { ReleaseHistory } from "./ReleaseHistory";
 import styles from "./ReleaseHistory.module.css";
 import { activityRows, groupHistory } from "./rows";
+import { useActivity } from "./useActivity";
 import { DownloadContext } from "./useDownloads";
 
 export function Activity() {
@@ -22,18 +22,9 @@ export function Activity() {
 }
 
 function Queue() {
-  const { api, downloadsConfigured } = useSession();
+  const { downloadsConfigured } = useSession();
   const { snapshot, failed, retry } = useContext(DownloadContext);
-  // Progress comes from the stream. Refresh metadata only when ownership or
-  // completion changes, plus a slow check for scheduled work while visible.
-  const jobs = snapshot?.downloads.map((d) => [d.id, d.mediaIds, d.progress?.fraction === 1]);
-  const activity = useQuery({
-    queryKey: ["selections", "activity", jobs],
-    enabled: downloadsConfigured && !!snapshot,
-    queryFn: ({ signal }) => api.selections.listActivity({}, { signal }),
-    placeholderData: (previous) => previous,
-    refetchInterval: 60000,
-  });
+  const activity = useActivity();
 
   if (!downloadsConfigured)
     return (
@@ -87,7 +78,7 @@ function Queue() {
       </div>
       {completed.length > 0 && (
         <section className={styles.completed}>
-          <h2>Completed after replacement</h2>
+          <h2>Ready in Jellyfin</h2>
           {completed.map((group) => (
             <ReleaseHistory key={group.history.acquisitionId} {...group} completed />
           ))}

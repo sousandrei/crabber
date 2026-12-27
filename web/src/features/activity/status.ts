@@ -36,7 +36,7 @@ export function waitingStatus(unit: ActivityUnit): TransferState {
   return {
     state: "waiting",
     message: retry(
-      unit.incompleteSearch ? "Some indexers didn’t respond" : "Looking for a release",
+      unit.incompleteSearch ? "Some indexers didn’t respond" : "Looking for a download",
       unit.nextAttempt,
     ),
   };
@@ -78,12 +78,16 @@ export function transferStatus(p: DownloadProgress | undefined, offline: boolean
       state: "stalled",
       percent,
       size,
-      message: retry("Looking for a replacement", p.nextRetryAt),
+      message: retry("Looking for another copy", p.nextRetryAt),
     };
   const issue = issues.get(state);
   if (issue) return { state: "attention", message: issue };
   if (finished(p))
-    return { state: "processing", message: "Transfer complete · Waiting for Jellyfin" };
+    return {
+      state: "processing",
+      stage: "Downloaded",
+      message: "Waiting for Jellyfin to add this to your library",
+    };
 
   if (state.includes("check") || state.includes("verif"))
     return { state: "processing", message: "Checking files" };
