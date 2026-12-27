@@ -1,19 +1,7 @@
 import type { DownloadProgress } from "../../api/generated/crabber/v1/download_pb";
 import type { ActivityUnit } from "../../api/generated/crabber/v1/selection_pb";
+import { bytes } from "../capacity/sizes";
 import type { TransferState } from "./DownloadItem";
-
-function bytes(amount: bigint) {
-  const n = Number(amount);
-  const [scale, unit] =
-    n >= 1e9
-      ? ([1e9, "GB"] as const)
-      : n >= 1e6
-        ? ([1e6, "MB"] as const)
-        : n >= 1e3
-          ? ([1e3, "kB"] as const)
-          : ([1, "B"] as const);
-  return `${(n / scale).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${unit}`;
-}
 
 function remaining(seconds: bigint) {
   if (!seconds || seconds >= 8640000n) return;

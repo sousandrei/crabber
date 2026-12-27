@@ -19,6 +19,7 @@ const states = {
 export type DownloadItemProps = {
   title: string;
   subtitle?: string;
+  total?: string;
   titleId?: string;
   src?: string;
   artwork?: ReactNode;
@@ -44,7 +45,9 @@ function Transfer({ item }: { item: DownloadItemProps }) {
         {item.state === "downloading" ? (
           <span>{[item.speed, item.eta].filter(Boolean).join(" · ")}</span>
         ) : (
-          <span>{item.message}</span>
+          <span>
+            {[item.message, !("percent" in item) && item.total].filter(Boolean).join(" · ")}
+          </span>
         )}
       </div>
     </div>

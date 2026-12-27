@@ -1,6 +1,7 @@
 import { TitleKind } from "../../api/generated/crabber/v1/discovery_pb";
 import type { Download } from "../../api/generated/crabber/v1/download_pb";
 import type { ActivityUnit } from "../../api/generated/crabber/v1/selection_pb";
+import { bytes } from "../capacity/sizes";
 import type { DownloadItemProps } from "./DownloadItem";
 import { finished, transferStatus, waitingStatus } from "./status";
 
@@ -41,14 +42,19 @@ function episodes(units: ActivityUnit[]) {
 export function activityRows(units: ActivityUnit[], downloads: Download[], offline: boolean) {
   const index = new Map(units.map((u) => [u.mediaId, u]));
   const rows: Row[] = [];
-  function append(key: string, group: ActivityUnit[], details: ReturnType<typeof transferStatus>) {
+  function append(
+    key: string,
+    group: ActivityUnit[],
+    details: ReturnType<typeof transferStatus>,
+    total?: string,
+  ) {
     const first = group[0];
     if (!first) return;
     const title = first.title?.displayTitle || "Download";
     rows.push({
       key,
       units: group,
-      item: { title, subtitle: episodes(group), titleId: first.title?.id, ...details },
+      item: { title, total, subtitle: episodes(group), titleId: first.title?.id, ...details },
     });
   }
 
@@ -60,7 +66,12 @@ export function activityRows(units: ActivityUnit[], downloads: Download[], offli
     for (const u of group) owned.add(u.mediaId);
     const state = transferStatus(job.progress, offline);
     if (finished(job.progress) && group.every((u) => u.inJellyfin)) continue;
-    append(job.id, group, state);
+    append(
+      job.id,
+      group,
+      state,
+      job.progress?.sizeBytes ? bytes(job.progress.sizeBytes) : undefined,
+    );
   }
 
   const today = new Date().toISOString().slice(0, 10);

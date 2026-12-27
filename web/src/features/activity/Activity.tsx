@@ -4,6 +4,7 @@ import { useContext } from "react";
 import { useSession } from "../../api/context";
 import { ContentState } from "../../components/ContentState/ContentState";
 import { Loading, RequestError } from "../../components/RequestState";
+import { Operations } from "../capacity/Capacity";
 import { CatalogArtwork } from "../media/CatalogArtwork";
 import { DownloadItem } from "./DownloadItem";
 import { activityRows, type Row } from "./rows";
@@ -15,6 +16,15 @@ function Transfer({ row }: { row: Row }) {
 }
 
 export function Activity() {
+  return (
+    <>
+      <Operations />
+      <Queue />
+    </>
+  );
+}
+
+function Queue() {
   const { api, downloadsConfigured } = useSession();
   const { snapshot, failed, retry } = useContext(DownloadContext);
   // Progress comes from the stream. Refresh metadata only when ownership or
