@@ -60,6 +60,16 @@ export function Operations() {
   );
 }
 
+function freeSpaceLabel(volumes: MediaVolume[]) {
+  // Clients can share a disk. Show what fits whichever client handles the request.
+  let free: bigint | undefined;
+  for (const { availableBytes } of volumes) {
+    if (availableBytes === undefined) return "Storage offline";
+    if (free === undefined || availableBytes < free) free = availableBytes;
+  }
+  return free === undefined ? undefined : `${bytes(free)} free`;
+}
+
 export function FreeSpace({ ids = [] }: { ids?: string[] }) {
   const { data } = useResources();
   const files = useFileSizes(ids);
@@ -68,12 +78,11 @@ export function FreeSpace({ ids = [] }: { ids?: string[] }) {
     snapshot?.downloads.flatMap((job) => job.mediaIds.map((id) => [id, job] as const)),
   );
   const size = sizeLabel(footprint(ids, files, jobs));
-  const parts =
-    data?.volumes.map(
-      (v) =>
-        `${data.volumes.length > 1 ? `${v.client} ` : ""}${v.availableBytes === undefined ? "Storage offline" : `${bytes(v.availableBytes)} free`}`,
-    ) ?? [];
-  if (size) parts.unshift(`${size} selected`);
+  const free = data && (data.storageReady ? freeSpaceLabel(data.volumes) : "Storage offline");
+
+  const parts = [];
+  if (size) parts.push(`${size} selected`);
+  if (free) parts.push(free);
   if (data?.reservedBytes) parts.push(`${bytes(data.reservedBytes)} reserved`);
   if (!parts.length) return null;
   return (
