@@ -1,50 +1,91 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Clapperboard } from "lucide-react";
+import { useContext, useMemo, useState } from "react";
 import { useSession } from "../../api/context";
+import { TitleKind } from "../../api/generated/crabber/v1/discovery_pb";
+import type { Download } from "../../api/generated/crabber/v1/download_pb";
 import { Button } from "../../components/Button/Button";
 import { ContentState } from "../../components/ContentState/ContentState";
-import { Loading, RequestError } from "../../components/RequestState";
+import { RequestError } from "../../components/RequestState";
+import { SegmentedControl } from "../../components/SegmentedControl/SegmentedControl";
+import { DownloadContext } from "../activity/useDownloads";
+import { LibraryCard } from "./LibraryCard";
+import styles from "./MyMedia.module.css";
+import { PendingPosters } from "./PosterGrid";
+
+const filters = [
+  { value: "all", label: "All" },
+  { value: "movies", label: "Movies" },
+  { value: "series", label: "Series" },
+] as const;
+const kinds = { all: TitleKind.UNSPECIFIED, movies: TitleKind.MOVIE, series: TitleKind.SERIES };
 
 export function MyMedia() {
   const { api } = useSession();
+  const [filter, setFilter] = useState<keyof typeof kinds>("all");
+  const { snapshot, failed } = useContext(DownloadContext);
+  const transfers = useMemo(() => {
+    const index = new Map<string, Download>();
+    for (const job of snapshot?.downloads ?? []) {
+      for (const id of job.mediaIds) index.set(id, job);
+    }
+    return index;
+  }, [snapshot]);
+
   const query = useInfiniteQuery({
-    queryKey: ["selections"],
+    queryKey: ["selections", "library", filter],
     initialPageParam: "",
     queryFn: ({ signal, pageParam }) =>
-      api.selections.listSelections({ afterId: pageParam }, { signal }),
+      api.selections.listLibrary({ afterId: pageParam, kind: kinds[filter] }, { signal }),
     getNextPageParam: (page) => page.nextAfterId,
   });
-  if (query.isPending) return <Loading />;
-  if (!query.data)
-    return (
-      <RequestError title="Can’t load My Media" pending={query.isFetching} retry={query.refetch} />
-    );
-  const items = query.data.pages.flatMap((page) => page.selections);
-  if (!items.length)
-    return (
-      <ContentState
-        icon={Clapperboard}
-        title="Your library is empty"
-        description="Movies and series you request will appear here."
-        action={<Link to="/">Browse titles</Link>}
-      />
-    );
+  const items = query.data?.pages.flatMap((page) => page.entries) ?? [];
+
   return (
     <>
-      <ul>
-        {items.map((item) => (
-          <li key={item.id}>
-            <Link to="/title/$id" params={{ id: item.id }}>
-              {item.title}
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {query.hasNextPage && (
-        <Button pending={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>
-          {query.isFetchNextPageError ? "Try again" : "Load more"}
-        </Button>
+      <header className={styles.heading}>
+        <h1>My Media</h1>
+        <SegmentedControl
+          label="Media type"
+          value={filter}
+          options={filters}
+          onValueChange={setFilter}
+        />
+      </header>
+      {query.isPending ? (
+        <PendingPosters />
+      ) : !query.data ? (
+        <RequestError
+          title="Can’t load My Media"
+          pending={query.isFetching}
+          retry={query.refetch}
+        />
+      ) : !items.length ? (
+        <ContentState
+          icon={Clapperboard}
+          title={filter === "all" ? "Your library is empty" : `No ${filter} yet`}
+          description="Titles requested by anyone on this server appear here."
+          action={<Link to="/">Browse titles</Link>}
+        />
+      ) : (
+        <>
+          {(failed || snapshot?.unavailable) && (
+            <p role="status">Some download updates are unavailable.</p>
+          )}
+          <ul className={styles.grid}>
+            {items.map((entry) => (
+              <LibraryCard key={entry.title?.id} entry={entry} transfers={transfers} />
+            ))}
+          </ul>
+          {query.hasNextPage && (
+            <div className={styles.more}>
+              <Button pending={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>
+                {query.isFetchNextPageError ? "Try again" : "Load more"}
+              </Button>
+            </div>
+          )}
+        </>
       )}
     </>
   );

@@ -77,14 +77,8 @@ export function Shell() {
         {!pathname.startsWith("/title/") && (
           <>
             <title>{`${page} · Crabber`}</title>
-            {pathname !== "/settings" && (
-              <h1
-                className={
-                  current === "media" || current === "activity" ? undefined : styles.srOnly
-                }
-              >
-                {page}
-              </h1>
+            {pathname !== "/settings" && current !== "media" && (
+              <h1 className={current === "activity" ? undefined : styles.srOnly}>{page}</h1>
             )}
           </>
         )}
