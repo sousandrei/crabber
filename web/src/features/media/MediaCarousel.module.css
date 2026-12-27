@@ -26,15 +26,15 @@
   border-color: transparent;
 }
 .viewport {
-  margin-inline: -8px;
-  scroll-padding-inline: 8px;
+  margin-inline: calc(-1 * var(--page-gutter, 8px));
+  scroll-padding-inline: var(--page-gutter, 8px);
   scroll-snap-type: x mandatory;
   overscroll-behavior-x: contain;
 }
 .track {
   display: flex;
   list-style: none;
-  padding: 14px 8px 24px;
+  padding: 14px var(--page-gutter, 8px) 24px;
   margin: 0;
   --gap: clamp(12px, 2cqi, 20px);
   gap: var(--gap);
@@ -57,5 +57,21 @@
 @media (prefers-reduced-motion: no-preference) {
   .viewport {
     scroll-behavior: smooth;
+  }
+}
+
+@container (width < 34rem) {
+  .track {
+    padding-block: 10px 24px;
+  }
+  .track li {
+    width: min(79cqi, 340px);
+  }
+  .heading h2 {
+    font-size: clamp(1.6rem, 8.2cqi, 1.9rem);
+  }
+  .controls {
+    gap: 0;
+    margin-inline-end: -10px;
   }
 }
