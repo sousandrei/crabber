@@ -23,9 +23,7 @@ pub(super) fn administrator(ctx: &RequestContext) -> Result<&jellyfin::Login, Co
     if !user.administrator {
         return Err(ConnectError::permission_denied("Administrator required"));
     }
-    user.login
-        .as_deref()
-        .ok_or_else(|| ConnectError::failed_precondition("This operation requires Jellyfin"))
+    Ok(&user.login)
 }
 
 impl AccessService for Service {
@@ -52,22 +50,18 @@ impl AccessService for Service {
         request: ServiceRequest<'_, api::SignInRequest>,
     ) -> ServiceResult<impl Encodable<api::SignInResponse> + Send + use<'a>> {
         let db = database(&ctx)?;
-        #[cfg(feature = "dev-auth")]
-        let sign_in = db.development_login(request.username, request.password);
-        #[cfg(not(feature = "dev-auth"))]
-        let sign_in = db.sign_in(request.username, request.password);
-        let user =
-            sign_in
-                .await
-                .map_err(|error| match error.downcast_ref::<jellyfin::Error>() {
-                    Some(jellyfin::Error::Credentials) => ConnectError::unauthenticated(
-                        "Jellyfin sign-in failed or administrator access required",
-                    ),
-                    _ => ConnectError::unavailable("Check Jellyfin server and credentials"),
-                })?;
-        if let Some(login) = &user.login {
-            super::setup::preconfigured(&ctx, login).await;
-        }
+        let user = db
+            .sign_in(request.username, request.password)
+            .await
+            .map_err(|error| match error.downcast_ref::<jellyfin::Error>() {
+                Some(jellyfin::Error::Credentials) => ConnectError::unauthenticated(
+                    "Jellyfin sign-in failed or administrator access required",
+                ),
+                _ => ConnectError::unavailable("Check Jellyfin server and credentials"),
+            })?;
+
+        super::setup::preconfigured(&ctx, &user.login).await;
+
         Ok(crate::library::cookie::reply(
             &ctx,
             user.session,

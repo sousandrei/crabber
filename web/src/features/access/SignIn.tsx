@@ -10,11 +10,9 @@ import { TextInput } from "../../components/Input/TextInput";
 import styles from "./SignIn.module.css";
 
 export function SignIn({
-  development,
   blocked,
   onSession,
 }: {
-  development: boolean;
   blocked: boolean;
   onSession: () => Promise<void>;
 }) {
@@ -65,11 +63,7 @@ export function SignIn({
         <Form className={styles.form} onSubmit={submit} method="post">
           <header>
             <h1 id="welcome">Welcome back</h1>
-            <p>
-              {development
-                ? i18n._("Sign in with a development account.")
-                : i18n._("Sign in with your Jellyfin account.")}
-            </p>
+            <p>{i18n._("Sign in with your Jellyfin account.")}</p>
           </header>
           <TextInput
             name="username"

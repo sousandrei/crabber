@@ -90,13 +90,9 @@ function Settings() {
           { value: "server", label: "Server", content: <Server settings={data} /> },
         ]}
       />
-      {setup.developmentAuth && (
-        <p className={styles.note}>Development preview · Changes can’t be saved.</p>
-      )}
       {Object.keys(draft).length > 0 && (
         <SaveSettings
           draft={draft}
-          preview={setup.developmentAuth}
           saving={saving}
           setSaving={setSaving}
           discard={() => {

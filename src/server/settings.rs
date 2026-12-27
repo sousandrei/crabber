@@ -16,12 +16,7 @@ pub(crate) struct Server {
 impl Default for Server {
     fn default() -> Self {
         Self {
-            host: if cfg!(feature = "dev-auth") {
-                "127.0.0.1"
-            } else {
-                "0.0.0.0"
-            }
-            .into(),
+            host: "0.0.0.0".into(),
             port: 2722,
         }
     }
@@ -34,12 +29,6 @@ fn host<'de, D: Deserializer<'de>>(input: D) -> Result<String, D::Error> {
         return Err(de::Error::custom("expected an IP address or hostname"));
     }
 
-    if cfg!(feature = "dev-auth")
-        && host != "localhost"
-        && !host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
-    {
-        return Err(de::Error::custom("dev-auth requires a loopback address"));
-    }
     Ok(host)
 }
 

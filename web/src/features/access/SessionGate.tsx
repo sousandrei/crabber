@@ -63,12 +63,10 @@ function SignedIn({
 
 function Account({
   incomplete,
-  development,
   downloadsConfigured,
   children,
 }: {
   incomplete: boolean;
-  development: boolean;
   downloadsConfigured: boolean;
   children: ReactNode;
 }) {
@@ -105,7 +103,6 @@ function Account({
   if (!identity.data)
     return (
       <SignIn
-        development={development}
         blocked={blocked}
         onSession={async () => {
           const result = await identity.refetch();
@@ -141,7 +138,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
         retry={status.refetch}
       />
     );
-  const { databaseUnavailable, storageUnavailable, complete, developmentAuth } = status.data;
+  const { databaseUnavailable, storageUnavailable, complete } = status.data;
   if (databaseUnavailable || storageUnavailable) {
     return (
       <main>
@@ -165,7 +162,6 @@ export function SessionGate({ children }: { children: ReactNode }) {
   return (
     <Account
       incomplete={!complete}
-      development={developmentAuth}
       downloadsConfigured={status.data.torrents || status.data.usenet}
     >
       {children}

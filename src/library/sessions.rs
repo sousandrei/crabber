@@ -32,25 +32,10 @@ pub(crate) struct Identity {
     pub(crate) username: String,
     pub(crate) user_id: String,
     pub(crate) administrator: bool,
-    pub(crate) login: Option<Arc<jellyfin::Login>>,
+    pub(crate) login: Arc<jellyfin::Login>,
 }
 
 impl Database {
-    #[cfg(feature = "dev-auth")]
-    pub(crate) async fn development_login(
-        self: &Arc<Self>,
-        username: &str,
-        password: &str,
-    ) -> Result<Identity> {
-        anyhow::ensure!(
-            matches!(username, "admin" | "viewer") && password == "pass",
-            jellyfin::Error::Credentials
-        );
-        self.session(username, username.to_owned(), username == "admin", None)
-            .await
-    }
-
-    #[cfg(any(not(feature = "dev-auth"), test))]
     pub(crate) async fn sign_in(
         self: &Arc<Self>,
         username: &str,
@@ -70,21 +55,14 @@ impl Database {
             let _ = login.client.logout().await;
             return Err(error);
         }
-        self.session(
-            username,
-            login.user_id.clone(),
-            login.administrator,
-            Some(login),
-        )
-        .await
+
+        self.session(username, login).await
     }
 
     async fn session(
         self: &Arc<Self>,
         username: &str,
-        user_id: String,
-        administrator: bool,
-        login: Option<Arc<jellyfin::Login>>,
+        login: Arc<jellyfin::Login>,
     ) -> Result<Identity> {
         let mut bytes = [0u8; 32];
         ring::rand::SystemRandom::new()
@@ -94,7 +72,7 @@ impl Database {
             + &uuid::Uuid::from_slice(&bytes[16..])?.simple().to_string();
         let saved = Saved {
             username: username.to_owned(),
-            login: login.as_ref().map(|l| &l.session),
+            login: Some(&login.session),
         };
         let key = self.session_key();
         let blob = crate::secret::seal(&key, &session, &saved)?;
@@ -104,8 +82,8 @@ impl Database {
         Ok(Identity {
             session,
             username: saved.username,
-            user_id,
-            administrator,
+            user_id: login.user_id.clone(),
+            administrator: login.administrator,
             login,
         })
     }
@@ -125,25 +103,14 @@ impl Database {
             crate::secret::open(&self.session_key(), token, blob)?;
         let username = saved.username;
 
-        let (user_id, administrator, login) = match saved.login {
-            Some(data) if !cfg!(feature = "dev-auth") => {
-                let Some(library) = self.library.get() else {
-                    return Ok(None);
-                };
-                let Some(server) = self.jellyfin_connection().await? else {
-                    return Ok(None);
-                };
-                let login = library.server.resume(&server.server_id, data)?;
-                (
-                    login.user_id.clone(),
-                    login.administrator,
-                    Some(Arc::new(login)),
-                )
-            }
-            #[cfg(feature = "dev-auth")]
-            None => (username.clone(), username == "admin", None),
-            _ => return Ok(None),
+        // Older local sessions without a Jellyfin login cannot authenticate.
+        let (Some(data), Some(library)) = (saved.login, self.library.get()) else {
+            return Ok(None);
         };
+        let Some(server) = self.jellyfin_connection().await? else {
+            return Ok(None);
+        };
+        let login = Arc::new(library.server.resume(&server.server_id, data)?);
 
         // Coalesce writes from the activity feed and concurrent page queries.
         let until = deadline();
@@ -151,20 +118,18 @@ impl Database {
         let identity = Identity {
             session: token.into(),
             username,
-            user_id,
-            administrator,
+            user_id: login.user_id.clone(),
+            administrator: login.administrator,
             login,
         };
         if renew {
-            if let Some(active) = &identity.login {
-                match active.verify().await {
-                    Ok(()) => {}
-                    // An outage must neither lock out existing users nor extend unverified sessions.
-                    Err(jellyfin::Error::Unavailable) => return Ok(Some((identity, false))),
-                    Err(_) => {
-                        self.revoke_session(hash.as_ref()).await?;
-                        return Ok(None);
-                    }
+            match identity.login.verify().await {
+                Ok(()) => {}
+                // An outage must neither lock out existing users nor extend unverified sessions.
+                Err(jellyfin::Error::Unavailable) => return Ok(Some((identity, false))),
+                Err(_) => {
+                    self.revoke_session(hash.as_ref()).await?;
+                    return Ok(None);
                 }
             }
             self.extend_session(hash.as_ref(), until).await?;
@@ -174,12 +139,10 @@ impl Database {
 
     pub(crate) async fn sign_out(&self, user: &Identity) -> Result<()> {
         self.revoke_session(digest(&user.session).as_ref()).await?;
-        if let Some(login) = &user.login {
-            let client = login.client.clone();
-            tokio::spawn(async move {
-                let _ = client.logout().await;
-            });
-        }
+        let client = user.login.client.clone();
+        tokio::spawn(async move {
+            let _ = client.logout().await;
+        });
         Ok(())
     }
 }
@@ -211,13 +174,8 @@ impl Database {
         self.library
             .set(library)
             .map_err(|_| anyhow::anyhow!("already configured"))?;
-        self.session(
-            username,
-            login.user_id.clone(),
-            login.administrator,
-            Some(login),
-        )
-        .await
+
+        self.session(username, login).await
     }
 }
 
@@ -246,7 +204,7 @@ pub(crate) async fn authorize(
     {
         return next.run(req).await;
     }
-    if !cfg!(feature = "dev-auth") && db.library.get().is_none() {
+    if db.library.get().is_none() {
         return StatusCode::PRECONDITION_FAILED.into_response();
     }
     if !path.starts_with("/crabber.v1.AccessService/")

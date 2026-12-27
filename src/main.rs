@@ -1,6 +1,3 @@
-#[cfg(all(feature = "dev-auth", not(debug_assertions)))]
-compile_error!("dev-auth is only available in debug builds");
-
 pub mod acquisition;
 mod configuration;
 mod database;
@@ -87,10 +84,6 @@ async fn serve(deployment: Deployment, first: bool) -> Result<bool> {
         rpc::setup::State::load(&database, deployment, outbound.clone()).await?;
     if first {
         logging::init(settings.logging)?;
-        #[cfg(feature = "dev-auth")]
-        tracing::warn!(
-            "Development authentication enabled. Local test accounts can modify shared selections"
-        );
     }
     let http_metrics = server::HttpMetrics::register(registry.sub_registry_with_prefix("http"));
     let job_metrics =

@@ -81,14 +81,7 @@ fn no_file_uses_defaults_but_an_explicit_file_is_required() -> Result<()> {
     let env = Environment::default().source(Some(config::Map::new()));
     let settings = Deployment::from_sources(None, env.clone())?.resolve(vec![])?;
 
-    assert_eq!(
-        settings.server.host,
-        if cfg!(feature = "dev-auth") {
-            "127.0.0.1"
-        } else {
-            "0.0.0.0"
-        }
-    );
+    assert_eq!(settings.server.host, "0.0.0.0");
     assert_eq!(settings.server.port, 2722);
 
     let dir = tempfile::tempdir()?;

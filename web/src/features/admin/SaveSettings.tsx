@@ -12,7 +12,6 @@ export type Draft = Extract<
 >;
 type Props = {
   draft: Draft;
-  preview: boolean;
   saving: boolean;
   setSaving: (value: boolean) => void;
   discard: () => void;
@@ -24,13 +23,12 @@ function reason(error: unknown) {
   return "Couldn’t reach Crabber. Check your connection and try again.";
 }
 
-export function useValidation(draft: Draft, preview = false) {
+export function useValidation(draft: Draft) {
   const { api } = useSession();
   const [checked, setChecked] = useState<{ draft: Draft; error?: string }>();
   const [retry, setRetry] = useState<{ draft: Draft }>();
 
   useEffect(() => {
-    if (preview) return;
     const controller = new AbortController();
     const { signal } = controller;
     async function check() {
@@ -46,7 +44,7 @@ export function useValidation(draft: Draft, preview = false) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [api, draft, preview, retry]);
+  }, [api, draft, retry]);
 
   const valid = checked?.draft === draft && !checked.error;
   const error = checked?.draft === draft ? checked.error : undefined;
@@ -60,11 +58,11 @@ export function useValidation(draft: Draft, preview = false) {
     },
   };
 }
-export function SaveSettings({ draft, preview, saving, setSaving, discard }: Props) {
+export function SaveSettings({ draft, saving, setSaving, discard }: Props) {
   const { api, signOut } = useSession();
-  const { valid, error, failed, retry } = useValidation(draft, preview);
+  const { valid, error, failed, retry } = useValidation(draft);
   async function save() {
-    if (preview || !valid || saving) return;
+    if (!valid || saving) return;
     setSaving(true);
     try {
       await api.setup.completeSetup({ settings: draft }, { timeoutMs: 60000 });
@@ -76,29 +74,26 @@ export function SaveSettings({ draft, preview, saving, setSaving, discard }: Pro
   }
   return (
     <div className={styles.footer}>
-      {!preview && (
-        <span role="status">
-          {error ??
-            (saving
-              ? "Applying changes…"
-              : valid
-                ? "Saving reloads Crabber. You’ll need to sign in again."
-                : "Checking settings…")}
-        </span>
-      )}
+      <span role="status">
+        {error ??
+          (saving
+            ? "Applying changes…"
+            : valid
+              ? "Saving reloads Crabber. You’ll need to sign in again."
+              : "Checking settings…")}
+      </span>
       <Button variant="ghost" disabled={saving} onClick={discard}>
         Discard
       </Button>
-      {!preview &&
-        (error ? (
-          <Button variant="secondary" onClick={retry}>
-            Check again
-          </Button>
-        ) : (
-          <Button disabled={!valid} pending={saving} onClick={save}>
-            Save changes
-          </Button>
-        ))}
+      {error ? (
+        <Button variant="secondary" onClick={retry}>
+          Check again
+        </Button>
+      ) : (
+        <Button disabled={!valid} pending={saving} onClick={save}>
+          Save changes
+        </Button>
+      )}
     </div>
   );
 }

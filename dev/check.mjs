@@ -9,7 +9,7 @@ async function checkSetup() {
   });
   const setup = await response.json();
 
-  if (setup.developmentAuth || setup.databaseUnavailable || setup.storageUnavailable) {
+  if (setup.databaseUnavailable || setup.storageUnavailable) {
     throw new Error("Check Crabber authentication and storage.");
   }
   console.log(setup.complete ? "Crabber configured." : "Crabber wizard available.");

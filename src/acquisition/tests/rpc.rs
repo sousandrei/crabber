@@ -52,7 +52,7 @@ async fn viewer(metrics: &crabber_http::Metrics) -> anyhow::Result<crate::librar
         username: "viewer".into(),
         user_id: login.user_id.clone(),
         administrator: login.administrator,
-        login: Some(Arc::new(login)),
+        login: Arc::new(login),
     })
 }
 

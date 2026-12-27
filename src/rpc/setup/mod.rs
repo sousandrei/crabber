@@ -47,14 +47,13 @@ impl State {
         let defaults = deployment.resolve(db.shared_settings().await?)?;
         let key = defaults.indexers.keyfile.unwrap_or_else(|| db.key_path());
         let saved = db.installation(&key).await?;
-        let complete = cfg!(feature = "dev-auth") || saved.is_some();
+        let complete = saved.is_some();
         let saved = saved.unwrap_or_else(|| serde_json::json!({}));
         let settings = deployment.effective(db.shared_settings().await?, &saved)?;
         let retention = api::RetentionPolicy::from(settings.retention);
         let status = api::GetSetupResponse {
             jellyfin_configured: settings.jellyfin.is_some(),
             adult_enabled: settings.adult,
-            development_auth: cfg!(feature = "dev-auth"),
             torrents: settings.qbittorrent.is_some(),
             usenet: settings.sabnzbd.is_some(),
             retention: retention.into(),

@@ -47,9 +47,6 @@ workspace = true
 [package.metadata.cargo-machete]
 ignored = ["buffa"]
 
-[features]
-dev-auth = []
-
 [dependencies]
 # Crabber crates
 crabber-http.workspace = true
