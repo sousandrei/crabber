@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { movies } from "../../.storybook/artwork/feeds";
 import { titles } from "../../.storybook/artwork/titles";
 import { Board } from "../../.storybook/Board";
+import { DownloadExample } from "../features/activity/DownloadItem.example";
 import { MediaCard } from "../features/media/MediaCard";
 import { MediaCarousel } from "../features/media/MediaCarousel";
 import { SeasonExample } from "../features/media/seasons/SeasonList.example";
@@ -215,6 +216,10 @@ function Gallery() {
       <section>
         <h2>Season List</h2>
         <SeasonExample />
+      </section>
+      <section>
+        <h2>Download Item</h2>
+        <DownloadExample single />
       </section>
       <section>
         <h2>Navigation Bar</h2>
