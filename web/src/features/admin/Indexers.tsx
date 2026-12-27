@@ -1,0 +1,86 @@
+import { Button } from "../../components/Button/Button";
+import { ConnectionEditor } from "./ConnectionEditor";
+import { Row } from "./ConnectionRow";
+import type { ConnectionProps } from "./Connections";
+import styles from "./Connections.module.css";
+import { IndexerFields, indexerChange, kinds, type SourceDraft } from "./IndexerFields";
+import type { Draft } from "./SaveSettings";
+export function Indexers({ settings, draft, setDraft, saving }: ConnectionProps) {
+  const pending = draft.sources ?? [];
+  const removed = draft.removeSources ?? [];
+  const ids = new Set([...Object.keys(settings.sourceKinds), ...pending.map((s) => s.id ?? "")]);
+  function update(id: string, source?: SourceDraft, remove = false) {
+    const sources = pending.filter((s) => s.id !== id);
+    if (source) sources.push(source);
+    const removeSources = removed.filter((value) => value !== id);
+    if (remove) removeSources.push(id);
+    const next: Draft = { ...draft, sources, removeSources };
+    if (!sources.length) delete next.sources;
+    if (!removeSources.length) delete next.removeSources;
+    setDraft(next);
+  }
+  function apply(data: FormData, editing?: string) {
+    const source = indexerChange(data);
+    if (!source.id) return "Choose an indexer or enter an ID.";
+    if (!editing && ids.has(source.id))
+      return "That ID is already in use. Edit the existing indexer instead.";
+    update(source.id, source);
+    return undefined;
+  }
+  return (
+    <>
+      {[...ids].map((id) => {
+        const kind = settings.sourceKinds[id];
+        const change = pending.find((item) => item.id === id);
+        const existing = change ?? { id, kind, flaresolverr: settings.solverSources.includes(id) };
+        const removing = removed.includes(id);
+        const detail =
+          kinds.find((item) => item.value === existing.kind)?.label ?? existing.kind ?? id;
+        return (
+          <Row
+            name={id}
+            key={id}
+            changed={!!change || removing}
+            configured={!!kind}
+            detail={removing ? "Will be removed" : detail}
+            lock={settings.managedBy[`indexers.sources.${id}`]}
+          >
+            <div className={styles.actions}>
+              <Button
+                disabled={saving}
+                variant="ghost"
+                onClick={() => update(id, undefined, !removing && !!kind)}
+              >
+                {removing ? "Undo" : "Remove"}
+              </Button>
+              {!removing && (
+                <ConnectionEditor
+                  name={id}
+                  button="Edit"
+                  disabled={saving}
+                  description={
+                    kind ? "Re-enter any required credentials to replace this indexer." : undefined
+                  }
+                  apply={(data) => apply(data, id)}
+                >
+                  <IndexerFields existing={existing} />
+                </ConnectionEditor>
+              )}
+            </div>
+          </Row>
+        );
+      })}
+      <div className={styles.row}>
+        <p>{ids.size ? "Add another release source." : "Choose a source for your downloads."}</p>
+        <ConnectionEditor
+          name="Add indexer"
+          button="Add indexer"
+          disabled={saving}
+          apply={(data) => apply(data)}
+        >
+          <IndexerFields />
+        </ConnectionEditor>
+      </div>
+    </>
+  );
+}

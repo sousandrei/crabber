@@ -1,5 +1,4 @@
 import { Eye, History, LockKeyhole } from "lucide-react";
-import { useState } from "react";
 import {
   type GetSetupResponse,
   RetentionPolicy as Policy,
@@ -7,7 +6,6 @@ import {
 import { Switch } from "../../components/Choice/Switch";
 import { Select } from "../../components/Select/Select";
 import styles from "./Administration.module.css";
-import { SaveSettings } from "./SaveSettings";
 
 const policies = [
   {
@@ -44,17 +42,22 @@ export function Source({ source }: { source?: string }) {
   );
 }
 
+export type PolicyDraft = Partial<
+  Pick<GetSetupResponse, "retention" | "adultEnabled" | "requesterOnly">
+>;
 export function LibrarySettings({
+  draft,
+  setDraft,
+  saving,
   setup,
   managed,
 }: {
   setup: GetSetupResponse;
+  draft: PolicyDraft;
+  setDraft: (draft: PolicyDraft) => void;
+  saving: boolean;
   managed: Record<string, string>;
 }) {
-  const [draft, setDraft] = useState<
-    Partial<Pick<GetSetupResponse, "retention" | "adultEnabled" | "requesterOnly">>
-  >({});
-  const [saving, setSaving] = useState(false);
   const current = { ...setup, ...draft };
   const policy = policies.find((option) => option.policy === current.retention) ?? policies[0];
   function update(change: typeof draft) {
@@ -119,20 +122,6 @@ export function LibrarySettings({
           <Source source={managed.adult} />
         </div>
       </section>
-      {setup.developmentAuth && (
-        <p className={styles.note}>
-          Development preview. Saving shared settings requires a Jellyfin administrator.
-        </p>
-      )}
-      {Object.keys(draft).length > 0 && (
-        <SaveSettings
-          draft={draft}
-          preview={setup.developmentAuth}
-          saving={saving}
-          setSaving={setSaving}
-          discard={() => setDraft({})}
-        />
-      )}
     </>
   );
 }

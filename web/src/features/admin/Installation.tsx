@@ -1,96 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { Cable, HardDrive, Search, Server as ServerIcon } from "lucide-react";
+import { HardDrive, Server as ServerIcon } from "lucide-react";
 import { useSession } from "../../api/context";
-import type {
-  GetSettingsResponse,
-  GetSetupResponse,
-} from "../../api/generated/crabber/v1/setup_pb";
-import { Badge } from "../../components/Badge/Badge";
+import type { GetSettingsResponse } from "../../api/generated/crabber/v1/setup_pb";
 import { Button } from "../../components/Button/Button";
 import styles from "./Administration.module.css";
 import { Source } from "./LibrarySettings";
-
-function Integration({
-  name,
-  configured,
-  detail,
-}: {
-  name: string;
-  configured: boolean;
-  detail?: string;
-}) {
-  return (
-    <div className={styles.entry}>
-      <dt>
-        {name}
-        {detail && <p>{detail}</p>}
-      </dt>
-      <dd>
-        <Badge tone={configured ? "success" : "neutral"}>
-          {configured ? "Configured" : "Not configured"}
-        </Badge>
-      </dd>
-    </div>
-  );
-}
-
-export function Connections({ setup, tmdb }: { setup: GetSetupResponse; tmdb: boolean }) {
-  const { api } = useSession();
-  const sources = useQuery({
-    queryKey: ["indexers"],
-    queryFn: ({ signal }) => api.setup.listIndexers({}, { signal }),
-  });
-  return (
-    <>
-      <section className={styles.section}>
-        <h2>
-          <Cable aria-hidden />
-          Media services
-        </h2>
-        <dl>
-          <Integration
-            name="Jellyfin"
-            configured={setup.jellyfinConfigured}
-            detail={
-              setup.jellyfinConfigured
-                ? setup.serviceAccountReady
-                  ? "Service account ready"
-                  : "Service account missing"
-                : "Sign-in, library and playback"
-            }
-          />
-          <Integration name="qBittorrent" configured={setup.torrents} detail="Torrent downloads" />
-          <Integration name="SABnzbd" configured={setup.usenet} detail="Usenet downloads" />
-          <Integration name="TMDB" configured={tmdb} detail="Additional Discover collections" />
-        </dl>
-      </section>
-      <section className={styles.section}>
-        <h2>
-          <Search aria-hidden />
-          Indexers
-        </h2>
-        {sources.data ? (
-          <dl>
-            <div className={styles.entry}>
-              <dt>Sources</dt>
-              <dd>{sources.data.configuredIds.join(", ") || "None configured"}</dd>
-            </div>
-            <Integration name="FlareSolverr" configured={sources.data.flaresolverrConfigured} />
-          </dl>
-        ) : sources.isPending ? (
-          <p role="status">Loading indexers…</p>
-        ) : (
-          <div className={styles.entry}>
-            Can’t load indexers
-            <Button variant="secondary" onClick={() => sources.refetch()}>
-              Try again
-            </Button>
-          </div>
-        )}
-      </section>
-    </>
-  );
-}
 
 export function Server({ settings }: { settings: GetSettingsResponse }) {
   const { api } = useSession();

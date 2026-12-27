@@ -1,13 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ShieldAlert } from "lucide-react";
+import { useMemo, useState } from "react";
 import { useSession } from "../../api/context";
 import { ContentState } from "../../components/ContentState/ContentState";
 import { Loading, RequestError } from "../../components/RequestState";
 import { Tabs } from "../../components/Tabs/Tabs";
 import styles from "./Administration.module.css";
-import { Connections, Server } from "./Installation";
+import { Connections } from "./Connections";
+import { Server } from "./Installation";
+import type { PolicyDraft } from "./LibrarySettings";
 import { LibrarySettings } from "./LibrarySettings";
+import { type Draft, SaveSettings } from "./SaveSettings";
 
 export function Administration() {
   return (
@@ -20,6 +24,10 @@ export function Administration() {
 
 function Settings() {
   const { administrator, api } = useSession();
+  const [library, setLibrary] = useState<PolicyDraft>({});
+  const [connections, setConnections] = useState<Draft>({});
+  const [saving, setSaving] = useState(false);
+  const draft = useMemo(() => ({ ...library, ...connections }), [library, connections]);
   const settings = useQuery({
     queryKey: ["settings"],
     enabled: administrator,
@@ -46,22 +54,57 @@ function Settings() {
     );
   const setup = data.setup;
   return (
-    <Tabs
-      label="Administration"
-      items={[
-        {
-          value: "library",
-          label: "Library",
-          keepMounted: true,
-          content: <LibrarySettings setup={setup} managed={data.managedBy} />,
-        },
-        {
-          value: "connections",
-          label: "Connections",
-          content: <Connections setup={setup} tmdb={data.tmdbConfigured} />,
-        },
-        { value: "server", label: "Server", content: <Server settings={data} /> },
-      ]}
-    />
+    <>
+      <Tabs
+        label="Administration"
+        items={[
+          {
+            value: "library",
+            label: "Library",
+            keepMounted: true,
+            content: (
+              <LibrarySettings
+                setup={setup}
+                managed={data.managedBy}
+                draft={library}
+                setDraft={setLibrary}
+                saving={saving}
+              />
+            ),
+          },
+          {
+            value: "connections",
+            label: "Connections",
+            content: (
+              <Connections
+                setup={setup}
+                settings={data}
+                draft={connections}
+                setDraft={setConnections}
+                saving={saving}
+              />
+            ),
+          },
+          { value: "server", label: "Server", content: <Server settings={data} /> },
+        ]}
+      />
+      {setup.developmentAuth && (
+        <p className={styles.note}>
+          Development preview. Saving shared settings requires a Jellyfin administrator.
+        </p>
+      )}
+      {Object.keys(draft).length > 0 && (
+        <SaveSettings
+          draft={draft}
+          preview={setup.developmentAuth}
+          saving={saving}
+          setSaving={setSaving}
+          discard={() => {
+            setLibrary({});
+            setConnections({});
+          }}
+        />
+      )}
+    </>
   );
 }
