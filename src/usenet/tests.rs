@@ -14,6 +14,12 @@ use super::reconcile::failed;
 
 #[test]
 fn only_confirmed_release_failures_request_replacement() {
+    assert_eq!(
+        super::reconcile::replacement_reason(
+            "Aborted, cannot be completed - https://sabnzbd.org/not-complete"
+        ),
+        Some("Missing Usenet articles")
+    );
     for reason in [
         "Repair failed, not enough repair blocks",
         "Aborted, cannot be completed",

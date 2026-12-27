@@ -75,17 +75,28 @@ impl Manager {
     pub(crate) fn folder(&self) -> &std::path::Path {
         self.storage.folder()
     }
-    pub(crate) async fn confirms(&self, job: &crate::database::nzb::Job) -> bool {
+    pub(crate) async fn confirm_reason(
+        &self,
+        job: &crate::database::nzb::Job,
+    ) -> Option<&'static str> {
         let name = format!("crabber-{}", job.id);
         let observation = self
             .client
             .observe(job.client_id.as_deref(), &name, None)
             .await;
 
-        matches!(observation, Ok(sabnzbd::Observation::History(slot,_))
-            if (slot.status=="Failed" && job.state=="Needs replacement")
-                || (slot.status=="Completed" && job.state=="Completed"))
+        let sabnzbd::Observation::History(slot, _) = observation.ok()? else {
+            return None;
+        };
+        match (slot.status.as_str(), job.state.as_str()) {
+            ("Failed", "Needs replacement") => Some(
+                reconcile::replacement_reason(&slot.fail_message).unwrap_or("Incomplete release"),
+            ),
+            ("Completed", "Completed") => Some("Quality upgrade"),
+            _ => None,
+        }
     }
+
     pub(crate) async fn retire(&self, id: &str) -> sqlx::Result<()> {
         self.jobs
             .schedule(id, time::OffsetDateTime::now_utc(), None)

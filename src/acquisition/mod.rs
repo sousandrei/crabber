@@ -93,6 +93,8 @@ pub struct Progress {
     pub incomplete_search: bool,
     current: Option<String>,
     failed: Vec<String>,
+    // Indexed by position in failed. Older acquisitions have no recorded reasons.
+    replacement_reasons: BTreeMap<usize, String>,
     target_only: bool,
     retries: u8,
 }

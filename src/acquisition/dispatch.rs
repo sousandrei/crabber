@@ -10,12 +10,14 @@ enum Payload {
 }
 
 impl Progress {
-    fn selected(&self, replacing: bool, fingerprint: String, quality: super::Quality) -> Self {
+    fn selected(&self, reason: Option<&str>, fingerprint: String, quality: super::Quality) -> Self {
         let mut next = self.clone();
         next.shortage = None;
         next.retries = 0;
-        if replacing {
+        if let Some(reason) = reason {
             if let Some(old) = next.current.take() {
+                next.replacement_reasons
+                    .insert(next.failed.len(), reason.to_owned());
                 next.failed.push(old);
             }
         } else {
@@ -85,20 +87,29 @@ impl Manager {
         Ok(i64::try_from(free).unwrap_or(i64::MAX))
     }
 
-    async fn confirm(&self, current: &Transfer, observed: (bool, u64)) -> Result<(), Error> {
+    async fn confirm(
+        &self,
+        current: &Transfer,
+        observed: (bool, u64),
+    ) -> Result<&'static str, Error> {
         if let Some(hash) = &current.hash {
             let manager = self.torrents.as_ref().ok_or(Error::Client)?;
             if !manager.confirms(hash, &current.id, observed).await {
                 return Err(Error::Pending);
             }
-        } else {
-            let manager = self.usenet.as_ref().ok_or(Error::Client)?;
-            let job = self.db.nzb_job(&current.id).await?.ok_or(Error::Pending)?;
-            if job.state != current.state || !manager.confirms(&job).await {
-                return Err(Error::Pending);
-            }
+            return Ok(if observed.0 {
+                "Quality upgrade"
+            } else {
+                "Torrent stalled"
+            });
         }
-        Ok(())
+
+        let manager = self.usenet.as_ref().ok_or(Error::Client)?;
+        let job = self.db.nzb_job(&current.id).await?.ok_or(Error::Pending)?;
+        if job.state != current.state {
+            return Err(Error::Pending);
+        }
+        manager.confirm_reason(&job).await.ok_or(Error::Pending)
     }
 
     async fn retire(&self, current: &Transfer) -> Result<(), Error> {
@@ -387,11 +398,12 @@ impl Manager {
             {
                 continue;
             }
-            let mut next = state.selected(current.is_some(), fingerprint, score.quality);
+            let reason = match current {
+                Some(job) => Some(self.confirm(job, observed).await?),
+                None => None,
+            };
+            let mut next = state.selected(reason, fingerprint, score.quality);
             next.target_only = observed.0;
-            if let Some(job) = current {
-                self.confirm(job, observed).await?;
-            }
 
             let available = self
                 .db

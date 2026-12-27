@@ -11,30 +11,36 @@ pub(super) fn terminal(state: &str) -> bool {
 }
 
 pub(super) fn failed(message: &str) -> &'static str {
-    let lower = message.trim().to_ascii_lowercase();
-
-    // SABnzbd localizes the abort text but keeps the same incomplete-job link.
-    if lower == "aborted, cannot be completed"
-        || lower.ends_with(" - https://sabnzbd.org/not-complete")
-    {
-        return "Needs replacement";
-    }
-
-    if [
-        "not enough repair blocks",
-        "missing articles",
-        "not enough articles",
-        "unrepairable",
-        "too many missing",
-        "not enough par2",
-    ]
-    .iter()
-    .any(|hint| lower.contains(hint))
-    {
+    if replacement_reason(message).is_some() {
         "Needs replacement"
     } else {
         "Failed"
     }
+}
+
+// Store a safe explanation, never arbitrary client output or server URLs.
+pub(super) fn replacement_reason(message: &str) -> Option<&'static str> {
+    let lower = message.trim().to_ascii_lowercase();
+    if lower == "aborted, cannot be completed"
+        || lower.ends_with(" - https://sabnzbd.org/not-complete")
+        || [
+            "missing articles",
+            "not enough articles",
+            "too many missing",
+        ]
+        .iter()
+        .any(|hint| lower.contains(hint))
+    {
+        return Some("Missing Usenet articles");
+    }
+    [
+        "not enough repair blocks",
+        "unrepairable",
+        "not enough par2",
+    ]
+    .iter()
+    .any(|hint| lower.contains(hint))
+    .then_some("Insufficient repair data")
 }
 
 impl Manager {
