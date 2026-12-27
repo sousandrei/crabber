@@ -38,13 +38,31 @@ export async function configureTorrent(credentials) {
   }
 }
 
-async function sabnzbd(server, key, params) {
+async function sabnzbd(server, key, params, headers) {
   const query = new URLSearchParams({ apikey: key, output: "json", ...params });
-  // SABnzbd accepts its local hostname on a fresh install.
-  const response = await request(`${server}/api?${query}`, {
-    headers: { Host: "127.0.0.1:8080" },
-  });
+  const response = await request(`${server}/api?${query}`, { headers });
   return response.json();
+}
+
+async function allowServiceName(key) {
+  // Before the service name is registered, SABnzbd only trusts its local hostname.
+  const headers = { Host: "127.0.0.1:8080" };
+  const field = { section: "misc", keyword: "host_whitelist" };
+  const current = await sabnzbd(usenet, key, { ...field, mode: "get_config" }, headers);
+  const names = current.config.misc.host_whitelist;
+  const { hostname } = new URL(usenet);
+  if (names.includes(hostname)) return;
+
+  await sabnzbd(
+    usenet,
+    key,
+    {
+      ...field,
+      mode: "set_config",
+      value: [...names, hostname].join(","),
+    },
+    headers,
+  );
 }
 
 export async function configureUsenet() {
@@ -56,6 +74,8 @@ export async function configureUsenet() {
   const ini = readFileSync("/sab/sabnzbd.ini", "utf8");
   const key = ini.match(/^api_key\s*=\s*(\w+)/m)?.[1];
   if (!key) throw new Error("SABnzbd has no API key.");
+
+  await allowServiceName(key);
 
   const paths = { download_dir: "/media/incomplete", complete_dir: "/media/usenet" };
   for (const [keyword, value] of Object.entries(paths)) {
