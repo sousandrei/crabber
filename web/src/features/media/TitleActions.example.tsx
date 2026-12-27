@@ -18,7 +18,7 @@ function subscribe(callback: () => void) {
   return () => phone.removeEventListener("change", callback);
 }
 
-export function TitleActions() {
+export function TitleActions({ title }: { title: string }) {
   const mobile = useSyncExternalStore(subscribe, () => phone.matches);
   const Panel = mobile ? Sheet : Popover;
   const [quality, setQuality] = useState("1080p");
@@ -50,7 +50,7 @@ export function TitleActions() {
           </Button>
         </div>
         <div role="status">Downloading · 42% · Preview only</div>
-        {showProgress && <Progress label="Downloading Sirocco" value={42} />}
+        {showProgress && <Progress label={`Downloading ${title}`} value={42} />}
       </div>
     );
 

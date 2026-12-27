@@ -6,6 +6,7 @@ import { titles } from "../../.storybook/artwork/titles";
 import { Board } from "../../.storybook/Board";
 import { MediaCard } from "../features/media/MediaCard";
 import { MediaCarousel } from "../features/media/MediaCarousel";
+import { TitleExample } from "../features/media/TitleDetails.example";
 import { NavigationExample } from "../features/navigation/NavigationExample";
 import { Artwork } from "./Artwork/Artwork";
 import { Badge } from "./Badge/Badge";
@@ -209,6 +210,7 @@ function Gallery() {
         </Sample>
       </div>
       <MediaCarousel title="Media Carousel" items={movies} />
+      <TitleExample embedded />
       <section>
         <h2>Navigation Bar</h2>
         <NavigationExample embedded />
