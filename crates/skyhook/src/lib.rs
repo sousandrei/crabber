@@ -7,7 +7,7 @@ use std::num::NonZeroU32;
 
 use crabber_http::{Limits, Metrics};
 
-pub use show::{Episode, Image, Rating, Season, Show};
+pub use show::{Actor, Episode, Image, Rating, Season, Show};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

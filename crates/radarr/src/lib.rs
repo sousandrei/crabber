@@ -1,4 +1,5 @@
 //! Client for the hosted Radarr Metadata service. No local Radarr instance is required.
+pub mod extras;
 mod movie;
 #[cfg(test)]
 mod tests;

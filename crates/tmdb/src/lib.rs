@@ -5,6 +5,7 @@ mod tests;
 use std::num::NonZeroU32;
 
 use crabber_http::{Limits, Metrics};
+pub mod series;
 use serde::Deserialize;
 use time::Date;
 

@@ -5,6 +5,12 @@ use serde::Deserialize;
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Show {
+    pub status: Option<String>,
+    pub original_network: Option<String>,
+    pub network: Option<String>,
+    pub content_rating: Option<String>,
+    pub original_country: Option<String>,
+    pub actors: Option<Vec<Actor>>,
     pub tvdb_id: NonZeroU32,
     pub tmdb_id: Option<u32>,
     pub tv_maze_id: Option<u32>,
@@ -83,4 +89,11 @@ fn rating_value<'de, D: serde::Deserializer<'de>>(input: D) -> Result<f64, D::Er
         Value::Decimal(value) => Ok(value),
         Value::Text(value) => value.parse().map_err(serde::de::Error::custom),
     }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Actor {
+    pub name: String,
+    pub character: Option<String>,
+    pub image: Option<String>,
 }
