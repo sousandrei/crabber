@@ -31,22 +31,21 @@ export function ClientFields({
     draft.qbittorrent?.username && torrent ? "login" : "key",
   );
   const remote = fields ? fields.remote : torrent ? settings.torrentRemote : settings.usenetRemote;
+  const remoteField = (
+    <FieldHelp
+      title={`Folder in ${clientName}`}
+      text="Use the path the client sees for the same files, for example /downloads."
+    >
+      <TextInput name="remote" label={`Folder in ${clientName}`} defaultValue={remote} />
+    </FieldHelp>
+  );
   return (
     <>
       <FieldHelp
         title="Web UI URL"
-        text={`Enter the address Crabber can use to reach ${clientName}, including the port. If you use Docker, localhost points to the Crabber container.`}
+        text={`Enter the address Crabber can use to reach ${clientName}, including the port and any URL prefix. ${torrent ? "For example, http://localhost:8080. " : ""}If you use Docker, localhost points to the Crabber container.`}
       >
-        <TextInput
-          name="url"
-          type="url"
-          label="Web UI URL"
-          defaultValue={fields?.url}
-          required
-          hint={
-            torrent ? "For example, http://localhost:8080" : "Include the port and any URL prefix."
-          }
-        />
+        <TextInput name="url" type="url" label="Web UI URL" defaultValue={fields?.url} required />
       </FieldHelp>
       {torrent && (
         <Select label="Authentication" value={method} options={methods} onValueChange={setMethod} />
@@ -87,32 +86,25 @@ export function ClientFields({
         </FieldHelp>
       )}
       {!torrent && (
-        <TextInput
-          name="complete"
-          label="Completed downloads folder"
-          hint="Enter the path Crabber sees for finished SABnzbd downloads. Jellyfin needs access to it too."
-          defaultValue={
-            draft.sabnzbd?.complete ?? settings.usenetComplete ?? draft.media ?? settings.media
-          }
-          required
-        />
+        <FieldHelp
+          title="Completed downloads folder"
+          text="Enter the path Crabber sees for finished SABnzbd downloads. Jellyfin needs access to it too."
+        >
+          <TextInput
+            name="complete"
+            label="Completed folder"
+            defaultValue={
+              draft.sabnzbd?.complete ?? settings.usenetComplete ?? draft.media ?? settings.media
+            }
+            required
+          />
+        </FieldHelp>
       )}
       {remote ? (
-        <TextInput
-          name="remote"
-          label={`Folder in ${clientName}`}
-          hint="Use the path the client sees for the same files, for example /downloads."
-          defaultValue={remote}
-        />
+        remoteField
       ) : (
         <Disclosure label="Use a different path on the client">
-          <div className={styles.fields}>
-            <TextInput
-              name="remote"
-              label={`Folder in ${clientName}`}
-              hint="Use the path the client sees for the same files, for example /downloads."
-            />
-          </div>
+          <div className={styles.fields}>{remoteField}</div>
         </Disclosure>
       )}
     </>

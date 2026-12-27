@@ -9,9 +9,21 @@
   justify-content: space-between;
   padding: 18px 0;
 }
-.row > p {
-  flex: 1;
-  min-width: 9rem;
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-block: -8px -2px;
+}
+.heading > h2 {
+  margin: 0;
+}
+.indexerHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 .row + .row {
   border-top: 1px solid var(--line);
@@ -78,12 +90,14 @@
   place-items: center;
   width: 40px;
   height: 44px;
-  margin-top: 4px;
   border: 0;
   background: none;
   color: var(--muted);
   border-radius: 12px;
   cursor: pointer;
+}
+.helpField > .info {
+  margin-top: 4px;
 }
 .info:is(:hover, :focus-visible, [data-popup-open]) {
   color: var(--accent);

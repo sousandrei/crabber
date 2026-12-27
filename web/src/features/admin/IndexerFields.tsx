@@ -38,12 +38,13 @@ export function IndexerFields({ existing }: { existing?: SourceDraft }) {
   const [kind, setKind] = useState(
     kinds.find((option) => option.value === existing?.kind)?.value ?? "nzbgeek",
   );
+  const selected = kinds.find((option) => option.value === kind) ?? kinds[0];
   const geek = kind === "nzbgeek";
   return (
     <>
       <FieldHelp
         title="Source type"
-        text="An indexer searches for releases. Choose NZBGeek or browse the list of torrent sites. The custom options connect to an indexer using its API address."
+        text={`Indexers find releases for your download client. ${selected.description}`}
       >
         <Select
           label="Source type"
@@ -53,7 +54,6 @@ export function IndexerFields({ existing }: { existing?: SourceDraft }) {
           onValueChange={setKind}
         />
       </FieldHelp>
-      <span role="status">{kinds.find((item) => item.value === kind)?.description}</span>
       <input name="kind" type="hidden" value={kind} />
       {kind === "cardigann" ? (
         <TorrentSite existing={existing} />
