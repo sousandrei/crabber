@@ -2,6 +2,7 @@ import { ArrowDownToLine, CheckCircle2, CircleAlert, Clock3 } from "lucide-react
 import { TitleKind } from "../../api/generated/crabber/v1/discovery_pb";
 import type { Download } from "../../api/generated/crabber/v1/download_pb";
 import type { LibraryEntry } from "../../api/generated/crabber/v1/selection_pb";
+import { finished, transferStatus } from "../activity/status";
 import { MediaCard } from "./MediaCard";
 import styles from "./MyMedia.module.css";
 import { poster } from "./PosterGrid";
@@ -12,23 +13,26 @@ function status({ entry, transfers }: Props) {
   // A pack appears under every episode it owns. Count its progress once.
   const units = entry.mediaIds.map((id) => transfers.get(id));
   const jobs = new Set(units.filter((job) => job !== undefined));
-  const progress = [...jobs].map((job) => job.progress);
-  if (progress.some((p) => p?.needsReplacement || p?.state.toLowerCase().includes("stalled")))
+  const states = [...jobs].flatMap(({ progress }) =>
+    finished(progress) ? [] : [transferStatus(progress, false)],
+  );
+  if (states.some((s) => s.state === "attention"))
+    return { icon: CircleAlert, text: "Needs attention", tone: "warning" };
+  if (states.some((s) => s.state === "stalled"))
     return { icon: CircleAlert, text: "Waiting for a source", tone: "warning" };
 
-  const active = progress.filter((p) => p && p.fraction < 1);
+  const active = states.filter((s) => s.state === "downloading");
   if (active.length) {
-    const percent =
-      active.length === 1 && active[0] ? Math.floor(active[0].fraction * 100) : undefined;
     return {
       icon: ArrowDownToLine,
       text:
-        percent === undefined
-          ? `${active.length} transfers`
-          : `${active[0]?.state.toLowerCase().includes("paused") ? "Paused" : "Downloading"} · ${percent}%`,
+        active.length === 1 && active[0]
+          ? `Downloading · ${active[0].percent}%`
+          : `${active.length} transfers`,
       tone: "active",
     };
   }
+  if (states.some((s) => s.state === "processing")) return { icon: Clock3, text: "Processing" };
 
   const total = entry.mediaIds.length;
   if (entry.inJellyfin)
@@ -38,13 +42,17 @@ function status({ entry, transfers }: Props) {
         entry.inJellyfin === total ? "In Jellyfin" : `${entry.inJellyfin} of ${total} in Jellyfin`,
       tone: "available",
     };
-  const complete = units.filter((job) => job?.progress?.fraction === 1).length;
+  const complete = units.filter((job) => finished(job?.progress)).length;
   if (complete)
     return {
       icon: CheckCircle2,
       text: complete === total ? "Transfer complete" : `${complete} of ${total} downloaded`,
     };
-  if (jobs.size) return { icon: Clock3, text: "Waiting for updates" };
+  if (states.length)
+    return {
+      icon: Clock3,
+      text: states.length === 1 && states[0]?.state === "waiting" ? states[0].message : "Waiting",
+    };
   if (!total && entry.following) return { icon: Clock3, text: "Following series" };
   return { icon: Clock3, text: "Requested" };
 }
