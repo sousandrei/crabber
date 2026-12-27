@@ -1,4 +1,4 @@
-import { Cable, Search } from "lucide-react";
+import { Cable } from "lucide-react";
 import type {
   GetSettingsResponse,
   GetSetupResponse,
@@ -11,6 +11,7 @@ import { ClientFields, clientChange } from "./ClientFields";
 import { ConnectionEditor, read } from "./ConnectionEditor";
 import { Row } from "./ConnectionRow";
 import styles from "./Connections.module.css";
+import { FieldHelp, SectionHeading } from "./FieldHelp";
 import { Indexers } from "./Indexers";
 import { Source } from "./LibrarySettings";
 import type { Draft } from "./SaveSettings";
@@ -33,24 +34,22 @@ export function Connections(props: ConnectionProps) {
   return (
     <>
       <section className={layout.section}>
-        <h2>
-          <Cable aria-hidden />
-          Media services
-        </h2>
+        <SectionHeading
+          icon={Cable}
+          title="Media services"
+          text="Jellyfin plays your media. qBittorrent downloads torrents and SABnzbd handles Usenet. An optional TMDB key adds trending and upcoming titles to Discover."
+        />
         <Row
           name="Jellyfin"
           configured={setup.jellyfinConfigured}
           changed={!!draft.media || !!draft.jellyfinMedia}
-          detail={
-            root ? `Shared media folder · ${root}` : "Set the folder Crabber shares with Jellyfin."
-          }
+          detail={root ? `Shared media folder · ${root}` : undefined}
           lock={managed["indexers.media"] && managed["jellyfin.paths"]}
         >
           <ConnectionEditor
             name="Media folders"
             button="Edit"
             disabled={saving}
-            description="Crabber sends downloads to a shared folder. Jellyfin reads the same files there."
             apply={(data) => {
               const media = read(data, "media"),
                 jellyfinMedia = read(data, "jellyfinMedia");
@@ -68,27 +67,35 @@ export function Connections(props: ConnectionProps) {
               return undefined;
             }}
           >
-            <TextInput
-              name="media"
-              label="Shared folder in Crabber"
-              hint="Enter the full path Crabber sees, for example /data/media. This is the destination for torrents."
-              required
-              readOnly={!!managed["indexers.media"]}
-              defaultValue={root}
-            />
+            <FieldHelp
+              title="Shared folder in Crabber"
+              text="Crabber saves torrents here. Enter the full path Crabber sees, for example /data/media. Jellyfin needs access to the same files."
+            >
+              <TextInput
+                name="media"
+                label="Crabber path"
+                required
+                readOnly={!!managed["indexers.media"]}
+                defaultValue={root}
+              />
+            </FieldHelp>
             <Source source={managed["indexers.media"]} />
             {!managed["jellyfin.paths"] ? (
-              <TextInput
-                name="jellyfinMedia"
-                label="Same folder in Jellyfin"
-                hint={
+              <FieldHelp
+                title="Same folder in Jellyfin"
+                text={
                   settings.jellyfinMedia
                     ? "Enter the path Jellyfin sees for this folder."
                     : "Leave blank if the paths match. If Jellyfin sees /data/media as /movies, enter /movies."
                 }
-                required={!!settings.jellyfinMedia}
-                defaultValue={draft.jellyfinMedia ?? settings.jellyfinMedia}
-              />
+              >
+                <TextInput
+                  name="jellyfinMedia"
+                  label={settings.jellyfinMedia ? "Jellyfin path" : "Jellyfin path (optional)"}
+                  required={!!settings.jellyfinMedia}
+                  defaultValue={draft.jellyfinMedia ?? settings.jellyfinMedia}
+                />
+              </FieldHelp>
             ) : (
               <Source source={managed["jellyfin.paths"]} />
             )}
@@ -104,7 +111,6 @@ export function Connections(props: ConnectionProps) {
               name={name}
               configured={configured}
               changed={!!draft[client]}
-              detail={torrent ? "Torrent downloads" : "Usenet downloads"}
               lock={managed[client]}
             >
               <ConnectionEditor
@@ -125,7 +131,7 @@ export function Connections(props: ConnectionProps) {
         })}
         <Row
           name="TMDB"
-          detail={draft.tmdbKey === "" ? "Key will be removed" : "Additional Discover collections"}
+          detail={draft.tmdbKey === "" ? "Key will be removed" : undefined}
           configured={settings.tmdbConfigured}
           changed={draft.tmdbKey !== undefined}
           lock={managed["tmdb.key"]}
@@ -142,28 +148,27 @@ export function Connections(props: ConnectionProps) {
               disabled={saving}
               apply={(data) => change({ tmdbKey: read(data, "key") })}
             >
-              <PasswordInput
-                name="key"
-                label="TMDB v3 API key"
-                hint="Use your personal key from The Movie Database to add trending and upcoming titles to Discover."
-                autoComplete="new-password"
-                defaultValue={draft.tmdbKey}
-                pattern="[a-zA-Z0-9]+"
-                required
-              />
+              <FieldHelp
+                title="TMDB v3 API key"
+                text="Use your personal key from The Movie Database to add trending and upcoming titles to Discover."
+              >
+                <PasswordInput
+                  name="key"
+                  label="TMDB v3 API key"
+                  autoComplete="new-password"
+                  defaultValue={draft.tmdbKey}
+                  pattern="[a-zA-Z0-9]+"
+                  required
+                />
+              </FieldHelp>
             </ConnectionEditor>
           </div>
         </Row>
       </section>
       <section className={layout.section}>
-        <h2>
-          <Search aria-hidden />
-          Indexers
-        </h2>
         <Indexers {...props} />
         <Row
           name="FlareSolverr"
-          detail="Optional browser verification for torrent sites"
           configured={settings.flaresolverrConfigured}
           changed={!!draft.flaresolverrUrl}
           lock={managed["indexers.flaresolverr"]}
@@ -174,14 +179,18 @@ export function Connections(props: ConnectionProps) {
             disabled={saving}
             apply={(data) => change({ flaresolverrUrl: read(data, "url") })}
           >
-            <TextInput
-              name="url"
-              type="url"
-              label="FlareSolverr URL"
-              hint="Enter the address Crabber uses to reach your FlareSolverr service, including the port."
-              defaultValue={draft.flaresolverrUrl}
-              required
-            />
+            <FieldHelp
+              title="FlareSolverr URL"
+              text="Enter the address Crabber uses to reach your FlareSolverr service, including the port."
+            >
+              <TextInput
+                name="url"
+                type="url"
+                label="FlareSolverr URL"
+                defaultValue={draft.flaresolverrUrl}
+                required
+              />
+            </FieldHelp>
           </ConnectionEditor>
         </Row>
       </section>

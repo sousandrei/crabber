@@ -89,9 +89,7 @@ function Settings() {
         ]}
       />
       {setup.developmentAuth && (
-        <p className={styles.note}>
-          Development preview. Saving shared settings requires a Jellyfin administrator.
-        </p>
+        <p className={styles.note}>Development preview · Changes can’t be saved.</p>
       )}
       {Object.keys(draft).length > 0 && (
         <SaveSettings

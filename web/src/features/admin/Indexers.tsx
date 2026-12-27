@@ -1,8 +1,10 @@
+import { Search } from "lucide-react";
 import { Button } from "../../components/Button/Button";
 import { ConnectionEditor } from "./ConnectionEditor";
 import { Row } from "./ConnectionRow";
 import type { ConnectionProps } from "./Connections";
 import styles from "./Connections.module.css";
+import { SectionHeading } from "./FieldHelp";
 import { IndexerFields, indexerChange, kinds, type SourceDraft } from "./IndexerFields";
 import type { Draft } from "./SaveSettings";
 export function Indexers({ settings, draft, setDraft, saving }: ConnectionProps) {
@@ -29,6 +31,23 @@ export function Indexers({ settings, draft, setDraft, saving }: ConnectionProps)
   }
   return (
     <>
+      <div className={styles.indexerHeader}>
+        <SectionHeading
+          icon={Search}
+          title="Indexers"
+          text="Indexers find releases for your torrent or Usenet client. Some torrent sites also require FlareSolverr for browser verification."
+        />
+        <div>
+          <ConnectionEditor
+            name="Add indexer"
+            button="Add indexer"
+            disabled={saving}
+            apply={(data) => apply(data)}
+          >
+            <IndexerFields />
+          </ConnectionEditor>
+        </div>
+      </div>
       {[...ids].map((id) => {
         const kind = settings.sourceKinds[id];
         const change = pending.find((item) => item.id === id);
@@ -70,21 +89,6 @@ export function Indexers({ settings, draft, setDraft, saving }: ConnectionProps)
           </Row>
         );
       })}
-      <div className={styles.row}>
-        <p>
-          {ids.size
-            ? "Add another release source."
-            : "Indexers find releases for your torrent or Usenet client."}
-        </p>
-        <ConnectionEditor
-          name="Add indexer"
-          button="Add indexer"
-          disabled={saving}
-          apply={(data) => apply(data)}
-        >
-          <IndexerFields />
-        </ConnectionEditor>
-      </div>
     </>
   );
 }

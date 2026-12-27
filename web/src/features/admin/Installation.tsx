@@ -4,6 +4,7 @@ import { useSession } from "../../api/context";
 import type { GetSettingsResponse } from "../../api/generated/crabber/v1/setup_pb";
 import { Button } from "../../components/Button/Button";
 import styles from "./Administration.module.css";
+import { SectionHeading } from "./FieldHelp";
 import { Source } from "./LibrarySettings";
 
 export function Server({ settings }: { settings: GetSettingsResponse }) {
@@ -15,10 +16,11 @@ export function Server({ settings }: { settings: GetSettingsResponse }) {
   return (
     <>
       <section className={styles.section}>
-        <h2>
-          <ServerIcon aria-hidden />
-          Crabber server
-        </h2>
+        <SectionHeading
+          icon={ServerIcon}
+          title="Crabber server"
+          text="To change the address or port, update the YAML file or environment variables and restart Crabber."
+        />
         <dl>
           <div className={styles.entry}>
             <dt>Version</dt>
@@ -47,16 +49,13 @@ export function Server({ settings }: { settings: GetSettingsResponse }) {
             <dd>{settings.port}</dd>
           </div>
         </dl>
-        <p>
-          To change the address or port, update the YAML file or environment variables and restart
-          Crabber.
-        </p>
       </section>
       <section className={styles.section}>
-        <h2>
-          <HardDrive aria-hidden />
-          Storage
-        </h2>
+        <SectionHeading
+          icon={HardDrive}
+          title="Storage"
+          text="Change the shared torrent folder under Connections → Jellyfin. Jellyfin can see the same files at a different path. SABnzbd can use its own completed downloads folder."
+        />
         <dl>
           <div className={styles.entry}>
             <dt>
@@ -78,10 +77,6 @@ export function Server({ settings }: { settings: GetSettingsResponse }) {
             </div>
           )}
         </dl>
-        <p>
-          These are the saved paths. Change the shared folder under Connections → Jellyfin. SABnzbd
-          can use its own completed downloads folder.
-        </p>
       </section>
     </>
   );

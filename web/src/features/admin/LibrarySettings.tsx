@@ -6,25 +6,26 @@ import {
 import { Switch } from "../../components/Choice/Switch";
 import { Select } from "../../components/Select/Select";
 import styles from "./Administration.module.css";
+import { SectionHeading } from "./FieldHelp";
 
 const policies = [
   {
     value: "keep",
     label: "Keep everything",
     policy: Policy.KEEP_EVERYTHING,
-    description: "Keep downloads until someone removes them.",
+    description: "No automatic removal.",
   },
   {
     value: "balanced",
     label: "Balanced",
     policy: Policy.BALANCED,
-    description: "Remove watched titles after 7 days and unwatched titles after 90 days.",
+    description: "7 days after watching, 90 days if unwatched.",
   },
   {
     value: "space",
     label: "Save space",
     policy: Policy.SAVE_SPACE,
-    description: "Remove watched titles after 24 hours and unwatched titles after 30 days.",
+    description: "24 hours after watching, 30 days if unwatched.",
   },
 ] as const;
 const viewers = [
@@ -71,10 +72,11 @@ export function LibrarySettings({
   return (
     <>
       <section className={styles.section}>
-        <h2>
-          <History aria-hidden />
-          Automatic cleanup
-        </h2>
+        <SectionHeading
+          icon={History}
+          title="Automatic cleanup"
+          text="Watch history determines whose Jellyfin playback starts the cleanup timer. Choose Anyone for a shared TV account or Original requester to wait for the person who requested the title."
+        />
         <div className={styles.row}>
           <div>
             <h3>Keep downloads</h3>
@@ -101,7 +103,6 @@ export function LibrarySettings({
         <div className={styles.row}>
           <div>
             <h3>Watch history</h3>
-            <p>Choose whose Jellyfin playback counts toward cleanup.</p>
             <Source source={managed.history} />
           </div>
           <Select
@@ -121,7 +122,7 @@ export function LibrarySettings({
         <div className={styles.toggle}>
           <Switch
             label="Allow adult mode"
-            description="Let everyone switch to a separate catalog for adult titles."
+            description="Everyone can open the separate adult catalog."
             checked={current.adultEnabled}
             disabled={saving || !!managed.adult}
             onCheckedChange={(adultEnabled) => update({ adultEnabled })}

@@ -10,7 +10,7 @@ export function Row({
   children,
 }: {
   name: string;
-  detail: string;
+  detail?: string;
   configured?: boolean;
   changed?: boolean;
   lock?: string;
@@ -27,7 +27,7 @@ export function Row({
             <small className={styles.configured}>Configured</small>
           ) : null}
         </h3>
-        <p>{detail}</p>
+        {detail && <p>{detail}</p>}
         <Source source={lock} />
       </div>
       {!lock && children}
