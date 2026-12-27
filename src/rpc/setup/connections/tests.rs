@@ -35,5 +35,15 @@ fn connection_edits_preserve_unrelated_credentials_and_respect_overrides() -> an
         ..Default::default()
     };
     assert_eq!(merge(&deploy, proposed, &remove, None)?, saved);
+    let disconnect = api::SetupSettings {
+        remove_sabnzbd: true,
+        remove_sources: vec!["geek".into()],
+        ..Default::default()
+    };
+    let proposed = merge(&deploy, saved, &disconnect, None)?;
+    let settings = deploy.effective(vec![], &proposed)?;
+    assert!(settings.sabnzbd.is_none());
+    assert!(settings.indexers.sources.is_empty());
+    assert_eq!(settings.indexers.media.as_deref(), Some("/media"));
     Ok(())
 }

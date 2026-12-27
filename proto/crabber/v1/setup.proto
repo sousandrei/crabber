@@ -93,6 +93,8 @@ message SetupSettings {
   repeated string remove_sources = 10;
   // Write-only TMDB v3 API key. An empty value removes the saved key.
   optional string tmdb_key = 11;
+  // Forget only Crabber's saved connection. Does not change the SABnzbd server.
+  bool remove_sabnzbd = 12;
 }
 
 enum RetentionPolicy {

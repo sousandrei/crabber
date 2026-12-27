@@ -69,7 +69,16 @@ pub(super) fn merge(
         set(deploy, &mut data, "qbittorrent", value)?;
     }
 
-    if input.sabnzbd.is_set() {
+    if input.remove_sabnzbd {
+        if deploy.locked("sabnzbd") {
+            return Err(ConnectError::failed_precondition(
+                "SABnzbd is managed by the deployment",
+            ));
+        }
+        if let Some(saved) = data.as_object_mut() {
+            saved.remove("sabnzbd");
+        }
+    } else if input.sabnzbd.is_set() {
         let s = &input.sabnzbd;
         let complete = s
             .complete

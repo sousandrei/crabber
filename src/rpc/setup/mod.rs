@@ -119,6 +119,11 @@ async fn check(
         .await
         .map_err(storage)?
         .unwrap_or_else(|| serde_json::json!({}));
+    if input.remove_sabnzbd && input.sabnzbd.is_set() {
+        return Err(ConnectError::invalid_argument(
+            "Cannot replace and disconnect SABnzbd together",
+        ));
+    }
     let usenet_complete = if let Some(client) = input.sabnzbd.as_option_mut() {
         let folder = validate::completed_folder(client, &state.metrics).await?;
         client.complete = Some(folder.clone());
@@ -142,6 +147,11 @@ async fn check(
     let (torrents, usenet) =
         validate::validate(db, login, effective, &active.indexers, &state.metrics).await?;
 
+    if input.remove_sabnzbd && !db.nzb_ids().await.map_err(storage)?.is_empty() {
+        return Err(ConnectError::failed_precondition(
+            "Crabber still manages SABnzbd downloads. Remove them before disconnecting.",
+        ));
+    }
     if save {
         db.save_installation(&state.key, &proposed)
             .await
