@@ -1,7 +1,9 @@
 import { Button } from "@base-ui/react/button";
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import type { GetTitleExtrasResponse } from "../../api/generated/crabber/v1/discovery_pb";
 import { Artwork } from "../../components/Artwork/Artwork";
 import { Skeleton } from "../../components/Skeleton/Skeleton";
+import { Cast, Credits, DetailsLine, Scores } from "./Credits";
 import { MediaFacts, type MediaFactsProps } from "./MediaFacts";
 import styles from "./TitleDetails.module.css";
 
@@ -9,6 +11,9 @@ type TitleDetailsProps = MediaFactsProps & {
   title: string;
   src?: string;
   loadingArtwork?: boolean;
+  extras?: GetTitleExtrasResponse;
+  language?: string;
+  series?: boolean;
   synopsis?: string;
   actions: ReactNode;
   heading?: "h1" | "h2";
@@ -56,6 +61,9 @@ export function TitleDetails({
   year,
   runtime,
   rating,
+  extras,
+  language,
+  series,
   synopsis,
   actions,
   heading: Heading = "h1",
@@ -70,14 +78,29 @@ export function TitleDetails({
           </div>
         )}
         <div className={styles.identity}>
+          {extras?.genres.length ? (
+            <div className={styles.genres}>{extras.genres.slice(0, 3).join("  ·  ")}</div>
+          ) : null}
           <Heading className={styles.title} id={id}>
             {title}
           </Heading>
-          <MediaFacts year={year} runtime={runtime} rating={rating} />
+          <div className={styles.facts}>
+            <MediaFacts
+              year={year}
+              runtime={runtime}
+              rating={extras?.ratings.length ? undefined : rating}
+            />
+            <DetailsLine extras={extras} language={language} />
+          </div>
+          {extras && <Scores extras={extras} series={series} />}
         </div>
-        {synopsis && <Synopsis key={synopsis} text={synopsis} />}
+        <div className={styles.summary}>
+          {synopsis && <Synopsis key={synopsis} text={synopsis} />}
+          {extras && <Credits extras={extras} series={series} />}
+        </div>
         {actions && <div className={styles.actions}>{actions}</div>}
       </div>
+      {extras?.cast.length ? <Cast people={extras.cast} /> : null}
     </section>
   );
 }

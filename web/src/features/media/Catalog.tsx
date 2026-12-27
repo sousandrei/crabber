@@ -17,6 +17,13 @@ export function Details({ id }: { id: string }) {
   });
   const title = details.data?.title;
   const { url, loading } = useImage(title);
+  const extras = useQuery({
+    queryKey: ["title-extras", id],
+    enabled: !!title && !title.adult && [TitleKind.MOVIE, TitleKind.SERIES].includes(title.kind),
+    queryFn: ({ signal }) => api.discovery.getTitleExtras({ id }, { signal }),
+    staleTime: 30 * 60 * 1000,
+    retry: false,
+  });
   if (details.isPending) return <Loading />;
   if (!title)
     return (
@@ -33,6 +40,9 @@ export function Details({ id }: { id: string }) {
       <title>{`${title.displayTitle} · Crabber`}</title>
       <TitleDetails
         {...facts(title)}
+        extras={extras.data}
+        language={title.originalLanguage}
+        series={series}
         loadingArtwork={loading}
         synopsis={title.synopsis}
         src={url}
