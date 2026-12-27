@@ -44,22 +44,22 @@ export function Spotlight({ rows }: { rows: HomepageRow[] }) {
 
   return (
     <section className={styles.feature} data-split={split} aria-label="Featured today">
-      <div className={styles.lead}>
+      <a
+        className={styles.lead}
+        href={`/title/${lead.id}`}
+        aria-label={`View details for ${lead.displayTitle}`}
+      >
         {url && <img className={styles.backdrop} src={url} alt="" fetchPriority="high" />}
         <div className={styles.copy}>
           <span className={styles.kicker}>Featured today</span>
           <h2>{lead.displayTitle}</h2>
           <MediaFacts {...facts(lead)} />
           {lead.synopsis && <p>{lead.synopsis}</p>}
-          <a
-            className={styles.action}
-            href={`/title/${lead.id}`}
-            aria-label={`View details for ${lead.displayTitle}`}
-          >
+          <span className={styles.action}>
             View details <ArrowRight size={18} aria-hidden />
-          </a>
+          </span>
         </div>
-      </div>
+      </a>
       {split && (
         <div className={styles.pair}>
           {others.map((title) => (
