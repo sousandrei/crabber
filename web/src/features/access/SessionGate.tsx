@@ -1,12 +1,14 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { Database, HardDrive, Settings } from "lucide-react";
+import { Database, HardDrive } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { access, authenticated, setup } from "../../api/client";
 import { SessionContext } from "../../api/context";
 import { Button } from "../../components/Button/Button";
 import { ContentState } from "../../components/ContentState/ContentState";
 import { Loading, RequestError } from "../../components/RequestState";
+import { Connect } from "../setup/Connect";
+import { Wizard } from "../setup/Wizard";
 import { SignIn } from "./SignIn";
 
 // Other tabs must discard cached data when the browser switches accounts.
@@ -60,10 +62,12 @@ function SignedIn({
 }
 
 function Account({
+  incomplete,
   development,
   downloadsConfigured,
   children,
 }: {
+  incomplete: boolean;
   development: boolean;
   downloadsConfigured: boolean;
   children: ReactNode;
@@ -97,6 +101,7 @@ function Account({
         pending={identity.isFetching}
       />
     );
+  if (!identity.data && incomplete) return <Connect configured />;
   if (!identity.data)
     return (
       <SignIn
@@ -116,7 +121,7 @@ function Account({
       administrator={identity.data.administrator}
       downloadsConfigured={downloadsConfigured}
     >
-      {children}
+      {incomplete ? <Wizard /> : children}
     </SignedIn>
   );
 }
@@ -137,25 +142,14 @@ export function SessionGate({ children }: { children: ReactNode }) {
       />
     );
   const { databaseUnavailable, storageUnavailable, complete, developmentAuth } = status.data;
-  if (databaseUnavailable || storageUnavailable || !complete) {
-    const critical = databaseUnavailable || storageUnavailable;
+  if (databaseUnavailable || storageUnavailable) {
     return (
       <main>
         <ContentState
-          icon={databaseUnavailable ? Database : storageUnavailable ? HardDrive : Settings}
-          tone={critical ? "error" : "empty"}
-          title={
-            databaseUnavailable
-              ? "Database unavailable"
-              : storageUnavailable
-                ? "Media storage unavailable"
-                : "Setup required"
-          }
-          description={
-            critical
-              ? "Ask an administrator to restore access before continuing."
-              : "Connect Jellyfin, a download client and an indexer before signing in."
-          }
+          icon={databaseUnavailable ? Database : HardDrive}
+          tone="error"
+          title={databaseUnavailable ? "Database unavailable" : "Media storage unavailable"}
+          description="Ask an administrator to restore access before continuing."
           action={
             <Button pending={status.isFetching} onClick={() => status.refetch()}>
               Check again
@@ -166,8 +160,11 @@ export function SessionGate({ children }: { children: ReactNode }) {
     );
   }
 
+  if (!complete && !status.data.jellyfinConfigured) return <Connect configured={false} />;
+
   return (
     <Account
+      incomplete={!complete}
       development={developmentAuth}
       downloadsConfigured={status.data.torrents || status.data.usenet}
     >

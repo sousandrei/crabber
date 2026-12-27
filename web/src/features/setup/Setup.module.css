@@ -1,0 +1,168 @@
+.page {
+  --mist: light-dark(#fbead7, #181416);
+  min-height: 100dvh;
+  background: var(--mist);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: start;
+  padding: clamp(2rem, 11vh, 8rem) 7vw 2rem;
+  box-sizing: border-box;
+}
+.art {
+  position: fixed;
+  inset: 0 0 0 max(43%, 35rem);
+  z-index: -1;
+  background:
+    linear-gradient(90deg, var(--mist), transparent 82%),
+    var(--artwork) 74% center / cover no-repeat,
+    radial-gradient(ellipse at 86% 28%, #ffbe72, #f2693c 38%, #853334 66%, #31182b);
+}
+.panel {
+  width: min(100%, 29rem);
+  min-width: 0;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font: 2rem / 1 var(--display);
+  letter-spacing: -0.04em;
+  margin-bottom: clamp(2rem, 7vh, 5rem);
+}
+.steps {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-weight: 600;
+  color: var(--accent);
+  font-size: 0.875rem;
+}
+.steps progress {
+  width: 8rem;
+  height: 4px;
+  appearance: none;
+  border: none;
+  background: var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.steps progress::-webkit-progress-bar {
+  background: transparent;
+}
+.steps progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.steps progress::-moz-progress-bar {
+  background: var(--accent);
+}
+.content h1 {
+  font: clamp(2.8rem, 5vw, 4.2rem) / 1.06 var(--display);
+  letter-spacing: -0.035em;
+  margin: 12px 0;
+  outline: none;
+  text-wrap: balance;
+}
+.description {
+  color: var(--muted);
+  margin: 0 0 1.75rem;
+  text-wrap: pretty;
+}
+.fields {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.fields [role="alert"],
+.error {
+  color: var(--danger);
+  margin: 0;
+}
+.actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 1.75rem;
+}
+.fields > button:last-child {
+  margin-top: 8px;
+}
+.content h2 {
+  font-size: 1.125rem;
+}
+.note {
+  color: var(--muted);
+  font-size: 0.925rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 860px) {
+  .page {
+    justify-items: center;
+    align-items: start;
+    padding: clamp(4rem, 16svh, 10rem) 6vw 2rem;
+  }
+  .art {
+    position: absolute;
+    inset: 0 0 auto;
+    height: clamp(8rem, 24svh, 14rem);
+    background-image:
+      linear-gradient(0deg, var(--mist) 4%, transparent 98%), var(--artwork),
+      radial-gradient(ellipse at 80% 10%, #ffbe72, #f2693c 38%, #853334 66%, #31182b);
+    background-size: cover;
+    background-position: center 34%;
+    mask-image: linear-gradient(black 95%, transparent);
+  }
+  .brand {
+    margin-bottom: 1.75rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .content {
+    animation: arrive 220ms ease-out;
+  }
+  @keyframes arrive {
+    from {
+      transform: translateY(6px);
+    }
+  }
+}
+.locations {
+  display: grid;
+  margin: 4px 0 18px;
+}
+.locations > strong {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.locations > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 14px;
+  padding-block: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.locations span {
+  overflow-wrap: anywhere;
+}
+.locations span:last-child {
+  text-align: right;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+.panel .content section {
+  margin: 0;
+}
+@media (max-width: 620px) {
+  .content h1 {
+    font-size: clamp(2.45rem, 10vw, 3rem);
+  }
+}
+@media (min-width: 621px) {
+  .content .preferences section > div:not(:first-child) {
+    grid-template-columns: minmax(0, 1fr) 14rem;
+    gap: 16px;
+  }
+}
