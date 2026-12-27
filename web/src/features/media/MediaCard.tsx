@@ -12,6 +12,7 @@ type MediaCardProps = Pick<ArtworkProps, "format" | "src"> &
 
 export function MediaCard({
   title,
+  mediaType,
   year,
   runtime,
   rating,
@@ -25,7 +26,7 @@ export function MediaCard({
     <Wrapper className={styles.card} href={href}>
       {artwork ?? <Artwork src={src} alt="" format={format} />}
       <span className={styles.caption}>{title}</span>
-      <MediaFacts compact year={year} runtime={runtime} rating={rating} />
+      <MediaFacts mediaType={mediaType} compact year={year} runtime={runtime} rating={rating} />
     </Wrapper>
   );
 }

@@ -1,11 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { SearchX } from "lucide-react";
 import { useSession } from "../../api/context";
 import type { Title } from "../../api/generated/crabber/v1/discovery_pb";
-import { ContentState } from "../../components/ContentState/ContentState";
 import { Loading, RequestError } from "../../components/RequestState";
-import { CatalogArtwork, useImage } from "./CatalogArtwork";
-import { MediaCarousel } from "./MediaCarousel";
+import { useImage } from "./CatalogArtwork";
 import { TitleDetails } from "./TitleDetails";
 
 export function facts(title: Title) {
@@ -18,46 +15,6 @@ export function facts(title: Title) {
       ? new Intl.NumberFormat(undefined, { style: "unit", unit: "minute" }).format(minutes)
       : undefined,
   };
-}
-
-function row(title: Title) {
-  return {
-    ...facts(title),
-    href: title.id ? `/title/${title.id}` : undefined,
-    artwork: <CatalogArtwork title={title} />,
-  };
-}
-
-export function Results({ query }: { query: string }) {
-  const { api } = useSession();
-  const results = useQuery({
-    queryKey: ["search", query],
-    queryFn: ({ signal }) => api.discovery.search({ query }, { signal }),
-  });
-  if (results.isPending) return <Loading />;
-  const failed = results.data?.status?.unavailable.length;
-  if (!results.data || (!results.data.titles.length && failed))
-    return (
-      <RequestError
-        title="Can’t search right now"
-        pending={results.isFetching}
-        retry={results.refetch}
-      />
-    );
-  if (!results.data.titles.length)
-    return (
-      <ContentState
-        icon={SearchX}
-        title={`No results for “${query}”`}
-        description="Check the spelling or try a shorter title."
-      />
-    );
-  return (
-    <>
-      {Boolean(failed) && <p role="status">Some search providers are unavailable.</p>}
-      <MediaCarousel title={`Results for “${query}”`} items={results.data.titles.map(row)} />
-    </>
-  );
 }
 
 export function Details({ id }: { id: string }) {

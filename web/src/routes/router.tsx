@@ -3,9 +3,10 @@ import { SearchX } from "lucide-react";
 import { ContentState } from "../components/ContentState/ContentState";
 import { Activity } from "../features/activity/Activity";
 import { Administration } from "../features/admin/Administration";
-import { Details, Results } from "../features/media/Catalog";
+import { Details } from "../features/media/Catalog";
 import { Discover } from "../features/media/Discover";
 import { MyMedia } from "../features/media/MyMedia";
+import { Results } from "../features/media/Results";
 import { Shell } from "./Shell";
 
 const root = createRootRoute({

@@ -1,0 +1,24 @@
+.heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 20px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+.heading h2 {
+  margin: 0;
+  font: clamp(2rem, 4vw, 3rem) / 1.1 var(--display);
+  letter-spacing: -0.02em;
+}
+.heading span {
+  color: var(--muted);
+  font-size: 0.94rem;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+@media (width < 40rem) {
+  .heading {
+    margin-bottom: 18px;
+  }
+}

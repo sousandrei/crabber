@@ -35,3 +35,8 @@
     clip-path: inset(50%);
   }
 }
+@container (width < 14rem) {
+  .extraRuntime {
+    display: none;
+  }
+}

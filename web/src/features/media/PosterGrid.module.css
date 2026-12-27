@@ -1,0 +1,24 @@
+.grid {
+  display: grid;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+  gap: 28px 20px;
+}
+.grid li {
+  min-width: 0;
+}
+.placeholder {
+  display: grid;
+  gap: 10px;
+}
+.placeholder > div {
+  aspect-ratio: 2 / 3;
+}
+@media (width < 40rem) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 12px;
+  }
+}

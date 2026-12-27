@@ -1,14 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { Clapperboard } from "lucide-react";
 import { useSession } from "../../api/context";
-import { HomepageFeed, type Title } from "../../api/generated/crabber/v1/discovery_pb";
+import { HomepageFeed } from "../../api/generated/crabber/v1/discovery_pb";
 import { ContentState } from "../../components/ContentState/ContentState";
 import { Loading, RequestError } from "../../components/RequestState";
-import { facts } from "./Catalog";
-import { CatalogArtwork } from "./CatalogArtwork";
 import styles from "./Discover.module.css";
-import { MediaCard } from "./MediaCard";
 import { MediaCarousel } from "./MediaCarousel";
+import { PosterGrid, poster } from "./PosterGrid";
 import { Spotlight } from "./Spotlight";
 
 const feeds = {
@@ -18,14 +16,6 @@ const feeds = {
   [HomepageFeed.UPCOMING_MOVIES]: "Upcoming movies",
   [HomepageFeed.UPCOMING_SERIES]: "Upcoming series",
 };
-
-function poster(title: Title) {
-  return {
-    ...facts(title),
-    href: title.id ? `/title/${title.id}` : undefined,
-    artwork: <CatalogArtwork title={title} poster />,
-  };
-}
 
 function slug(feed: HomepageFeed) {
   return feeds[feed].toLowerCase().replaceAll(" ", "-");
@@ -59,11 +49,7 @@ export function Discover({ collection }: { collection?: string }) {
     return (
       <>
         <h2 className={styles.title}>{feeds[first.feed]}</h2>
-        <div className={styles.grid}>
-          {first.titles.map((title) => (
-            <MediaCard key={title.id} {...poster(title)} />
-          ))}
-        </div>
+        <PosterGrid titles={first.titles} />
       </>
     );
   return (
