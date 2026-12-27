@@ -20,6 +20,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.value {
+  white-space: var(--select-white-space, nowrap);
+}
 .label {
   font-size: 0.8125rem;
   font-weight: 600;

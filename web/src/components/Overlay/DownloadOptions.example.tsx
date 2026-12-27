@@ -1,20 +1,10 @@
 import { Download, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
+import { exampleLanguages } from "../../../.storybook/languages";
+import { DownloadFields, defaults } from "../../features/media/options/DownloadFields";
 import { Button } from "../Button/Button";
-import { Select } from "../Select/Select";
 import { Dialog, DialogClose } from "./Dialog";
-import styles from "./Overlay.stories.module.css";
 import { Sheet, SheetClose } from "./Sheet";
-
-const options = (labels: string[]) => labels.map((label) => ({ label, value: label }));
-const qualities = options(["720p", "1080p", "4K", "Max"]);
-const languages = options(["Original", "English", "Español", "Français", "Português"]);
-const fallbacks = options([
-  "Wait for selected quality",
-  "Accept lower quality",
-  "Accept lower quality and upgrade",
-]);
-const defaults = { quality: "1080p", language: "Original", fallback: "Accept lower quality" };
 
 export function DownloadOptions({
   sheet,
@@ -41,9 +31,7 @@ export function DownloadOptions({
         <>
           <Close render={<Button variant="ghost">Cancel</Button>} />
           <Close
-            onClick={() =>
-              report(`Dune · ${draft.quality} · ${draft.language} · ${draft.fallback}`)
-            }
+            onClick={() => report(`Dune · ${draft.quality} · ${draft.language}`)}
             render={
               <Button>
                 <Download aria-hidden />
@@ -54,26 +42,7 @@ export function DownloadOptions({
         </>
       }
     >
-      <div className={styles.fields}>
-        <Select
-          label="Quality"
-          value={draft.quality}
-          options={qualities}
-          onValueChange={(quality) => setDraft({ ...draft, quality })}
-        />
-        <Select
-          label="Audio language"
-          value={draft.language}
-          options={languages}
-          onValueChange={(language) => setDraft({ ...draft, language })}
-        />
-        <Select
-          label="If unavailable"
-          value={draft.fallback}
-          options={fallbacks}
-          onValueChange={(fallback) => setDraft({ ...draft, fallback })}
-        />
-      </div>
+      <DownloadFields languages={exampleLanguages} value={draft} onChange={setDraft} />
     </Panel>
   );
 }

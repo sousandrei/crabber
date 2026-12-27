@@ -84,6 +84,9 @@
   justify-content: flex-end;
   flex-wrap: wrap;
 }
+.sheet .actions > button:only-child {
+  width: 100%;
+}
 @media (max-width: 380px) {
   .actions {
     gap: 8px;

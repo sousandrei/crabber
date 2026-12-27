@@ -1,0 +1,21 @@
+.fields {
+  --select-white-space: normal;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.fields [role="radiogroup"] {
+  width: 100%;
+}
+.fields [role="radio"] {
+  padding-inline: 3px;
+  min-height: 44px;
+}
+.fields small {
+  margin-top: -6px;
+  padding-inline: 4px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--muted);
+  text-wrap: pretty;
+}
