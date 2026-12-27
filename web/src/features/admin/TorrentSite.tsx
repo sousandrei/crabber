@@ -1,6 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
-import { useSession } from "../../api/context";
 import { Button } from "../../components/Button/Button";
 import { Switch } from "../../components/Choice/Switch";
 import { PasswordInput } from "../../components/Input/PasswordInput";
@@ -8,25 +6,12 @@ import { TextInput } from "../../components/Input/TextInput";
 import { Select } from "../../components/Select/Select";
 import { FieldHelp } from "./FieldHelp";
 import type { SourceDraft } from "./IndexerFields";
+import { useTorrentSites } from "./useTorrentSites";
 
 export function TorrentSite({ existing }: { existing?: SourceDraft }) {
-  const { api } = useSession();
   const [chosen, setChosen] = useState(existing?.id ?? "");
   const [solver, setSolver] = useState(!!existing?.flaresolverr);
-  const query = useQuery({
-    queryKey: ["community"],
-    queryFn: async ({ signal }) => {
-      const cached = await api.setup.listIndexers({ supported: true }, { signal });
-      if (cached.definitions.length) return cached.definitions;
-      const refreshed = await api.setup.listIndexers(
-        { supported: true, refresh: true },
-        { signal },
-      );
-      if (!refreshed.definitions.length) throw new Error("Empty torrent catalog");
-      return refreshed.definitions;
-    },
-    retry: false,
-  });
+  const query = useTorrentSites();
   const definitions = query.data;
   if (!definitions)
     return query.isPending ? (

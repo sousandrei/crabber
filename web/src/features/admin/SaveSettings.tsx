@@ -20,7 +20,12 @@ type Props = {
 function reason(error: unknown) {
   const { code, rawMessage } = ConnectError.from(error);
   if (code === Code.FailedPrecondition || code === Code.InvalidArgument) return rawMessage;
-  return "Couldn’t reach Crabber. Check your connection and try again.";
+  if (code === Code.DeadlineExceeded)
+    return "The settings check timed out. Try again or remove the pending connection.";
+  if (code === Code.Unauthenticated) return "Sign in again to check your settings.";
+  if (code === Code.Unavailable)
+    return "Couldn’t reach Crabber. Check your connection and try again.";
+  return "Crabber couldn’t check these settings. Try again.";
 }
 
 export function useValidation(draft: Draft) {

@@ -7,6 +7,8 @@ import styles from "./Connections.module.css";
 import { SectionHeading } from "./FieldHelp";
 import { IndexerFields, indexerChange, kinds, type SourceDraft } from "./IndexerFields";
 import type { Draft } from "./SaveSettings";
+import { useTorrentSites } from "./useTorrentSites";
+
 export function Indexers({
   settings,
   draft,
@@ -15,6 +17,10 @@ export function Indexers({
   protocols,
 }: ConnectionProps & { protocols?: { torrent: boolean; usenet: boolean } }) {
   const pending = draft.sources ?? [];
+  const catalog = useTorrentSites(
+    Object.values(settings.sourceKinds).includes("cardigann") ||
+      pending.some((s) => s.kind === "cardigann"),
+  );
   const removed = draft.removeSources ?? [];
   const ids = new Set([...Object.keys(settings.sourceKinds), ...pending.map((s) => s.id ?? "")]);
   function update(id: string, source?: SourceDraft, remove = false) {
@@ -58,12 +64,18 @@ export function Indexers({
         const kind = settings.sourceKinds[id];
         const change = pending.find((item) => item.id === id);
         const existing = change ?? { id, kind, flaresolverr: settings.solverSources.includes(id) };
+        const name =
+          existing.kind === "cardigann"
+            ? (catalog.data?.find((site) => site.id === id)?.name ?? id)
+            : existing.kind === "nzbgeek" && id === "nzbgeek"
+              ? "NZBGeek"
+              : id;
         const removing = removed.includes(id);
         const detail =
           kinds.find((item) => item.value === existing.kind)?.label ?? existing.kind ?? id;
         return (
           <Row
-            name={id}
+            name={name}
             key={id}
             changed={!!change || removing}
             configured={!!kind}
@@ -80,7 +92,7 @@ export function Indexers({
               </Button>
               {!removing && (
                 <ConnectionEditor
-                  name={id}
+                  name={name}
                   button="Edit"
                   disabled={saving}
                   description={

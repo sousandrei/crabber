@@ -139,24 +139,34 @@ impl Indexers {
     pub(crate) async fn validate_sources(
         &self,
         settings: Settings,
-    ) -> Result<Vec<Protocol>, Error> {
+    ) -> Result<Vec<Protocol>, (String, znab::Error)> {
         let mut providers = Vec::new();
         {
             let registry = self.registry.read().await;
             for (id, source) in settings.sources {
-                providers.push(Provider::new(
+                let name = match source.kind {
+                    Kind::Cardigann => registry
+                        .definitions
+                        .get(&id)
+                        .map_or_else(|| id.clone(), |d| d.name.clone()),
+                    Kind::Nzbgeek => "NZBGeek".to_owned(),
+                    _ => id.clone(),
+                };
+                let provider = Provider::new(
                     id,
                     source,
                     &registry.definitions,
                     self.budget.clone(),
                     &self.metrics,
                     settings.flaresolverr.as_deref(),
-                )?);
+                )
+                .map_err(|error| (name.clone(), error))?;
+                providers.push((name, provider));
             }
         }
         let mut protocols = Vec::new();
-        for provider in providers {
-            provider.test().await?;
+        for (name, provider) in providers {
+            provider.test().await.map_err(|error| (name, error))?;
             protocols.push(provider.protocol);
         }
         Ok(protocols)

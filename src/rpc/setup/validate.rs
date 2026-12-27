@@ -183,10 +183,26 @@ pub(super) async fn validate(
             .await
             .map_err(|_| invalid("Check SABnzbd credentials and completed folder"))?;
     }
-    let protocols = indexers
-        .validate_sources(settings.indexers)
-        .await
-        .map_err(|_| invalid("Check indexer addresses, credentials and capabilities"))?;
+    let protocols = indexers.validate_sources(settings.indexers).await.map_err(
+        |(name, error)| {
+            let reason = match error {
+                znab::Error::Credentials => {
+                    "Access denied. Check the credentials and site permissions."
+                }
+                znab::Error::Limited => "Search limit reached. Try again later.",
+                znab::Error::Invalid => {
+                    "Check the site address and settings. Crabber couldn’t read the search results."
+                }
+                znab::Error::Unsupported => {
+                    "This search isn’t supported by the current site definition."
+                }
+                znab::Error::Unavailable => {
+                    "The test search failed. Check the site address or try another indexer."
+                }
+            };
+            ConnectError::failed_precondition(format!("{name} — {reason}"))
+        },
+    )?;
     if torrents && !protocols.contains(&Protocol::Torrent) {
         return Err(invalid("Add a torrent indexer"));
     }
