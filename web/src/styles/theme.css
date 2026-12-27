@@ -37,3 +37,23 @@ body:is(html[data-theme="light"] body, :has(.canvas[data-theme="light"])) {
 body:is(html[data-theme="dark"] body, :has(.canvas[data-theme="dark"])) {
   color-scheme: dark;
 }
+
+/* Keep platform scrolling and native high-contrast controls. */
+@media (forced-colors: none) {
+  :where(*) {
+    scrollbar-width: thin;
+    scrollbar-color: light-dark(#856b5e, #a7958e) transparent;
+  }
+  html[data-theme="dark"] {
+    color-scheme: dark;
+  }
+  html[data-theme="light"] {
+    color-scheme: light;
+  }
+  html:not([data-theme]) {
+    color-scheme: light dark;
+  }
+  :where(*:hover) {
+    scrollbar-color: light-dark(#68564b, #c9bab2) transparent;
+  }
+}

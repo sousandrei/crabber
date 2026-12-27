@@ -182,8 +182,12 @@ export function Removal({
         <>
           {hasDownload && <Recovery items={items} files={files} mixed={mixed} />}
           <ScrollArea.Root className={styles.scope}>
-            <ScrollArea.Viewport className={styles.list} aria-label="Affected titles">
-              <ScrollArea.Content>
+            <ScrollArea.Viewport
+              className={styles.list}
+              style={{ overflow: "hidden auto" }}
+              aria-label="Affected titles"
+            >
+              <ScrollArea.Content className={styles.content} style={{ minWidth: 0 }}>
                 <div className={styles.review}>
                   {additions.length > 0 && (
                     <>
