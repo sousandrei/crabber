@@ -2,7 +2,6 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "../../../api/context";
 import { TitleKind, type TitleMember } from "../../../api/generated/crabber/v1/discovery_pb";
-import type { SelectedMedia } from "../../../api/generated/crabber/v1/selection_pb";
 import { Checkbox } from "../../../components/Choice/Checkbox";
 import { Accordion } from "../../../components/Expansion/Accordion";
 import { RequestError } from "../../../components/RequestState";
@@ -12,7 +11,14 @@ import { DraftBar } from "./DraftBar";
 import { EpisodeChoices } from "./EpisodeChoices";
 import { expandSeries, type Picks, targets, toggleEpisode, toggleGroup } from "./picks";
 import styles from "./SeasonList.module.css";
-import { coverage, missingEpisodes, preserveAdditions, stageRemoval } from "./selection";
+import {
+  coverage,
+  dropped,
+  missingEpisodes,
+  preserveAdditions,
+  type RemovalJob,
+  stageRemoval,
+} from "./selection";
 
 function ordered(members: TitleMember[]) {
   return members
@@ -23,7 +29,7 @@ function ordered(members: TitleMember[]) {
 export function Series({ id }: { id: string }) {
   const { api } = useSession();
   const { choosing, ready, selection } = useTitleRequests();
-  const [removals, setRemovals] = useState<SelectedMedia[]>([]);
+  const [removals, setRemovals] = useState<RemovalJob[]>([]);
   const [picks, setPicks] = useState<Picks>(new Map());
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -57,7 +63,7 @@ export function Series({ id }: { id: string }) {
   );
   const saved = new Set(selection?.selected.map((row) => row.mediaId));
 
-  const removed = new Set(removals.flatMap((job) => job.affectedMediaIds));
+  const removed = new Set(removals.flatMap(dropped));
   const kept = new Set([...saved].filter((key) => !removed.has(key)));
 
   if (result.isPending) return <Skeleton height="4rem" />;

@@ -8,11 +8,12 @@ import type { SelectedMedia } from "../../../api/generated/crabber/v1/selection_
 import { AlertDialog } from "../../../components/Overlay/AlertDialog";
 import { useTitleRequests } from "../options/Requests";
 import styles from "./SeasonList.module.css";
+import type { RemovalJob } from "./selection";
 
 type Props = {
   id: string;
   name: string;
-  items: SelectedMedia[];
+  items: RemovalJob[];
   additions?: string[];
   onConfirm?: () => void;
   onDismiss?: () => void;
@@ -95,7 +96,8 @@ export function Removal({ id, name, items, additions = [], onConfirm, onDismiss 
     name,
     additions.filter((key) => !names.has(key)),
   );
-  const mixed = additions.length > 0;
+  const retained = new Set(items.flatMap((item) => item.retained ?? []));
+  const mixed = additions.length > 0 || retained.size > 0;
   const current = new Map(selection?.selected.map((row) => [row.mediaId, row]));
   const valid =
     ids.length > 0 &&
@@ -104,13 +106,17 @@ export function Removal({ id, name, items, additions = [], onConfirm, onDismiss 
   const hasDownload = items.some((item) => item.downloadId);
   const multiple = items.length > 1;
   const pack = ids.length > 1;
-  const description = multiple
-    ? `This affects ${ids.length} episodes across ${items.length} requests. Downloaded files will be deleted for everyone and pending requests cancelled.`
-    : !hasDownload
-      ? "Crabber will stop looking for the items below for everyone."
-      : pack
-        ? `These ${ids.length} episodes share one download. Deleting it removes all of them from the shared library.`
-        : "This deletes the file from the shared library for everyone.";
+  const description = retained.size
+    ? hasDownload
+      ? "The whole pack will be deleted for everyone. Selected episodes will be requested again and may be unavailable until they download."
+      : "Crabber will replace the pending request with just the episodes you selected."
+    : multiple
+      ? `This affects ${ids.length} episodes across ${items.length} requests. Downloaded files will be deleted for everyone and pending requests cancelled.`
+      : !hasDownload
+        ? "Crabber will stop looking for the items below for everyone."
+        : pack
+          ? `These ${ids.length} episodes share one download. Deleting it removes all of them from the shared library.`
+          : "This deletes the file from the shared library for everyone.";
 
   return (
     <AlertDialog
@@ -151,7 +157,7 @@ export function Removal({ id, name, items, additions = [], onConfirm, onDismiss 
         <span role="status">Checking affected episodes…</span>
       ) : (
         <div className={styles.review}>
-          {mixed && (
+          {additions.length > 0 && (
             <>
               <strong>Download</strong>
               <ul className={styles.affected}>
@@ -164,13 +170,27 @@ export function Removal({ id, name, items, additions = [], onConfirm, onDismiss 
                   <li key={id}>{label}</li>
                 ))}
               </ul>
-              <strong>{hasDownload ? "Remove" : "Cancel request"}</strong>
             </>
           )}
+          {retained.size > 0 && (
+            <>
+              <strong>Request again</strong>
+              <ul className={styles.affected}>
+                {labels.data
+                  .filter((row) => retained.has(row.id))
+                  .map(({ id, label }) => (
+                    <li key={id}>{label}</li>
+                  ))}
+              </ul>
+            </>
+          )}
+          {mixed && <strong>{hasDownload ? "Remove" : "Cancel request"}</strong>}
           <ul className={styles.affected}>
-            {labels.data.map(({ id, label }) => (
-              <li key={id}>{label}</li>
-            ))}
+            {labels.data
+              .filter((row) => !retained.has(row.id))
+              .map(({ id, label }) => (
+                <li key={id}>{label}</li>
+              ))}
           </ul>
         </div>
       )}

@@ -1,30 +1,32 @@
 import { type Dispatch, type SetStateAction, useState } from "react";
-import type { SelectedMedia } from "../../../api/generated/crabber/v1/selection_pb";
 import { Button } from "../../../components/Button/Button";
 import { useTitleRequests } from "../options/Requests";
 import { type Picks, remaining, summary, targets } from "./picks";
 import { Removal } from "./Removal";
 import styles from "./SeasonList.module.css";
+import { dropped, type RemovalJob } from "./selection";
 
 type Props = {
   id: string;
   missing?: string[];
   picks: Picks;
   setPicks: Dispatch<SetStateAction<Picks>>;
-  removals: SelectedMedia[];
-  setRemovals: Dispatch<SetStateAction<SelectedMedia[]>>;
+  removals: RemovalJob[];
+  setRemovals: Dispatch<SetStateAction<RemovalJob[]>>;
 };
 
 export function DraftBar({ id, missing, picks, setPicks, removals, setRemovals }: Props) {
   const { busy, ready, error, change, setChoosing } = useTitleRequests();
   const [reviewing, setReviewing] = useState(false);
   const ids = targets(picks);
-  const count = removals.reduce((sum, job) => sum + job.affectedMediaIds.length, 0);
+  const count = removals.reduce((sum, job) => sum + dropped(job).length, 0);
+  const retained = removals.flatMap((job) => job.retained ?? []);
   const shared = removals.some((job) => job.affectedMediaIds.length > 1);
   const status = [
     missing
       ? `${missing.length} missing episode${missing.length === 1 ? "" : "s"} to download`
       : ids.length && `${summary(picks, id)} to download`,
+    retained.length && `${retained.length} to request again`,
     count && `${count} episode${count === 1 ? "" : "s"} to remove`,
   ]
     .filter(Boolean)
@@ -51,7 +53,10 @@ export function DraftBar({ id, missing, picks, setPicks, removals, setRemovals }
           {!busy && missing && (
             <small>Existing episodes stay available until a replacement pack is verified.</small>
           )}
-          {!busy && shared && (
+          {!busy && retained.length > 0 && (
+            <small>The pack will be removed and the selected episodes requested again.</small>
+          )}
+          {!busy && !retained.length && shared && (
             <small>Episodes in the same pack or request are removed together.</small>
           )}
         </div>

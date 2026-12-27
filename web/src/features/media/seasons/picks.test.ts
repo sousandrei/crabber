@@ -4,6 +4,7 @@ import { SelectedMediaSchema } from "../../../api/generated/crabber/v1/selection
 import { expandSeries, remaining, targets, toggleEpisode, toggleGroup } from "./picks";
 import {
   coverage,
+  dropped,
   missingEpisodes,
   preserveAdditions,
   removalJobs,
@@ -56,7 +57,7 @@ it("splits a whole series before dropping an episode and retains only unsent tar
   expect(targets(all)).toEqual(["show"]);
 });
 
-it("restores a cross-season pack from either season without restoring another job", () => {
+it("can keep one episode from a staged pack without restoring the rest or another job", () => {
   const rows = ["s1", "s2", "single"].map((mediaId) =>
     create(SelectedMediaSchema, {
       mediaId,
@@ -67,10 +68,16 @@ it("restores a cross-season pack from either season without restoring another jo
   const staged = stageRemoval([], rows, ["s1", "single"], false);
   const again = stageRemoval(staged, rows, ["s2"], false);
   expect(again).toHaveLength(2);
-  expect(stageRemoval(again, rows, ["s2"], true).map((item) => item.downloadId)).toEqual([
+  const narrowed = stageRemoval(again, rows, ["s2"], true);
+  expect(narrowed.flatMap(dropped)).toEqual(["s1", "single"]);
+  expect(narrowed[0]?.retained).toEqual(["s2"]);
+  expect(stageRemoval(narrowed, rows, ["s2"], false).flatMap(dropped)).toEqual([
+    "s1",
+    "s2",
     "single",
   ]);
-  expect(stageRemoval(staged, rows, ["s1", "single"], true)).toEqual([]);
+  expect(stageRemoval(narrowed, rows, ["s1"], true).flatMap(dropped)).toEqual(["single"]);
+  expect(stageRemoval(staged, rows, ["s1", "s2", "single"], true)).toEqual([]);
 });
 it("counts only missing episodes while preserving the season subscription", () => {
   const groups = new Map([["season", ["pilot", "two", "three"]]]);

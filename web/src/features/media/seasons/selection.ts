@@ -37,18 +37,35 @@ export function preserveAdditions(
   return next;
 }
 
-// Restoring any member restores its entire transfer. Keep the original scope
-// until confirmation so a refreshed selection cannot silently expand it.
+export type RemovalJob = SelectedMedia & { retained?: string[] };
+
+// Keep the original manifest for confirmation. Reselecting a member of a
+// staged pack changes the desired subset, without expanding it to the pack.
 export function stageRemoval(
-  staged: SelectedMedia[],
+  staged: RemovalJob[],
   rows: SelectedMedia[],
   ids: string[],
   checked: boolean,
-) {
+): RemovalJob[] {
   const touched = new Set(ids);
-  if (checked) return staged.filter((job) => !job.affectedMediaIds.some((id) => touched.has(id)));
   const pending = new Set(staged.flatMap((job) => job.affectedMediaIds));
-  return [...staged, ...removalJobs(rows, ids).filter((job) => !pending.has(job.mediaId))];
+  const next: RemovalJob[] = [];
+  for (const job of staged) {
+    const keeping = new Set(job.retained);
+    for (const id of job.affectedMediaIds) {
+      if (!touched.has(id)) continue;
+      if (checked) keeping.add(id);
+      else keeping.delete(id);
+    }
+    if (keeping.size < job.affectedMediaIds.length) next.push({ ...job, retained: [...keeping] });
+  }
+  if (!checked) next.push(...removalJobs(rows, ids).filter((job) => !pending.has(job.mediaId)));
+  return next;
+}
+
+export function dropped(job: RemovalJob) {
+  const keep = new Set(job.retained);
+  return job.affectedMediaIds.filter((id) => !keep.has(id));
 }
 
 // Preserve collection requests (including future episodes) on the wire,

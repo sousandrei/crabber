@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { useSession } from "../../../api/context";
-import type { SelectedMedia } from "../../../api/generated/crabber/v1/selection_pb";
+import type { RemovalJob } from "../seasons/selection";
 import type { DownloadPreferences } from "./DownloadFields";
 import { policies, preferences, request } from "./preferences";
 
@@ -10,15 +10,15 @@ type Change =
   | {
       kind: "batch";
       ids: string[];
-      items: SelectedMedia[];
+      items: RemovalJob[];
       onAccepted?: (id: string) => void;
-      onRemoved?: (item: SelectedMedia) => void;
+      onRemoved?: (item: RemovalJob) => void;
     };
 
 function useRequests(id: string) {
   const { api, downloadsConfigured, administrator } = useSession();
   const [choosing, setChoosing] = useState(false);
-  const [removal, review] = useState<{ items: SelectedMedia[] }>();
+  const [removal, review] = useState<{ items: RemovalJob[] }>();
   const cache = useQueryClient();
   const saved = useQuery({
     queryKey: ["request-defaults"],
@@ -44,7 +44,14 @@ function useRequests(id: string) {
           }
 
           for (const item of change.items) {
-            if (item.downloadId)
+            if (item.retained?.length)
+              await api.selections.narrowSelection({
+                acquisitionId: item.acquisitionId,
+                downloadId: item.downloadId,
+                confirmedMediaIds: item.affectedMediaIds,
+                retainedMediaIds: item.retained,
+              });
+            else if (item.downloadId)
               await api.selections.delete({
                 downloadId: item.downloadId,
                 confirmedMediaIds: item.affectedMediaIds,
