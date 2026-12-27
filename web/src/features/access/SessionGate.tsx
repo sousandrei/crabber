@@ -1,57 +1,93 @@
+import { Code, ConnectError } from "@connectrpc/connect";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Database, HardDrive, Settings } from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { authenticated, setup } from "../../api/client";
+import { type ReactNode, useEffect, useState } from "react";
+import { access, authenticated, setup } from "../../api/client";
 import { SessionContext } from "../../api/context";
 import { Button } from "../../components/Button/Button";
 import { ContentState } from "../../components/ContentState/ContentState";
 import { Loading, RequestError } from "../../components/RequestState";
 import { SignIn } from "./SignIn";
 
-const key = "crabber.session";
+// Other tabs must discard cached data when the browser switches accounts.
+const changeKey = "crabber.accountChanged";
+function notifyTabs() {
+  localStorage.setItem(changeKey, String(Date.now()));
+}
 
-function createSession(token: string, username: string) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: 30000 } },
-  });
-  function close() {
-    if (sessionStorage.getItem(key) !== token) return;
-    sessionStorage.removeItem(key);
-    sessionStorage.removeItem("crabber.username");
-    client.clear();
-    location.replace("/");
-  }
-  const api = authenticated(token, close);
+function SignedIn({
+  children,
+  downloadsConfigured,
+  username,
+  administrator,
+}: {
+  children: ReactNode;
+  downloadsConfigured: boolean;
+  username: string;
+  administrator: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: false, staleTime: 30000 } },
+      }),
+  );
+  const [api] = useState(() => authenticated(() => location.reload()));
+
   async function signOut() {
     try {
       await api.access.signOut({}, { timeoutMs: 5000 });
     } catch {
-      /* Always end local access even if the server is unreachable. */
-    } finally {
-      close();
+      setFailed(true);
+      return;
     }
+    client.clear();
+    notifyTabs();
+    location.replace("/");
   }
-  return { api, client, username, signOut };
+
+  if (failed) return <RequestError title="Couldn’t sign out" retry={signOut} pending={false} />;
+  return (
+    <QueryClientProvider client={client}>
+      <SessionContext.Provider
+        value={{ api, username, administrator, downloadsConfigured, signOut }}
+      >
+        {children}
+      </SessionContext.Provider>
+    </QueryClientProvider>
+  );
 }
 
-function restore() {
-  const token = sessionStorage.getItem(key);
-  return token ? createSession(token, sessionStorage.getItem("crabber.username") ?? "User") : null;
-}
-
-function Verified({
+function Account({
+  development,
   downloadsConfigured,
-  session,
   children,
 }: {
+  development: boolean;
   downloadsConfigured: boolean;
-  session: ReturnType<typeof createSession>;
   children: ReactNode;
 }) {
   const identity = useQuery({
     queryKey: ["identity"],
-    queryFn: ({ signal }) => session.api.access.getSession({}, { signal, timeoutMs: 10000 }),
+    queryFn: async ({ signal }) => {
+      try {
+        return await access.getSession({}, { signal, timeoutMs: 10000 });
+      } catch (error) {
+        if (ConnectError.from(error).code === Code.Unauthenticated) return null;
+        throw error;
+      }
+    },
   });
+  const [blocked, setBlocked] = useState(false);
+  useEffect(() => {
+    function changed(event: StorageEvent) {
+      if (event.key === changeKey) location.reload();
+    }
+    window.addEventListener("storage", changed);
+    return () => window.removeEventListener("storage", changed);
+  }, []);
+
   if (identity.isPending) return <Loading />;
   if (identity.isError)
     return (
@@ -61,17 +97,31 @@ function Verified({
         pending={identity.isFetching}
       />
     );
+  if (!identity.data)
+    return (
+      <SignIn
+        development={development}
+        blocked={blocked}
+        onSession={async () => {
+          const result = await identity.refetch();
+          if (result.data) notifyTabs();
+          else if (result.data === null) setBlocked(true);
+        }}
+      />
+    );
   return (
-    <SessionContext.Provider
-      value={{ ...session, downloadsConfigured, administrator: identity.data.administrator }}
+    <SignedIn
+      key={identity.data.userId}
+      username={identity.data.username}
+      administrator={identity.data.administrator}
+      downloadsConfigured={downloadsConfigured}
     >
       {children}
-    </SessionContext.Provider>
+    </SignedIn>
   );
 }
 
 export function SessionGate({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState(restore);
   const status = useQuery({
     queryKey: ["setup"],
     queryFn: ({ signal }) => setup.getSetup({}, { signal, timeoutMs: 10000 }),
@@ -116,22 +166,12 @@ export function SessionGate({ children }: { children: ReactNode }) {
     );
   }
 
-  if (!session)
-    return (
-      <SignIn
-        development={developmentAuth}
-        onSession={(token, username) => {
-          sessionStorage.setItem(key, token);
-          sessionStorage.setItem("crabber.username", username);
-          setSession(createSession(token, username));
-        }}
-      />
-    );
   return (
-    <QueryClientProvider client={session.client}>
-      <Verified downloadsConfigured={status.data.torrents || status.data.usenet} session={session}>
-        {children}
-      </Verified>
-    </QueryClientProvider>
+    <Account
+      development={developmentAuth}
+      downloadsConfigured={status.data.torrents || status.data.usenet}
+    >
+      {children}
+    </Account>
   );
 }

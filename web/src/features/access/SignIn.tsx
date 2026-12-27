@@ -2,7 +2,7 @@ import { Form } from "@base-ui/react/form";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useLingui } from "@lingui/react";
 import { UserRound } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type CSSProperties, type FormEvent, useState } from "react";
 import { access } from "../../api/client";
 import { Button } from "../../components/Button/Button";
 import { PasswordInput } from "../../components/Input/PasswordInput";
@@ -11,10 +11,12 @@ import styles from "./SignIn.module.css";
 
 export function SignIn({
   development,
+  blocked,
   onSession,
 }: {
   development: boolean;
-  onSession: (token: string, username: string) => void;
+  blocked: boolean;
+  onSession: () => Promise<void>;
 }) {
   const { i18n } = useLingui();
   const [pending, setPending] = useState(false);
@@ -29,16 +31,18 @@ export function SignIn({
     setError("");
 
     try {
-      const result = await access.signIn(
+      await access.signIn(
         { username, password: String(data.get("password")) },
         { timeoutMs: 15000 },
       );
-      onSession(result.session, username);
+      await onSession();
     } catch (cause) {
       setError(
         ConnectError.from(cause).code === Code.Unauthenticated
           ? i18n._("Check your username and password and try again.")
-          : i18n._("Couldn’t sign in. Check your connection and try again."),
+          : ConnectError.from(cause).code === Code.Unavailable
+            ? i18n._("Jellyfin is unavailable. Try again in a moment.")
+            : i18n._("Couldn’t sign in. Check your connection and try again."),
       );
     } finally {
       setPending(false);
@@ -47,34 +51,49 @@ export function SignIn({
 
   return (
     <main className={styles.page}>
-      <Form className={styles.form} onSubmit={submit}>
-        <header>
-          <img src="/crabber.svg" alt="" width="58" height="58" />
-          <h1>Crabber</h1>
-          <p>
-            {development
-              ? i18n._("Sign in with a development account.")
-              : i18n._("Sign in with your Jellyfin account.")}
-          </p>
-        </header>
-        <TextInput
-          name="username"
-          label={i18n._("Username")}
-          autoComplete="username"
-          icon={UserRound}
-          required
-        />
-        <PasswordInput
-          name="password"
-          label={i18n._("Password")}
-          autoComplete="current-password"
-          required
-        />
-        {error && <span role="alert">{error}</span>}
-        <Button type="submit" pending={pending}>
-          {pending ? i18n._("Signing in…") : i18n._("Sign in")}
-        </Button>
-      </Form>
+      <title>Sign in · Crabber</title>
+      <div
+        className={styles.art}
+        style={{ "--artwork": "url('/signin-background')" } as CSSProperties}
+        aria-hidden="true"
+      />
+      <section className={styles.panel} aria-labelledby="welcome">
+        <div className={styles.brand}>
+          <img src="/crabber.svg" alt="" width="42" height="42" />
+          Crabber
+        </div>
+        <Form className={styles.form} onSubmit={submit} method="post">
+          <header>
+            <h1 id="welcome">Welcome back</h1>
+            <p>
+              {development
+                ? i18n._("Sign in with a development account.")
+                : i18n._("Sign in with your Jellyfin account.")}
+            </p>
+          </header>
+          <TextInput
+            name="username"
+            label={i18n._("Username")}
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            icon={UserRound}
+            required
+          />
+          <PasswordInput
+            name="password"
+            label={i18n._("Password")}
+            autoComplete="current-password"
+            required
+          />
+          {(error || blocked) && (
+            <span role="alert">{error || "Allow cookies for Crabber to stay signed in."}</span>
+          )}
+          <Button type="submit" pending={pending}>
+            {pending ? i18n._("Signing in…") : i18n._("Sign in")}
+          </Button>
+        </Form>
+      </section>
     </main>
   );
 }

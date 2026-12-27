@@ -1,23 +1,47 @@
 .page {
   min-height: 100dvh;
   display: grid;
-  place-items: center;
-  padding: 32px 6vw;
+  align-items: center;
+  position: relative;
+  isolation: isolate;
   box-sizing: border-box;
+  padding: clamp(2rem, 8vh, 6rem) 9vw;
+  --mist: light-dark(#fbead7, #181416);
+  background: var(--mist);
+}
+.art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, var(--mist) 0%, var(--mist) max(25%, 25rem), transparent 68%),
+    linear-gradient(0deg, #180e1844, transparent 58%),
+    var(--artwork) 65% center / cover no-repeat,
+    radial-gradient(ellipse at 82% 55%, #ffb057, #ed653c 30%, #793245 61%, #25192a);
+}
+.panel {
+  width: min(100%, 23rem);
+  min-width: 0;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 2.2rem / 1 var(--display);
+  letter-spacing: -0.04em;
+  margin-bottom: clamp(2.5rem, 8vh, 6rem);
 }
 .form {
   display: grid;
   gap: 16px;
-  width: min(100%, 23rem);
 }
 .form header {
-  text-align: center;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 .form h1 {
-  font: 4rem / 1 var(--display);
-  letter-spacing: -0.04em;
-  margin: 8px 0 16px;
+  font: 400 clamp(3rem, 5vw, 4.5rem) / 1.05 var(--display);
+  letter-spacing: -0.035em;
+  margin: 0 0 12px;
 }
 .form p {
   color: var(--muted);
@@ -28,4 +52,47 @@
 }
 .form > button {
   margin-top: 8px;
+  min-height: 50px;
+}
+@media (max-width: 1050px) {
+  .page {
+    padding-inline: 6vw;
+  }
+  .art {
+    background-image:
+      linear-gradient(90deg, var(--mist) 23rem, transparent 95%), var(--artwork),
+      radial-gradient(ellipse at 82% 55%, #ffb057, #ed653c 30%, #793245 61%, #25192a);
+    background-size: cover;
+    background-position: center;
+  }
+}
+@media (max-width: 760px) {
+  .page {
+    justify-items: center;
+    padding: clamp(3rem, 30svh, 19rem) 7vw 3rem;
+  }
+  .art {
+    bottom: auto;
+    mask-image: linear-gradient(black 95%, transparent 99%);
+    height: clamp(10rem, 43svh, 26rem);
+    background-image:
+      linear-gradient(0deg, var(--mist) 4%, transparent 58%), var(--artwork),
+      radial-gradient(ellipse at 70% 20%, #ffb057, #ed653c 30%, #793245 61%, #25192a);
+  }
+  .brand {
+    margin-bottom: 2rem;
+  }
+  .form h1 {
+    font-size: 3.5rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .art {
+    animation: reveal 600ms ease-out;
+  }
+  @keyframes reveal {
+    from {
+      opacity: 0.6;
+    }
+  }
 }
