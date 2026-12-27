@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO scheduled_jobs(kind,scope,scheduled_at,next_run)\n            SELECT DISTINCT 'acquisition',acquisition_id,unixepoch(),unixepoch()\n            FROM acquisition_titles WHERE title_id IN (\n                SELECT title_id FROM nzb_titles WHERE job_id=?1\n                UNION SELECT title_id FROM torrent_files JOIN torrent_jobs USING(hash) WHERE id=?1\n            )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "449c3827504fca535ee35c9a53d7271821557b862b79a443be36ff2dce3ad724"
+}

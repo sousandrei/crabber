@@ -233,6 +233,7 @@ impl Database {
                 }
             }
         }
+        Self::wake_retained(&mut tx, id).await?;
         let deleted = sqlx::query!("DELETE FROM nzb_jobs WHERE id=?", id)
             .execute(&mut *tx)
             .await?;

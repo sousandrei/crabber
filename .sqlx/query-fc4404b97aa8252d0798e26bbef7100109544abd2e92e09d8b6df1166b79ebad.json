@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM wanted_media WHERE title_id IN (SELECT title_id FROM acquisition_titles WHERE acquisition_id=?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "fc4404b97aa8252d0798e26bbef7100109544abd2e92e09d8b6df1166b79ebad"
+}

@@ -392,3 +392,55 @@ async fn season_archive_swaps_only_after_all_files_are_verified() -> anyhow::Res
     }
     Ok(())
 }
+#[tokio::test]
+async fn narrowing_a_pack_keeps_the_chosen_episode_requested_through_cleanup() -> anyhow::Result<()>
+{
+    use crate::database::nzb::Title as Output;
+    let (_dir, manager, mut scheduler, metrics, ids) = fixture::<3>(false).await?;
+    let db = &manager.db;
+    let (key, rpc) = download(&manager, &mut scheduler, &metrics, &ids).await?;
+    let files = ids
+        .iter()
+        .zip(1..)
+        .map(|(id, number)| Output {
+            id: *id,
+            season: Some(1),
+            episode: Some(number),
+            output: None,
+            stamp: None,
+        })
+        .collect::<Vec<_>>();
+    assert!(db.reserve_nzb("pack", &files).await?);
+    db.update_nzb("pack", "remote", "Queued", &[]).await?;
+
+    let mut request = api::NarrowSelectionRequest {
+        acquisition_id: key,
+        download_id: Some("pack".into()),
+        confirmed_media_ids: ids.iter().map(ToString::to_string).collect(),
+        retained_media_ids: vec![ids[2].to_string()],
+        ..Default::default()
+    };
+    request.confirmed_media_ids.pop();
+    assert!(rpc.narrow_selection(request.clone()).await.is_err());
+    assert!(!db.nzb_job("pack").await?.unwrap().removing);
+    request.confirmed_media_ids.push(ids[2].to_string());
+    rpc.narrow_selection(request.clone()).await?;
+    assert!(rpc.narrow_selection(request).await.is_err());
+    assert!(db.nzb_job("pack").await?.unwrap().removing);
+    assert!(db.request_for(ids[0]).await?.is_none());
+    assert!(db.request_for(ids[1]).await?.is_none());
+    let next = db.request_for(ids[2]).await?.unwrap();
+    let spec: Request = serde_json::from_str(&db.acquisition(&next).await?.unwrap().request)?;
+    assert_eq!(spec.titles, [(ids[2], Some(3))]);
+    assert_eq!(spec.query.episode, Some(3));
+    assert!(!spec.allow_pack);
+    assert!(db.download_scope(ids[2]).await?.is_none());
+    db.finish_nzb("pack").await?;
+    assert!(
+        db.upcoming_jobs(100)
+            .await?
+            .iter()
+            .any(|job| job.scope == next)
+    );
+    Ok(())
+}

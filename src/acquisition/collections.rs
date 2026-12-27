@@ -6,6 +6,32 @@ use crate::{
 use std::collections::BTreeSet;
 
 impl Manager {
+    pub(crate) async fn narrow(
+        &self,
+        id: &str,
+        download: Option<&str>,
+        confirmed: &[MediaId],
+        retained: &[MediaId],
+    ) -> Result<bool, Error> {
+        let _guard = self.dispatch.lock().await;
+        let transfer = self.db.current_transfer(id).await?;
+        if transfer.as_ref().map(|t| t.id.as_str()) != download
+            || transfer.as_ref().is_some_and(|t| {
+                if t.hash.is_some() {
+                    self.torrents.is_none()
+                } else {
+                    self.usenet.is_none()
+                }
+            })
+        {
+            return Ok(false);
+        }
+        Ok(self
+            .db
+            .narrow_selection(id, download, confirmed, retained)
+            .await?)
+    }
+
     pub(crate) async fn download(
         &self,
         root: Item,

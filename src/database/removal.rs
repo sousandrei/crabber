@@ -90,6 +90,9 @@ impl Database {
     ) -> sqlx::Result<()> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let id = &job.id;
+        if removing {
+            Self::wake_retained(&mut tx, id).await?;
+        }
         // An external disappearance keeps the selection and cannot acknowledge a concurrent Delete.
         let result = sqlx::query!(
             "DELETE FROM torrent_jobs WHERE id=? AND

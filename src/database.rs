@@ -7,6 +7,7 @@ mod indexers;
 mod installation;
 pub(crate) mod jobs;
 mod library;
+mod narrow;
 pub(crate) mod nzb;
 pub(crate) mod recovery;
 mod removal;

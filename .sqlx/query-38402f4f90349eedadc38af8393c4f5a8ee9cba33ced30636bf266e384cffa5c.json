@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM acquisitions WHERE id=?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "38402f4f90349eedadc38af8393c4f5a8ee9cba33ced30636bf266e384cffa5c"
+}

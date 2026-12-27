@@ -20,11 +20,11 @@ impl Database {
                FROM torrent_files owner
                JOIN torrent_jobs j USING(hash)
                JOIN torrent_files f USING(hash)
-               WHERE owner.title_id=?1 AND f.title_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM torrent_removals r JOIN nzb_titles n ON n.title_id=owner.title_id WHERE r.job_id=j.id)
+               WHERE owner.title_id=?1 AND f.title_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM torrent_removals r WHERE r.job_id=j.id)
                UNION ALL
                SELECT owner.job_id, 0, f.title_id
                FROM nzb_titles owner JOIN nzb_titles f USING(job_id)
-               WHERE owner.title_id=?1
+               WHERE owner.title_id=?1 AND NOT EXISTS (SELECT 1 FROM nzb_jobs j WHERE j.id=owner.job_id AND j.removing=1)
                ORDER BY 3"#,
             key
         )

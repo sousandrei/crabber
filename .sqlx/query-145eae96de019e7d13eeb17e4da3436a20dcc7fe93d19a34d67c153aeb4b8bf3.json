@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR IGNORE INTO torrent_removals(job_id) VALUES (?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "145eae96de019e7d13eeb17e4da3436a20dcc7fe93d19a34d67c153aeb4b8bf3"
+}

@@ -276,6 +276,42 @@ impl SelectionService for Service {
         })
     }
 
+    async fn narrow_selection<'a>(
+        &'a self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, api::NarrowSelectionRequest>,
+    ) -> ServiceResult<impl Encodable<api::NarrowSelectionResponse> + Send + use<'a>> {
+        let service = manager(&ctx)?;
+        let parse = |value: &str| {
+            value
+                .parse::<MediaId>()
+                .map_err(|_| ConnectError::invalid_argument("Invalid episode ID"))
+        };
+        let confirmed = request
+            .confirmed_media_ids
+            .iter()
+            .map(|id| parse(id))
+            .collect::<Result<Vec<_>, _>>()?;
+        let retained = request
+            .retained_media_ids
+            .iter()
+            .map(|id| parse(id))
+            .collect::<Result<Vec<_>, _>>()?;
+        if !service
+            .narrow(
+                request.acquisition_id,
+                request.download_id,
+                &confirmed,
+                &retained,
+            )
+            .await
+            .map_err(storage)?
+        {
+            return Err(changed());
+        }
+        Response::ok(api::NarrowSelectionResponse::default())
+    }
+
     async fn delete<'a>(
         &'a self,
         ctx: RequestContext,

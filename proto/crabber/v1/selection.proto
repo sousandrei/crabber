@@ -22,6 +22,8 @@ service SelectionService {
   rpc ReviewCleanup(ReviewCleanupRequest) returns (ReviewCleanupResponse);
   // Clear intent and schedule removal of exactly the confirmed transfer.
   rpc Delete(DeleteRequest) returns (DeleteResponse);
+  // Replace a confirmed pack or pending group with a strict subset of its episodes.
+  rpc NarrowSelection(NarrowSelectionRequest) returns (NarrowSelectionResponse);
 }
 
 enum QualityPreset {
@@ -149,3 +151,12 @@ message SelectionSummary {
   optional string acquisition_id = 5;
   optional string download_id = 6;
 }
+
+message NarrowSelectionRequest {
+  string acquisition_id = 1;
+  optional string download_id = 2;
+  repeated string confirmed_media_ids = 3;
+  repeated string retained_media_ids = 4;
+}
+
+message NarrowSelectionResponse {}
