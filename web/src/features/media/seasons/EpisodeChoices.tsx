@@ -74,14 +74,7 @@ export function EpisodeChoices({ id, picked, removed, onRemove, disabled, onPick
           .filter(Boolean)
           .join(" · ");
         return (
-          <li key={id} className={styles.row}>
-            <span className={styles.number}>
-              {position != null && String(position).padStart(2, "0")}
-            </span>
-            <div className={styles.info}>
-              <strong>{title.displayTitle}</strong>
-              {detail && <div className={styles.detail}>{detail}</div>}
-            </div>
+          <li key={id} className={choosing ? styles.choiceRow : styles.row}>
             {choosing && (
               <div className={styles.check}>
                 <Checkbox
@@ -95,6 +88,13 @@ export function EpisodeChoices({ id, picked, removed, onRemove, disabled, onPick
                 />
               </div>
             )}
+            <span className={styles.number}>
+              {position != null && String(position).padStart(2, "0")}
+            </span>
+            <div className={styles.info}>
+              <strong>{title.displayTitle}</strong>
+              {detail && <div className={styles.detail}>{detail}</div>}
+            </div>
           </li>
         );
       })}
