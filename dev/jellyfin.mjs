@@ -5,9 +5,8 @@ const identity =
   'MediaBrowser Client="Crabber integration", Device="Development", DeviceId="crabber-compose", Version="1"';
 
 const libraries = [
-  { name: "Movies", type: "movies", path: "/media/movies" },
-  { name: "Series", type: "tvshows", path: "/media/shows" },
-  { name: "Usenet", type: "mixed", path: "/media/usenet" },
+  { name: "Movies", type: "movies", path: "/media/library/movies" },
+  { name: "Series", type: "tvshows", path: "/media/library/shows" },
 ];
 
 function client(token) {
@@ -20,6 +19,9 @@ function client(token) {
     async get(path) {
       const response = await request(server + path, { headers });
       return response.json();
+    },
+    remove(path) {
+      return request(server + path, { method: "DELETE", headers });
     },
     post(path, data) {
       return request(server + path, { method: "POST", headers, body: JSON.stringify(data) });
@@ -46,9 +48,30 @@ async function setup(api, account) {
 async function ensureLibraries(api) {
   const endpoint = "/Library/VirtualFolders";
   const locations = async () => (await api.get(endpoint)).flatMap((folder) => folder.Locations);
-  const existing = await locations();
+  const folders = await api.get(endpoint);
+  const existing = folders.flatMap((folder) => folder.Locations);
 
   for (const { name, type, path } of libraries) {
+    const previous = path.replace("/library/", "/");
+    const legacy = folders.find(
+      (f) =>
+        f.Name === name &&
+        f.CollectionType === type &&
+        f.Locations.includes(previous) &&
+        f.Locations.every((p) => p === previous || p === path),
+    );
+    if (legacy) {
+      if (!existing.includes(path)) {
+        await api.post(`${endpoint}/Paths?refreshLibrary=false`, {
+          Name: name,
+          Path: path,
+          PathInfo: { Path: path },
+        });
+      }
+      const params = new URLSearchParams({ name, path: previous, refreshLibrary: "false" });
+      await api.remove(`${endpoint}/Paths?${params}`);
+      continue;
+    }
     if (existing.includes(path)) continue;
 
     const params = new URLSearchParams({
@@ -65,6 +88,18 @@ async function ensureLibraries(api) {
       },
     });
   }
+
+  // Unregister only the old Compose view. The client files stay on disk.
+  const mixed = folders.find(
+    (f) =>
+      f.Name === "Usenet" &&
+      f.CollectionType === "mixed" &&
+      f.Locations.length === 1 &&
+      f.Locations[0] === "/media/usenet",
+  );
+  if (mixed) await api.remove(`${endpoint}?name=Usenet&refreshLibrary=false`);
+  if (mixed || libraries.some((entry) => !existing.includes(entry.path)))
+    await api.post("/Library/Refresh");
 
   const paths = await locations();
   for (const { path } of libraries) {

@@ -8,10 +8,25 @@ function prepareMedia() {
 
   chownSync("/data", uid, gid);
 
-  for (const folder of ["", "movies", "shows", "usenet", "incomplete"]) {
+  for (const folder of [
+    "",
+    "movies",
+    "shows",
+    "usenet",
+    "incomplete",
+    "library",
+    "library/movies",
+    "library/shows",
+  ]) {
     const path = `/media/${folder}`;
     mkdirSync(path, { recursive: true });
     chownSync(path, uid, gid);
+    // Jellyfin skips empty library roots during its initial scan. Register them
+    // before the first file arrives so targeted updates can find their parent.
+    if (folder.startsWith("library/")) {
+      const marker = `${path}/.crabber`;
+      if (!existsSync(marker)) writeFileSync(marker, "", { flag: "wx" });
+    }
   }
 }
 

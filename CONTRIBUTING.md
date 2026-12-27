@@ -45,7 +45,7 @@ Use these addresses **in the wizard**. Only the public Jellyfin URL needs to res
 | qBittorrent | `http://qbittorrent:18080` | `http://127.0.0.1:18080` | Username and password, `admin` / `crabber123` |
 | SABnzbd | `http://sabnzbd:8080` | `http://127.0.0.1:18081` | API key `crabber123` |
 
-Enter `/media` for storage and `/media/usenet` for completed NZBs. Leave the optional folder mappings blank. Every container sees the same paths. The files are in `.local/media` on the host. On Linux, set `LOCAL_UID` and `LOCAL_GID` before first startup if your user or group differs from 1000.
+Enter `/media` for storage and `/media/usenet` for completed NZBs. Leave the optional folder mappings blank. Every container sees the same paths. Jellyfin scans `/media/library/movies` and `/media/library/shows`. The download folders and library must share a filesystem that supports hard links. The files are in `.local/media` on the host. On Linux, set `LOCAL_UID` and `LOCAL_GID` before first startup if your user or group differs from 1000.
 
 Keep the stack on loopback. Existing installations retain their passwords. The ignored `.local/accounts.json` contains service credentials, including qBittorrent’s generated API key. Only the optional `CRABBER_TMDB_KEY` is forwarded from your Crabber configuration. Choose one matching indexer per enabled protocol. SABnzbd has no live news server. Avoid initiating downloads during setup checks.
 
