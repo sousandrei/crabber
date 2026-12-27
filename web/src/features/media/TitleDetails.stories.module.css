@@ -1,0 +1,198 @@
+.page {
+  max-width: 980px;
+  margin: auto;
+  padding: clamp(20px, 5vw, 64px) 5vw 64px;
+}
+.page h1 {
+  font:
+    600 1.125rem / 1.4 "Instrument Sans Variable",
+    sans-serif;
+  letter-spacing: -0.02em;
+  margin: 0 0 24px;
+}
+.option {
+  container-type: inline-size;
+  border-top: 1px solid var(--line);
+  padding-block: 24px clamp(36px, 5vw, 64px);
+}
+.option h2 {
+  color: var(--muted);
+  font-size: 0.925rem;
+  font-weight: 560;
+  margin: 0 0 20px;
+}
+.wide,
+.poster,
+.scene {
+  display: grid;
+  align-content: center;
+  align-items: center;
+  gap: 18px 5cqi;
+}
+.wide,
+.poster {
+  grid-template-areas: "art title" "art synopsis" "art actions";
+  grid-template-rows: auto max-content auto;
+}
+.wide {
+  grid-template-columns: 44% 1fr;
+}
+.poster {
+  grid-template-columns: min(22%, 190px) 1fr;
+}
+.art {
+  grid-area: art;
+}
+.identity {
+  grid-area: title;
+  align-self: end;
+}
+.identity h3 {
+  margin: 0;
+  font: clamp(3rem, 7cqi, 4.75rem) / 1 var(--display);
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.facts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 0.925rem;
+  font-weight: 520;
+}
+.facts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.facts svg {
+  color: var(--accent);
+}
+.synopsis {
+  grid-area: synopsis;
+  margin: 0;
+  max-width: 58ch;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.actions {
+  grid-area: actions;
+  align-self: start;
+  min-width: 0;
+}
+.buttons {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.buttons button[data-variant="ghost"] {
+  padding-inline: 12px;
+  font-size: 0.925rem;
+}
+.fields {
+  display: grid;
+  gap: 12px;
+}
+.fields [role="status"] {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.scene {
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "art art" "synopsis actions";
+  gap: 22px;
+}
+.scene .art {
+  position: relative;
+  --artwork-radius: 20px;
+}
+.scene .art > span {
+  aspect-ratio: 3.25;
+}
+.scene .art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  background: linear-gradient(80deg, #160d0aed, #160d0ab3 21%, transparent 65%);
+}
+.scene .identity {
+  grid-area: art;
+  position: relative;
+  justify-self: start;
+  padding: clamp(20px, 4cqi, 42px);
+  color: #fff9f3;
+}
+.scene .facts {
+  color: inherit;
+}
+.scene .facts svg {
+  color: #ffad82;
+}
+.scene .actions {
+  align-self: center;
+}
+@container (max-width: 48rem) {
+  .wide {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    grid-template-areas: "art" "title" "synopsis" "actions";
+  }
+  .wide .art {
+    max-width: 100%;
+  }
+  .wide .art > span {
+    aspect-ratio: 2;
+  }
+  .scene {
+    grid-template-columns: 1fr;
+    grid-template-areas: "art" "synopsis" "actions";
+    gap: 18px;
+  }
+  .scene .art > span {
+    aspect-ratio: 1.7;
+  }
+  .scene .art::after {
+    background: linear-gradient(0deg, #170d0af5, #170d0a99 36%, transparent 80%);
+  }
+  .scene .actions {
+    justify-self: start;
+  }
+}
+@container (max-width: 40rem) {
+  .poster {
+    grid-template-columns: 30% 1fr;
+    grid-template-rows: auto;
+    grid-template-areas: "art title" "synopsis synopsis" "actions actions";
+    --artwork-radius: 14px;
+  }
+  .poster .identity {
+    align-self: center;
+  }
+  .poster .identity h3 {
+    font-size: clamp(2.5rem, 12cqi, 3.5rem);
+  }
+  .facts {
+    gap: 6px 12px;
+    font-size: 0.875rem;
+  }
+  .buttons {
+    gap: 4px;
+  }
+  .buttons button[data-variant="ghost"] {
+    padding-inline: 8px;
+  }
+}
+@container (max-width: 21rem) {
+  .buttons button[data-variant="primary"] {
+    padding-inline: 12px;
+  }
+  .buttons button[data-variant="ghost"] {
+    padding-inline: 5px;
+    font-size: 0.875rem;
+  }
+}
