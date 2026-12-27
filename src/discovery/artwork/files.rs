@@ -79,6 +79,35 @@ impl Files {
         Ok(Image::parse(bytes).map(|image| (image, fresh)))
     }
 
+    // Only the server chooses a background. Never fetch, expose IDs or use adult artwork.
+    pub(super) async fn backdrop(&self) -> Option<Image> {
+        let root = self.root.clone();
+        let index = self.index.clone();
+        let id = tokio::task::spawn_blocking(move || {
+            let mut state = index.lock().ok()?;
+            if state.is_none() {
+                *state = Some(scan(&root).ok()?);
+            }
+            state.as_ref()?.keys().find_map(|path| {
+                path.file_name()?
+                    .to_str()?
+                    .strip_prefix("general-background-")?
+                    .strip_suffix(".img")?
+                    .parse::<crate::media::MediaId>()
+                    .ok()
+            })
+        })
+        .await
+        .ok()??;
+
+        let key = Key {
+            id: crate::media::TitleId::Media(id),
+            mode: Mode::General,
+            kind: Kind::Background,
+        };
+        self.read(key).await.ok().flatten().map(|(image, _)| image)
+    }
+
     pub async fn save(&self, key: Key, image: Image) -> Result<Image, Error> {
         let root = self.root.clone();
         let budget = self.budget;

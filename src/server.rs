@@ -84,6 +84,10 @@ pub(crate) async fn run(
     let app = router(
         routes
             .merge(health::routes(readiness.clone(), database.clone()))
+            .route(
+                "/signin-background",
+                axum::routing::get(crate::discovery::artwork::sign_in_background),
+            )
             .merge(rpc)
             .layer(axum::Extension(discovery)),
         http_metrics,

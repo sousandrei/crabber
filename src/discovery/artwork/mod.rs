@@ -136,3 +136,24 @@ impl Store {
         Ok(Some(self.files.save(key, image).await?))
     }
 }
+
+pub(crate) async fn sign_in_background(
+    axum::Extension(discovery): axum::Extension<super::Discovery>,
+) -> axum::response::Response {
+    use axum::{
+        http::{StatusCode, header},
+        response::IntoResponse,
+    };
+    let Some(image) = discovery.artwork.inner.files.backdrop().await else {
+        return StatusCode::NO_CONTENT.into_response();
+    };
+    (
+        [
+            (header::CONTENT_TYPE, image.content_type),
+            (header::CACHE_CONTROL, "private, max-age=3600"),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        ],
+        image.bytes,
+    )
+        .into_response()
+}
