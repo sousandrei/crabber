@@ -1,5 +1,6 @@
 import { Menu } from "@base-ui/react/menu";
 import { Ellipsis, type LucideIcon } from "lucide-react";
+import type { ReactElement } from "react";
 import { IconButton } from "../IconButton/IconButton";
 import popup from "../Popup.module.css";
 import styles from "./DropdownMenu.module.css";
@@ -12,12 +13,15 @@ type Action = {
   tone?: "danger";
 };
 
-type DropdownMenuProps = { label: string; actions: readonly Action[] };
+type DropdownMenuProps = { label: string; trigger?: ReactElement; actions: readonly Action[] };
 
-export function DropdownMenu({ label, actions }: DropdownMenuProps) {
+export function DropdownMenu({ label, actions, trigger }: DropdownMenuProps) {
   return (
     <Menu.Root>
-      <Menu.Trigger render={<IconButton label={label} icon={Ellipsis} />} />
+      <Menu.Trigger
+        aria-label={label}
+        render={trigger ?? <IconButton label={label} icon={Ellipsis} />}
+      />
       <Menu.Portal>
         <Menu.Positioner className={popup.positioner} align="end" sideOffset={7}>
           <Menu.Popup className={`${popup.panel} ${styles.menu}`}>
