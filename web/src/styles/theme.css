@@ -31,9 +31,9 @@ body {
   min-height: 100dvh;
   box-sizing: border-box;
 }
-body:has(.canvas[data-theme="light"]) {
+body:is(html[data-theme="light"] body, :has(.canvas[data-theme="light"])) {
   color-scheme: light;
 }
-body:has(.canvas[data-theme="dark"]) {
+body:is(html[data-theme="dark"] body, :has(.canvas[data-theme="dark"])) {
   color-scheme: dark;
 }

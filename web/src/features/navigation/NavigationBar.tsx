@@ -1,9 +1,7 @@
-import { Avatar } from "@base-ui/react/avatar";
 import { Button } from "@base-ui/react/button";
 import { NavigationMenu } from "@base-ui/react/navigation-menu";
-import { LogOut, Settings } from "lucide-react";
-import { DropdownMenu } from "../../components/DropdownMenu/DropdownMenu";
 import { SearchInput } from "../../components/Input/SearchInput";
+import { AccountMenu } from "./AccountMenu";
 import styles from "./NavigationBar.module.css";
 
 const destinations = [
@@ -36,11 +34,6 @@ export function NavigationBar({
   onSettings,
   onSignOut,
 }: NavigationBarProps) {
-  const actions = [
-    ...(onSettings ? [{ label: "Administration", icon: Settings, onSelect: onSettings }] : []),
-    { label: "Sign out", icon: LogOut, onSelect: onSignOut },
-  ];
-
   return (
     <header className={styles.header}>
       <a className={styles.brand} href={links.discover} aria-label="Crabber home">
@@ -94,17 +87,7 @@ export function NavigationBar({
         </NavigationMenu.Root>
       </div>
 
-      <DropdownMenu
-        label={`Profile for ${username}`}
-        actions={actions}
-        trigger={
-          <Button className={styles.avatar}>
-            <Avatar.Root aria-hidden>
-              <Avatar.Fallback>{Array.from(username)[0]?.toUpperCase()}</Avatar.Fallback>
-            </Avatar.Root>
-          </Button>
-        }
-      />
+      <AccountMenu username={username} onSettings={onSettings} onSignOut={onSignOut} />
     </header>
   );
 }

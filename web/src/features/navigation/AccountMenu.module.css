@@ -1,0 +1,42 @@
+.menu {
+  padding: 6px;
+  width: min(15.5rem, var(--available-width));
+  max-height: var(--available-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+}
+.profile {
+  display: grid;
+  padding: 9px 12px 6px;
+  overflow-wrap: anywhere;
+}
+.profile strong {
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+.profile span,
+.heading {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.heading {
+  padding: 5px 12px;
+  font-weight: 550;
+}
+.line {
+  height: 1px;
+  margin: 5px 9px;
+  background: var(--line);
+}
+.check {
+  margin-inline-start: auto;
+  display: flex;
+  color: var(--accent);
+}
+.menu [data-checked] {
+  font-weight: 650;
+}
+.menu svg {
+  stroke-width: 1.8;
+}

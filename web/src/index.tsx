@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { createRoot } from "react-dom/client";
 import { SessionGate } from "./features/access/SessionGate";
+import { preferredTheme } from "./features/navigation/theme";
 import { router } from "./routes/router";
 import "./styles/theme.css";
 
@@ -11,6 +12,7 @@ const root = document.getElementById("root");
 if (!root) throw new Error("Missing Crabber root");
 
 const i18n = setupI18n({ locale: "en", messages: { en: {} } });
+document.documentElement.dataset.theme = preferredTheme();
 document.documentElement.lang = i18n.locale;
 const bootstrap = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
