@@ -119,6 +119,11 @@ export async function configureJellyfin(account) {
   const session = client(AccessToken);
 
   try {
+    const config = await session.get("/System/Configuration");
+    if (config.LibraryMonitorDelay !== 5) {
+      await session.post("/System/Configuration", { ...config, LibraryMonitorDelay: 5 });
+    }
+
     await ensureLibraries(session);
     console.log("Jellyfin libraries ready.");
   } finally {
