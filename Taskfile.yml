@@ -1,6 +1,46 @@
 version: '3'
 
 tasks:
+  dev:
+    desc: Start the integration services and native Crabber preview
+    cmds:
+      - task: dev:up
+      - task: dev:preview
+
+  dev:up:
+    desc: Prepare persistent Jellyfin, qBittorrent and SABnzbd services
+    cmds:
+      - bun -e 'require("node:fs").mkdirSync(".local/media", {recursive:true})'
+      - docker compose up -d --build
+      - docker compose wait configure
+      - docker compose logs configure
+      - docker compose cp configure:/state/accounts.json .local/accounts.json
+      - bun -e 'console.log("Media folder",require("node:path").resolve(".local/media"))'
+
+  dev:check:
+    desc: Check the real preview and service APIs without submitting downloads
+    cmds:
+      - bun dev/check.mjs
+
+  dev:down:
+    desc: Stop the integration stack and retain its data
+    cmds:
+      - docker compose --profile solver down
+
+  dev:preview:
+    desc: Run the native API and web app against the development stack
+    deps: [dev:api, dev:web]
+
+  dev:api:
+    internal: true
+    cmds:
+      - bun dev/preview.mjs api
+
+  dev:web:
+    internal: true
+    cmds:
+      - bun dev/preview.mjs web
+
   proto:
     desc: Lint the API and regenerate Rust bindings through Cargo
     cmds:

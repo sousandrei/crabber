@@ -32,3 +32,24 @@ The same command generates `generated/openapi/openapi.json` from the RPC contrac
 Edit `schema.sql` and run `task migrate -- describe_change` with Atlas installed. Review the generated SQL and commit the schema, new migrations and `migrations/atlas.sum` together. Leave applied migrations unchanged.
 
 Run `task db:prepare` with SQLx CLI after changing queries or migrations. It migrates the local `.sqlx-check.db` and refreshes the query metadata in `.sqlx/`. Commit that metadata for offline builds. Database tests replay the migrations in fresh temporary directories.
+
+## Local integration preview
+
+Install Docker Compose v2 with `docker compose wait` support, Bun, Buf and Task alongside the Rust toolchain. Run `bun install --frozen-lockfile` in `web/` once. From the repository root, run `task dev` and open [Crabber](http://127.0.0.1:3001/). Rust and Rsbuild run locally. Compose provisions the three services and leaves Crabber’s setup wizard to you.
+
+Open the ignored `.local/accounts.json` for the generated service credentials. Keep this file private. Use the absolute media folder printed at startup wherever Crabber asks for a local path.
+
+| Wizard connection | Address | Credentials | Folder inside the container |
+| --- | --- | --- | --- |
+| Jellyfin | `http://127.0.0.1:18096` | Jellyfin administrator | `/media` |
+| qBittorrent | `http://127.0.0.1:18080` | Choose username and password | `/media` |
+| SABnzbd | `http://127.0.0.1:18081` | SABnzbd API key | `/media/usenet` |
+
+For SABnzbd, use the absolute path to `.local/media/usenet` as the local completed folder. Jellyfin reads movies, shows and completed Usenet files. On Linux, set `LOCAL_UID` and `LOCAL_GID` if your user or group differs from 1000.
+
+Select a matching indexer for each enabled protocol in the wizard. The preview keeps only the optional `CRABBER_TMDB_KEY` from existing Crabber environment overrides. SABnzbd has no live news server. NZBGeek is an indexer and cannot supply that connection. The clients are real. Avoid submitting requests against live sources during setup checks.
+
+- Run `task dev:check` in a second terminal to check the web proxy, setup API and service connections without signing into Crabber or starting downloads.
+- Stop the native processes with Ctrl+C. Use `task dev:down` to stop Compose. The database, credentials, libraries and service settings persist.
+- Run `task dev:up` for services alone. It runs Compose, waits for provisioning and exports the credentials. Use `task dev:preview` to restart just the native processes.
+- Run `docker compose logs configure` to inspect provisioning failures. Format and lint development scripts with `web/node_modules/.bin/biome check --config-path=web/biome.json --write dev`.
