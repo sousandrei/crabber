@@ -2,7 +2,13 @@ import { create } from "@bufbuild/protobuf";
 import { expect, it } from "@rstest/core";
 import { SelectedMediaSchema } from "../../../api/generated/crabber/v1/selection_pb";
 import { expandSeries, remaining, targets, toggleEpisode, toggleGroup } from "./picks";
-import { coverage, preserveAdditions, removalJobs, stageRemoval } from "./selection";
+import {
+  coverage,
+  missingEpisodes,
+  preserveAdditions,
+  removalJobs,
+  stageRemoval,
+} from "./selection";
 
 it("reconciles saved episodes with draft additions without re-requesting a deleted pack", () => {
   const groups = new Map([
@@ -65,4 +71,10 @@ it("restores a cross-season pack from either season without restoring another jo
     "single",
   ]);
   expect(stageRemoval(staged, rows, ["s1", "single"], true)).toEqual([]);
+});
+it("counts only missing episodes while preserving the season subscription", () => {
+  const groups = new Map([["season", ["pilot", "two", "three"]]]);
+  const picks = toggleGroup(new Map(), "season", true);
+  expect(missingEpisodes(picks, groups, new Set(["pilot"]))).toEqual(["two", "three"]);
+  expect(targets(picks)).toEqual(["season"]);
 });

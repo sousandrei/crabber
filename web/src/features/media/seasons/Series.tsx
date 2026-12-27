@@ -12,7 +12,7 @@ import { DraftBar } from "./DraftBar";
 import { EpisodeChoices } from "./EpisodeChoices";
 import { expandSeries, type Picks, targets, toggleEpisode, toggleGroup } from "./picks";
 import styles from "./SeasonList.module.css";
-import { coverage, preserveAdditions, stageRemoval } from "./selection";
+import { coverage, missingEpisodes, preserveAdditions, stageRemoval } from "./selection";
 
 function ordered(members: TitleMember[]) {
   return members
@@ -183,6 +183,7 @@ export function Series({ id }: { id: string }) {
       {choosing && (
         <DraftBar
           id={id}
+          missing={missingEpisodes(expanded, groups, saved)}
           picks={picks}
           setPicks={setPicks}
           removals={removals}

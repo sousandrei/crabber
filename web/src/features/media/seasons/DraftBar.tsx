@@ -8,20 +8,23 @@ import styles from "./SeasonList.module.css";
 
 type Props = {
   id: string;
+  missing?: string[];
   picks: Picks;
   setPicks: Dispatch<SetStateAction<Picks>>;
   removals: SelectedMedia[];
   setRemovals: Dispatch<SetStateAction<SelectedMedia[]>>;
 };
 
-export function DraftBar({ id, picks, setPicks, removals, setRemovals }: Props) {
+export function DraftBar({ id, missing, picks, setPicks, removals, setRemovals }: Props) {
   const { busy, ready, error, change, setChoosing } = useTitleRequests();
   const [reviewing, setReviewing] = useState(false);
   const ids = targets(picks);
   const count = removals.reduce((sum, job) => sum + job.affectedMediaIds.length, 0);
   const shared = removals.some((job) => job.affectedMediaIds.length > 1);
   const status = [
-    ids.length && `${summary(picks, id)} to download`,
+    missing
+      ? `${missing.length} missing episode${missing.length === 1 ? "" : "s"} to download`
+      : ids.length && `${summary(picks, id)} to download`,
     count && `${count} episode${count === 1 ? "" : "s"} to remove`,
   ]
     .filter(Boolean)
@@ -45,6 +48,9 @@ export function DraftBar({ id, picks, setPicks, removals, setRemovals }: Props) 
       <div className={styles.confirm}>
         <div role="status" className={styles.changes}>
           <span>{busy ? "Applying changes…" : status || "No changes"}</span>
+          {!busy && missing && (
+            <small>Existing episodes stay available until a replacement pack is verified.</small>
+          )}
           {!busy && shared && (
             <small>Episodes in the same pack or request are removed together.</small>
           )}
@@ -72,7 +78,7 @@ export function DraftBar({ id, picks, setPicks, removals, setRemovals }: Props) 
           id={id}
           name="Whole series"
           items={removals}
-          additions={ids}
+          additions={missing ?? ids}
           onConfirm={apply}
           onDismiss={() => setReviewing(false)}
         />

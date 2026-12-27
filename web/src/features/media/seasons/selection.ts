@@ -50,3 +50,23 @@ export function stageRemoval(
   const pending = new Set(staged.flatMap((job) => job.affectedMediaIds));
   return [...staged, ...removalJobs(rows, ids).filter((job) => !pending.has(job.mediaId))];
 }
+
+// Preserve collection requests (including future episodes) on the wire,
+// but count only the new episodes in the review.
+export function missingEpisodes(
+  expanded: Picks,
+  groups: Map<string, string[]>,
+  saved: ReadonlySet<string>,
+) {
+  const missing = new Set<string>();
+  let overlaps = false;
+  for (const [parent, pick] of expanded) {
+    const ids = pick === "all" ? groups.get(parent) : pick;
+    if (!ids || (Array.isArray(ids) && !ids.length)) return;
+    for (const id of ids) {
+      if (saved.has(id)) overlaps = true;
+      else missing.add(id);
+    }
+  }
+  return overlaps && missing.size ? [...missing] : undefined;
+}
