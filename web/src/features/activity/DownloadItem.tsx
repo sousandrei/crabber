@@ -17,7 +17,7 @@ export type DownloadItemProps = {
   title: string;
   src?: string;
   episodes?: readonly string[];
-  onRemove: () => void;
+  onRemove?: () => void;
 } & (
   | { state: "downloading"; percent: number; size?: string; speed?: string; eta?: string }
   | { state: "stalled"; percent: number; size?: string; message: string }
@@ -58,24 +58,26 @@ export function DownloadItem(item: DownloadItemProps) {
           {status.label}
         </Badge>
       </div>
-      <div className={styles.action}>
-        <AlertDialog
-          title="Remove download?"
-          description="This stops the download and removes its files for everyone."
-          confirmLabel="Stop and remove"
-          onConfirm={onRemove}
-          trigger={<IconButton label={`Remove download of ${title}`} icon={X} />}
-        >
-          <strong>{title}</strong>
-          {episodes?.length ? (
-            <ul className={styles.episodes}>
-              {episodes.map((episode) => (
-                <li key={episode}>{episode}</li>
-              ))}
-            </ul>
-          ) : null}
-        </AlertDialog>
-      </div>
+      {onRemove && (
+        <div className={styles.action}>
+          <AlertDialog
+            title="Remove download?"
+            description="This stops the download and removes its files for everyone."
+            confirmLabel="Stop and remove"
+            onConfirm={onRemove}
+            trigger={<IconButton label={`Remove download of ${title}`} icon={X} />}
+          >
+            <strong>{title}</strong>
+            {episodes?.length ? (
+              <ul className={styles.episodes}>
+                {episodes.map((episode) => (
+                  <li key={episode}>{episode}</li>
+                ))}
+              </ul>
+            ) : null}
+          </AlertDialog>
+        </div>
+      )}
       <Transfer item={item} />
     </article>
   );
