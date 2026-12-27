@@ -18,7 +18,7 @@ export function Shell() {
       ? "media"
       : pathname === "/activity"
         ? "activity"
-        : pathname === "/"
+        : pathname === "/" || pathname.startsWith("/collection/")
           ? "discover"
           : null;
   const query = pathname === "/search" ? (search.q ?? "") : "";
@@ -30,7 +30,7 @@ export function Shell() {
     "/search": "Search",
     "/settings": "Administration",
   };
-  const page = heading[pathname] ?? "Page not found";
+  const page = heading[pathname] ?? (current === "discover" ? "Discover" : "Page not found");
 
   function find(q: string) {
     if (q === query) return;

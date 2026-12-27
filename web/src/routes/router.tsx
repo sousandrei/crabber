@@ -3,7 +3,8 @@ import { SearchX } from "lucide-react";
 import { ContentState } from "../components/ContentState/ContentState";
 import { Activity } from "../features/activity/Activity";
 import { Administration } from "../features/admin/Administration";
-import { Details, Discover, Results } from "../features/media/Catalog";
+import { Details, Results } from "../features/media/Catalog";
+import { Discover } from "../features/media/Discover";
 import { MyMedia } from "../features/media/MyMedia";
 import { Shell } from "./Shell";
 
@@ -19,6 +20,13 @@ const root = createRootRoute({
   ),
 });
 const home = createRoute({ getParentRoute: () => root, path: "/", component: Discover });
+const collection = createRoute({
+  getParentRoute: () => root,
+  path: "collection/$feed",
+  component: function Collection() {
+    return <Discover collection={collection.useParams().feed} />;
+  },
+});
 const media = createRoute({ getParentRoute: () => root, path: "media", component: MyMedia });
 const activity = createRoute({ getParentRoute: () => root, path: "activity", component: Activity });
 const settings = createRoute({
@@ -44,7 +52,7 @@ const title = createRoute({
 });
 
 export const router = createRouter({
-  routeTree: root.addChildren([home, media, activity, search, title, settings]),
+  routeTree: root.addChildren([home, collection, media, activity, search, title, settings]),
   scrollRestoration: true,
 });
 declare module "@tanstack/react-router" {

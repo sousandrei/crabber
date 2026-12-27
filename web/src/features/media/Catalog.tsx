@@ -1,22 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { Clapperboard, SearchX } from "lucide-react";
+import { SearchX } from "lucide-react";
 import { useSession } from "../../api/context";
-import { HomepageFeed, type Title } from "../../api/generated/crabber/v1/discovery_pb";
+import type { Title } from "../../api/generated/crabber/v1/discovery_pb";
 import { ContentState } from "../../components/ContentState/ContentState";
 import { Loading, RequestError } from "../../components/RequestState";
 import { CatalogArtwork, useImage } from "./CatalogArtwork";
 import { MediaCarousel } from "./MediaCarousel";
 import { TitleDetails } from "./TitleDetails";
 
-const feeds = {
-  [HomepageFeed.UNSPECIFIED]: "Discover",
-  [HomepageFeed.TRENDING_MOVIES]: "Trending movies",
-  [HomepageFeed.TRENDING_SERIES]: "Trending series",
-  [HomepageFeed.UPCOMING_MOVIES]: "Upcoming movies",
-  [HomepageFeed.UPCOMING_SERIES]: "Upcoming series",
-};
-
-function facts(title: Title) {
+export function facts(title: Title) {
   const minutes = Math.round((title.runtimeSeconds ?? 0) / 60);
   return {
     title: title.displayTitle,
@@ -34,37 +26,6 @@ function row(title: Title) {
     href: title.id ? `/title/${title.id}` : undefined,
     artwork: <CatalogArtwork title={title} />,
   };
-}
-
-export function Discover() {
-  const { api } = useSession();
-  const home = useQuery({
-    queryKey: ["home"],
-    queryFn: ({ signal }) => api.discovery.getHomepage({}, { signal }),
-  });
-  if (home.isPending) return <Loading />;
-  const rows = home.data?.rows.filter((item) => item.titles.length);
-  const failed = home.data?.rows.some((item) => item.status?.unavailable.length);
-  if (!rows || (!rows.length && failed))
-    return (
-      <RequestError title="Can’t load Discover" pending={home.isFetching} retry={home.refetch} />
-    );
-  if (!rows.length)
-    return (
-      <ContentState
-        icon={Clapperboard}
-        title="No featured titles yet"
-        description="Search for a movie or series to get started."
-      />
-    );
-  return (
-    <>
-      {failed && <p role="status">Some collections are unavailable.</p>}
-      {rows.map((item) => (
-        <MediaCarousel key={item.feed} title={feeds[item.feed]} items={item.titles.map(row)} />
-      ))}
-    </>
-  );
 }
 
 export function Results({ query }: { query: string }) {

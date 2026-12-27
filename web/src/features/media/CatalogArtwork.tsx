@@ -5,10 +5,13 @@ import { ArtworkKind, type Title } from "../../api/generated/crabber/v1/discover
 import { Artwork } from "../../components/Artwork/Artwork";
 import { Skeleton } from "../../components/Skeleton/Skeleton";
 
-export function useImage(title?: Title, visible = true) {
+export function useImage(title?: Title, visible = true, poster = false) {
   const { api } = useSession();
   const id = title?.id;
-  const kind = title?.hasBackground ? ArtworkKind.BACKGROUND : ArtworkKind.POSTER;
+  const kind =
+    title?.hasBackground && !(poster && title.hasPoster)
+      ? ArtworkKind.BACKGROUND
+      : ArtworkKind.POSTER;
   const enabled = Boolean(id && (title?.hasBackground || title?.hasPoster));
   const { data, isPending } = useQuery({
     queryKey: ["artwork", id, kind],
@@ -32,10 +35,10 @@ export function useImage(title?: Title, visible = true) {
   return { url, loading: enabled && (isPending || Boolean(data && !url)) };
 }
 
-export function CatalogArtwork({ title }: { title: Title }) {
+export function CatalogArtwork({ title, poster = false }: { title: Title; poster?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(false);
-  const { loading, url } = useImage(title, visible);
+  const { loading, url } = useImage(title, visible, poster);
   useEffect(() => {
     const target = ref.current;
     if (!target || visible) return;
@@ -50,8 +53,12 @@ export function CatalogArtwork({ title }: { title: Title }) {
   }, [visible]);
 
   return (
-    <span ref={ref} style={{ display: "block", aspectRatio: "16/9" }}>
-      {loading ? <Skeleton height="100%" borderRadius={20} /> : <Artwork src={url} alt="" />}
+    <span ref={ref} style={{ display: "block", aspectRatio: poster ? "2/3" : "16/9" }}>
+      {loading ? (
+        <Skeleton height="100%" borderRadius={20} />
+      ) : (
+        <Artwork format={poster ? "poster" : "wide"} src={url} alt="" />
+      )}
     </span>
   );
 }

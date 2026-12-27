@@ -7,6 +7,7 @@ import styles from "./MediaCarousel.module.css";
 
 type MediaCarouselProps = {
   title: string;
+  collection?: string;
   items: readonly ComponentProps<typeof MediaCard>[];
 };
 
@@ -42,7 +43,7 @@ function navigate(event: KeyboardEvent<HTMLUListElement>) {
   next?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
-export function MediaCarousel({ title, items }: MediaCarouselProps) {
+export function MediaCarousel({ title, items, collection }: MediaCarouselProps) {
   const heading = useId();
   const viewport = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLUListElement>(null);
@@ -62,7 +63,11 @@ export function MediaCarousel({ title, items }: MediaCarouselProps) {
 
     const position = (view.scrollLeft + direction) / step;
     const index = direction === 1 ? Math.ceil(position) : Math.floor(position);
-    view.scrollTo({ left: index * step });
+    const page = Math.max(1, Math.round(view.clientWidth / step));
+    view.scrollTo({
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      left: (index + direction * (page - 1)) * step,
+    });
   }
 
   if (!items.length) return null;
@@ -76,6 +81,11 @@ export function MediaCarousel({ title, items }: MediaCarouselProps) {
         <section {...props} aria-labelledby={heading} aria-roledescription="carousel">
           <div className={styles.heading}>
             <h2 id={heading}>{title}</h2>
+            {collection && (
+              <a className={styles.all} href={collection} aria-label={`View all ${title}`}>
+                View all
+              </a>
+            )}
             {state.hasOverflowX && (
               <div className={styles.controls}>
                 <IconButton
@@ -106,7 +116,7 @@ export function MediaCarousel({ title, items }: MediaCarouselProps) {
         tabIndex={-1}
       >
         <ScrollArea.Content>
-          <ul ref={track} className={styles.track} onKeyDown={navigate}>
+          <ul data-posters={!!collection} ref={track} className={styles.track} onKeyDown={navigate}>
             {items.map((item, index) => (
               <li key={item.href ?? `${item.title}-${index}`}>
                 <MediaCard {...item} />
