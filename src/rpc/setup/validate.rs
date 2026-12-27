@@ -30,6 +30,41 @@ fn torrent_error(error: &crate::torrents::Error) -> ConnectError {
     })
 }
 
+pub(super) async fn completed_folder(
+    input: &super::api::UsenetSetup,
+    metrics: &crabber_http::Metrics,
+) -> Result<String, ConnectError> {
+    let client = sabnzbd::Client::new(&input.url, input.key.clone(), metrics)
+        .map_err(|_| invalid("Check the SABnzbd address and API key"))?;
+    let detected = client.completed_folder().await.map_err(|_| {
+        invalid("Could not read the completed folder. Check the SABnzbd URL and full API key")
+    })?;
+    resolve_folder(
+        input.complete.as_deref(),
+        input.remote.as_deref(),
+        &detected,
+    )
+}
+
+fn resolve_folder(
+    local: Option<&str>,
+    remote: Option<&str>,
+    detected: &str,
+) -> Result<String, ConnectError> {
+    let normalize = |path: &str| path.replace('\\', "/").trim_end_matches('/').to_owned();
+    if let Some(expected) = remote.or(local)
+        && normalize(expected) != normalize(detected)
+    {
+        return Err(ConnectError::invalid_argument(format!(
+            "SABnzbd saves to {detected}. Leave the completed folder blank to detect it or map the different client path."
+        )));
+    }
+    if remote.is_some() && local.is_none() {
+        return Err(invalid("Enter the completed folder as Crabber sees it"));
+    }
+    Ok(local.unwrap_or(detected).to_owned())
+}
+
 async fn writable(path: &Path) -> Result<(), ConnectError> {
     let root = path.to_owned();
     tokio::task::spawn_blocking(move || {
@@ -127,4 +162,22 @@ pub(super) async fn validate(
         return Err(invalid("Add a Usenet indexer"));
     }
     Ok((torrents, usenet))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::resolve_folder;
+
+    #[test]
+    fn detected_folder_must_match_the_client_side_of_a_mapping() {
+        let detected = "/media/usenet";
+        assert_eq!(resolve_folder(None, None, detected).unwrap(), detected);
+        assert!(resolve_folder(Some("/media"), None, detected).is_err());
+        assert!(resolve_folder(None, Some(detected), detected).is_err());
+        assert_eq!(
+            resolve_folder(Some("D:/nzb"), Some("/media/usenet/"), detected).unwrap(),
+            "D:/nzb"
+        );
+        assert!(resolve_folder(Some("D:/nzb"), Some("/other"), detected).is_err());
+    }
 }

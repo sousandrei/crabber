@@ -68,6 +68,7 @@ message ValidateSetupRequest {
 message ValidateSetupResponse {
   bool torrents = 1;
   bool usenet = 2;
+  optional string usenet_complete = 3;
 }
 
 message CompleteSetupRequest {

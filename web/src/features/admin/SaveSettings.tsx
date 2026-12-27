@@ -25,7 +25,7 @@ function reason(error: unknown) {
 
 export function useValidation(draft: Draft) {
   const { api } = useSession();
-  const [checked, setChecked] = useState<{ draft: Draft; error?: string }>();
+  const [checked, setChecked] = useState<{ draft: Draft; completed?: string; error?: string }>();
   const [retry, setRetry] = useState<{ draft: Draft }>();
 
   useEffect(() => {
@@ -33,8 +33,11 @@ export function useValidation(draft: Draft) {
     const { signal } = controller;
     async function check() {
       try {
-        await api.setup.validateSetup({ settings: draft }, { signal, timeoutMs: 60000 });
-        if (!signal.aborted) setChecked({ draft });
+        const result = await api.setup.validateSetup(
+          { settings: draft },
+          { signal, timeoutMs: 60000 },
+        );
+        if (!signal.aborted) setChecked({ draft, completed: result.usenetComplete });
       } catch (error) {
         if (!signal.aborted) setChecked({ draft, error: reason(error) });
       }
@@ -50,6 +53,7 @@ export function useValidation(draft: Draft) {
   const error = checked?.draft === draft ? checked.error : undefined;
   return {
     valid,
+    completed: valid ? checked.completed : undefined,
     error,
     failed: (cause: unknown) => setChecked({ draft, error: reason(cause) }),
     retry: () => {

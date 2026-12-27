@@ -16,10 +16,10 @@ export function Review({
   ids,
 }: ConnectionProps & { setSaving: (v: boolean) => void; back: () => void; ids: string[] }) {
   const { api } = useSession();
-  const { valid, error, failed, retry } = useValidation(draft);
+  const { valid, error, failed, retry, completed: detected } = useValidation(draft);
   const [waiting, setWaiting] = useState(false);
   const media = draft.media ?? settings.media;
-  const completed = draft.sabnzbd?.complete ?? settings.usenetComplete;
+  const completed = detected ?? draft.sabnzbd?.complete ?? settings.usenetComplete;
   const clients = [
     (draft.qbittorrent || setup.torrents) && "qBittorrent",
     (draft.sabnzbd || setup.usenet) && "SABnzbd",

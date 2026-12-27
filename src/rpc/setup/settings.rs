@@ -74,7 +74,6 @@ pub(super) fn merge(
         let complete = s
             .complete
             .as_deref()
-            .or(media)
             .ok_or_else(|| ConnectError::invalid_argument("Choose a completed NZB folder"))?;
         let mut value = json!({"url":s.url,"key":s.key,"complete":complete});
         if let Some(remote) = &s.remote {

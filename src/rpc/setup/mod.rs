@@ -101,7 +101,7 @@ fn storage<E>(_: E) -> ConnectError {
 async fn check(
     ctx: &RequestContext,
     login: &jellyfin::Login,
-    input: &api::SetupSettings,
+    mut input: api::SetupSettings,
     save: bool,
 ) -> Result<api::ValidateSetupResponse, ConnectError> {
     if !login.administrator {
@@ -119,10 +119,17 @@ async fn check(
         .await
         .map_err(storage)?
         .unwrap_or_else(|| serde_json::json!({}));
+    let usenet_complete = if let Some(client) = input.sabnzbd.as_option_mut() {
+        let folder = validate::completed_folder(client, &state.metrics).await?;
+        client.complete = Some(folder.clone());
+        Some(folder)
+    } else {
+        None
+    };
     let proposed = settings::merge(
         &state.deployment,
         saved,
-        input,
+        &input,
         state.details.media.as_deref(),
     )?;
     let effective = state
@@ -152,6 +159,7 @@ async fn check(
     Ok(api::ValidateSetupResponse {
         torrents,
         usenet,
+        usenet_complete,
         ..Default::default()
     })
 }
@@ -164,7 +172,7 @@ pub(super) async fn preconfigured(ctx: &RequestContext, login: &jellyfin::Login)
         && (state.status.torrents || state.status.usenet)
     {
         // A partial deployment must still allow the admin to sign in and finish setup.
-        let _ = check(ctx, login, &api::SetupSettings::default(), true).await;
+        let _ = check(ctx, login, api::SetupSettings::default(), true).await;
     }
 }
 
@@ -297,7 +305,7 @@ impl SetupService for Service {
             .settings
             .to_owned_message()
             .map_err(|_| ConnectError::invalid_argument("Invalid settings"))?;
-        Response::ok(check(&ctx, administrator(&ctx)?, &input, false).await?)
+        Response::ok(check(&ctx, administrator(&ctx)?, input, false).await?)
     }
 
     async fn complete_setup<'a>(
@@ -309,7 +317,7 @@ impl SetupService for Service {
             .settings
             .to_owned_message()
             .map_err(|_| ConnectError::invalid_argument("Invalid settings"))?;
-        check(&ctx, administrator(&ctx)?, &input, true).await?;
+        check(&ctx, administrator(&ctx)?, input, true).await?;
         Response::ok(api::CompleteSetupResponse {
             reloading: state(&ctx)?.reloading.load(Ordering::Acquire),
             ..Default::default()

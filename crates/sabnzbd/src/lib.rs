@@ -95,6 +95,19 @@ impl Client {
         decode(&reply.body)
     }
 
+    /// Resolve the absolute output directory, including relative `SABnzbd` settings.
+    ///
+    /// # Errors
+    /// Returns authentication, connection or malformed response errors.
+    pub async fn completed_folder(&self) -> Result<String, Error> {
+        let response = self.request("fullstatus", &[]).await?;
+        response["status"]["completedir"]
+            .as_str()
+            .filter(|path| !path.trim().is_empty())
+            .map(str::to_owned)
+            .ok_or(Error::Invalid)
+    }
+
     /// Check queue access, which requires more than the upload-only key.
     /// # Errors
     /// Returns authentication, response or transport errors.

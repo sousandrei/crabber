@@ -88,15 +88,12 @@ export function ClientFields({
       {!torrent && (
         <FieldHelp
           title="Completed downloads folder"
-          text="Enter the path Crabber sees for finished SABnzbd downloads. Jellyfin needs access to it too."
+          text="Leave blank to use SABnzbd’s completed folder. If Crabber sees a different path, enter it here and map the client folder below."
         >
           <TextInput
             name="complete"
-            label="Completed folder"
-            defaultValue={
-              draft.sabnzbd?.complete ?? settings.usenetComplete ?? draft.media ?? settings.media
-            }
-            required
+            label="Completed folder (auto-detect)"
+            defaultValue={draft.sabnzbd ? draft.sabnzbd.complete : settings.usenetComplete}
           />
         </FieldHelp>
       )}
