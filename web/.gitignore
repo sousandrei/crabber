@@ -3,3 +3,4 @@ dist/
 storybook-static/
 .rstest-cache/
 coverage/
+/src/api/generated/

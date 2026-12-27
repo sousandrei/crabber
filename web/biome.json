@@ -1,5 +1,7 @@
 {
-  "files": { "includes": ["**", "!!dist", "!!storybook-static", "!!node_modules"] },
+  "files": {
+    "includes": ["**", "!!dist", "!!storybook-static", "!!node_modules", "!!src/api/generated"]
+  },
   "formatter": { "indentStyle": "space", "lineWidth": 100 },
   "linter": { "enabled": true }
 }
