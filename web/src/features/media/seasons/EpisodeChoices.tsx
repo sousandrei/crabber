@@ -1,0 +1,83 @@
+import { useQuery } from "@tanstack/react-query";
+import { useSession } from "../../../api/context";
+import { Checkbox } from "../../../components/Choice/Checkbox";
+import { RequestError } from "../../../components/RequestState";
+import { Skeleton } from "../../../components/Skeleton/Skeleton";
+import { facts } from "../MediaFacts";
+import { useTitleRequests } from "../options/Requests";
+import styles from "./SeasonList.module.css";
+
+const format = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
+function airDate(value?: string) {
+  if (!value) return;
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? format.format(time) : undefined;
+}
+
+type Props = {
+  id: string;
+  picked?: "all" | Set<string>;
+  disabled: boolean;
+  onPick: (available: string[], episode: string, checked: boolean) => void;
+};
+
+export function EpisodeChoices({ id, picked, disabled, onPick }: Props) {
+  const { api } = useSession();
+  const { selection, choosing } = useTitleRequests();
+  const result = useQuery({
+    queryKey: ["episodes", id],
+    queryFn: ({ signal }) => api.discovery.listEpisodes({ parentId: id }, { signal }),
+  });
+  if (result.isPending) return <Skeleton height="5rem" />;
+  if (!result.data)
+    return (
+      <RequestError
+        title="Can’t load episodes"
+        pending={result.isFetching}
+        retry={result.refetch}
+      />
+    );
+  const episodes = result.data.episodes
+    .flatMap(({ title, position }) => (title?.id ? [{ title, id: title.id, position }] : []))
+    .sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));
+  if (!episodes.length) return <p role="status">No episodes listed yet.</p>;
+
+  const selected = new Map(selection?.selected.map((row) => [row.mediaId, row]));
+  const available = episodes.map((row) => row.id).filter((key) => !selected.has(key));
+  return (
+    <ol className={styles.episodes}>
+      {episodes.map(({ title, id, position }) => {
+        const item = selected.get(id);
+        const detail = [
+          airDate(title.releases?.aired),
+          facts(title).runtime,
+          item && (item.downloadId ? "Managed" : "Requested"),
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        return (
+          <li key={id} className={styles.row}>
+            <span className={styles.number}>
+              {position != null && String(position).padStart(2, "0")}
+            </span>
+            <div className={styles.info}>
+              <strong>{title.displayTitle}</strong>
+              {detail && <div className={styles.detail}>{detail}</div>}
+            </div>
+            {choosing && (
+              <div className={styles.check}>
+                <Checkbox
+                  hideLabel
+                  label={`Select episode ${position ?? ""} ${title.displayTitle}`}
+                  checked={!!item || picked === "all" || !!picked?.has(id)}
+                  disabled={disabled || !!item}
+                  onCheckedChange={(checked) => onPick(available, id, checked)}
+                />
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

@@ -93,3 +93,12 @@
       transform 200ms ease-out;
   }
 }
+.headingRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.headingRow .header {
+  flex: 1;
+  min-width: 0;
+}

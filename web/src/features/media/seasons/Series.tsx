@@ -1,10 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import { useSession } from "../../../api/context";
 import { TitleKind, type TitleMember } from "../../../api/generated/crabber/v1/discovery_pb";
+import { Button } from "../../../components/Button/Button";
+import { Checkbox } from "../../../components/Choice/Checkbox";
 import { Accordion } from "../../../components/Expansion/Accordion";
 import { RequestError } from "../../../components/RequestState";
 import { Skeleton } from "../../../components/Skeleton/Skeleton";
-import { facts } from "../MediaFacts";
+import { useTitleRequests } from "../options/Requests";
+import { EpisodeChoices } from "./EpisodeChoices";
+import {
+  expandSeries,
+  type Picks,
+  remaining,
+  summary,
+  targets,
+  toggleEpisode,
+  toggleGroup,
+} from "./picks";
 import styles from "./SeasonList.module.css";
 
 function ordered(members: TitleMember[]) {
@@ -13,45 +26,17 @@ function ordered(members: TitleMember[]) {
     .sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));
 }
 
-export function Episodes({ id }: { id: string }) {
-  const { api } = useSession();
-  const result = useQuery({
-    queryKey: ["episodes", id],
-    queryFn: ({ signal }) => api.discovery.listEpisodes({ parentId: id }, { signal }),
-  });
-  if (result.isPending) return <Skeleton height="5rem" />;
-  if (!result.data)
-    return (
-      <RequestError
-        title="Can’t load episodes"
-        pending={result.isFetching}
-        retry={result.refetch}
-      />
-    );
-  const episodes = ordered(result.data.episodes);
-  if (!episodes.length) return <p role="status">No episodes listed yet.</p>;
-  return (
-    <ol className={styles.episodes}>
-      {episodes.map(({ title, position }) => {
-        const detail = [title.releases?.aired, facts(title).runtime].filter(Boolean).join(" · ");
-        return (
-          <li key={title.id} className={styles.row}>
-            <span className={styles.number}>
-              {position != null && String(position).padStart(2, "0")}
-            </span>
-            <a href={`/title/${title.id}`} className={styles.info}>
-              <strong>{title.displayTitle}</strong>
-              {detail && <div className={styles.detail}>{detail}</div>}
-            </a>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
 export function Series({ id }: { id: string }) {
-  const { api } = useSession();
+  const { api, administrator, downloadsConfigured } = useSession();
+  const { choosing, setChoosing, change, busy, ready, error } = useTitleRequests();
+  const [picks, setPicks] = useState<Picks>(new Map());
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (choosing) {
+      section.current?.focus({ preventScroll: true });
+      section.current?.scrollIntoView({ block: "start" });
+    } else setPicks(new Map());
+  }, [choosing]);
   const result = useQuery({
     queryKey: ["seasons", id],
     queryFn: ({ signal }) => api.discovery.listSeasons({ seriesId: id }, { signal }),
@@ -63,20 +48,112 @@ export function Series({ id }: { id: string }) {
     );
 
   const seasons = ordered(result.data.seasons);
-  const first =
-    seasons.find(({ title, position }) => title.kind !== TitleKind.SPECIALS && position !== 0) ??
-    seasons[0];
-  if (!first) return <Episodes id={id} />;
-  return (
-    <div className={styles.seasons}>
-      <Accordion
-        defaultValue={[first.id]}
-        items={seasons.map(({ title, id }) => ({
-          value: id,
-          label: <span className={styles.summary}>{title.displayTitle}</span>,
-          content: <Episodes id={id} />,
-        }))}
+  const special = ({ title, position }: (typeof seasons)[number]) =>
+    title.kind === TitleKind.SPECIALS || position === 0;
+  seasons.sort((a, b) => Number(special(a)) - Number(special(b)));
+  const first = seasons[0];
+  const whole = picks.get(id) === "all";
+  const ids = targets(picks);
+  const seasonIds = seasons.map((season) => season.id);
+  const expanded = expandSeries(picks, id, seasonIds);
+  function accepted(target: string) {
+    setPicks((current) => remaining(current, target));
+  }
+
+  function episodes(parent: string) {
+    return (
+      <EpisodeChoices
+        id={parent}
+        picked={whole ? "all" : picks.get(parent)}
+        disabled={busy}
+        onPick={(available, episode, checked) =>
+          setPicks((current) =>
+            toggleEpisode(
+              expandSeries(current, id, seasonIds),
+              parent,
+              available,
+              episode,
+              checked,
+            ),
+          )
+        }
       />
-    </div>
+    );
+  }
+  return (
+    <section ref={section} tabIndex={-1} aria-label="Series episodes" className={styles.seasons}>
+      <h2>{choosing ? "Choose what to download" : first ? "Seasons" : "Episodes"}</h2>
+      {choosing && (
+        <div className={styles.picker}>
+          <div>
+            <Checkbox
+              label="Whole series"
+              checked={whole}
+              disabled={busy}
+              onCheckedChange={(checked) => setPicks(toggleGroup(new Map(), id, checked))}
+            />
+          </div>
+          <span className={styles.detail}>Whole seasons and series include future episodes.</span>
+        </div>
+      )}
+      {first ? (
+        <Accordion
+          defaultValue={[first.id]}
+          items={seasons.map(({ title, id }) => {
+            const picked = picks.get(id);
+            return {
+              value: id,
+              before: choosing && (
+                <div className={styles.check}>
+                  <Checkbox
+                    hideLabel
+                    label={`Select ${title.displayTitle}`}
+                    checked={whole || picked === "all"}
+                    indeterminate={!whole && picked instanceof Set}
+                    disabled={busy}
+                    onCheckedChange={(checked) => setPicks(toggleGroup(expanded, id, checked))}
+                  />
+                </div>
+              ),
+              label: (
+                <span className={styles.summary}>
+                  {title.displayTitle}
+                  {picked instanceof Set && !whole && <small>{picked.size} selected</small>}
+                </span>
+              ),
+              content: episodes(id),
+            };
+          })}
+        />
+      ) : (
+        episodes(id)
+      )}
+      {choosing && (
+        <div className={styles.confirm}>
+          <span role="status">{summary(picks, id)}</span>
+          {downloadsConfigured ? (
+            <Button
+              disabled={!ready || !ids.length}
+              pending={busy}
+              onClick={() =>
+                change(
+                  { kind: "batch", ids, onAccepted: accepted },
+                  { onSuccess: () => setChoosing(false) },
+                )
+              }
+            >
+              Download selected
+            </Button>
+          ) : administrator ? (
+            <a href="/settings?tab=connections">Connect a download client</a>
+          ) : (
+            <span>Downloads aren’t configured.</span>
+          )}
+          {error && (
+            <span role="alert">Couldn’t finish. The remaining items are still selected.</span>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
