@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package crabber.v1;
 
+import "crabber/v1/discovery.proto";
 import "crabber/v1/setup.proto";
 
 // Shared across all signed-in users.
@@ -10,6 +11,8 @@ service SelectionService {
   rpc GetRequestDefaults(GetRequestDefaultsRequest) returns (GetRequestDefaultsResponse);
   // List shared requests, including pending searches and ongoing collections.
   rpc ListSelections(ListSelectionsRequest) returns (ListSelectionsResponse);
+  // Browse the shared selection grouped by movie or series before pagination.
+  rpc ListLibrary(ListLibraryRequest) returns (ListLibraryResponse);
   // Select a title or the known members of a collection. Safe to repeat.
   rpc Download(DownloadRequest) returns (DownloadResponse);
   // Inspect wanted units, requester and whole-job removal scope.
@@ -160,3 +163,21 @@ message NarrowSelectionRequest {
 }
 
 message NarrowSelectionResponse {}
+
+message ListLibraryRequest {
+  string after_id = 1;
+  // Unspecified includes all general titles.
+  TitleKind kind = 2;
+}
+
+message ListLibraryResponse {
+  repeated LibraryEntry entries = 1;
+  optional string next_after_id = 2;
+}
+
+message LibraryEntry {
+  Title title = 1;
+  repeated string media_ids = 2;
+  uint32 in_jellyfin = 3;
+  bool following = 4;
+}

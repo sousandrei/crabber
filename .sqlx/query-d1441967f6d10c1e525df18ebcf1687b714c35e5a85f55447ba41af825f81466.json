@@ -1,0 +1,104 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            WITH roots AS (\n                SELECT a.title_id AS unit, coalesce(min(series.id),a.title_id) AS root\n                FROM acquisition_titles a\n                JOIN titles t ON t.id=a.title_id AND t.audience='general'\n                LEFT JOIN memberships m ON m.member_id=t.id AND t.kind IN ('episode','special')\n                LEFT JOIN titles parent ON parent.id=m.parent_id AND parent.audience='general'\n                LEFT JOIN memberships season ON season.member_id=parent.id AND parent.kind IN ('season','specials')\n                LEFT JOIN titles series ON series.id=coalesce(season.parent_id,parent.id)\n                    AND series.kind='series' AND series.audience='general'\n                GROUP BY a.title_id\n                UNION ALL\n                SELECT NULL,series_id FROM collection_selections\n            )\n            SELECT t.id AS \"id!: String\",t.kind AS \"kind!: String\",coalesce(nullif(m.original_title,''),m.title) AS \"name!: String\",\n                m.year AS \"year?: i64\",m.rating AS \"rating?: f64\",m.poster IS NOT NULL AS \"poster!: bool\",\n                m.background IS NOT NULL AS \"background!: bool\",\n                max(r.unit IS NULL) AS \"following!: bool\",count(j.item_id) AS \"available!: i64\",\n                json_group_array(r.unit) FILTER (WHERE r.unit IS NOT NULL) AS \"units!: String\"\n            FROM roots r JOIN titles t ON t.id=r.root JOIN title_metadata m ON m.title_id=t.id\n            LEFT JOIN jellyfin_items j ON j.title_id=r.unit\n            WHERE t.audience='general' AND t.id>?1 AND (?2='' OR t.kind=?2)\n            GROUP BY t.id ORDER BY t.id LIMIT 49",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "titles",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "kind!: String",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "titles",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "name!: String",
+        "ordinal": 2,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "year?: i64",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "year"
+          }
+        }
+      },
+      {
+        "name": "rating?: f64",
+        "ordinal": 4,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "rating"
+          }
+        }
+      },
+      {
+        "name": "poster!: bool",
+        "ordinal": 5,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "background!: bool",
+        "ordinal": 6,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "following!: bool",
+        "ordinal": 7,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "available!: i64",
+        "ordinal": 8,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "units!: String",
+        "ordinal": 9,
+        "type_info": "Null",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      true,
+      true,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "d1441967f6d10c1e525df18ebcf1687b714c35e5a85f55447ba41af825f81466"
+}

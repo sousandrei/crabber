@@ -67,6 +67,62 @@ impl SelectionService for Service {
         })
     }
 
+    async fn list_library<'a>(
+        &'a self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, api::ListLibraryRequest>,
+    ) -> ServiceResult<impl Encodable<api::ListLibraryResponse> + Send + use<'a>> {
+        use api::TitleKind;
+        identity(&ctx)?;
+        let filter = match request.kind.as_known() {
+            Some(TitleKind::Unspecified) => "",
+            Some(TitleKind::Movie) => "movie",
+            Some(TitleKind::Series) => "series",
+            _ => return Err(ConnectError::invalid_argument("Expected movies or series")),
+        };
+
+        let mut rows = database(&ctx)?
+            .library_page(request.after_id, filter)
+            .await
+            .map_err(storage)?;
+        let more = rows.len() > 48;
+        rows.truncate(48);
+        let next_after_id = rows.last().filter(|_| more).map(|row| row.id.clone());
+
+        let mut entries = Vec::with_capacity(rows.len());
+        for row in rows {
+            let kind = match row.kind.as_str() {
+                "movie" => TitleKind::Movie,
+                "series" => TitleKind::Series,
+                "episode" => TitleKind::Episode,
+                "special" => TitleKind::Special,
+                _ => TitleKind::Unspecified,
+            };
+            let title = api::Title {
+                id: Some(row.id),
+                kind: kind.into(),
+                display_title: row.name,
+                year: row.year.and_then(|y| y.try_into().ok()),
+                rating: row.rating,
+                has_poster: row.poster,
+                has_background: row.background,
+                ..Default::default()
+            };
+            entries.push(api::LibraryEntry {
+                title: title.into(),
+                media_ids: serde_json::from_str(&row.units).map_err(storage)?,
+                in_jellyfin: row.available.try_into().map_err(storage)?,
+                following: row.following,
+                ..Default::default()
+            });
+        }
+        Response::ok(api::ListLibraryResponse {
+            entries,
+            next_after_id,
+            ..Default::default()
+        })
+    }
+
     async fn list_selections<'a>(
         &'a self,
         ctx: RequestContext,

@@ -114,6 +114,19 @@ pub(super) async fn download(
     }
     assert_eq!(seen.len(), ids.len() + 1);
 
+    // The raw selection spans multiple pages but belongs to one series.
+    let library = rpc
+        .list_library(api::ListLibraryRequest::default())
+        .await?
+        .view()
+        .to_owned_message()?;
+    assert_eq!(library.entries.len(), 1);
+    let entry = &library.entries[0];
+    assert!(entry.following);
+    assert_eq!(entry.media_ids.len(), ids.len());
+    assert_eq!(entry.title.kind.as_known(), Some(api::TitleKind::Series));
+    assert_ne!(entry.title.id.as_ref(), Some(&id));
+
     let duplicate = rpc.download(request.clone()).await?;
     assert_eq!(duplicate.view().acquisition_ids.len(), 0);
     let selection = rpc
