@@ -102,7 +102,19 @@ impl Storage {
             .strip_prefix(&format!("{}/", self.remote))
             .ok_or(Error::Unsafe)?
             .trim_end_matches('/');
-        let mut pending = vec![relative.to_owned()];
+        // History can point straight to the renamed file. Check its siblings
+        // before treating that file as the sole video in the submission.
+        let root = if relative.split_once('/').is_some_and(|(folder, file)| {
+            folder == name && file.rsplit_once('.').is_some_and(|(stem, _)| stem == name)
+        }) {
+            if !checked(&self.path(name, relative)?)?.is_file() {
+                return Err(Error::Unsafe);
+            }
+            name
+        } else {
+            relative
+        };
+        let mut pending = vec![root.to_owned()];
         let mut files = Vec::new();
         while let Some(rel) = pending.pop() {
             let path = self.path(name, &rel)?;
@@ -140,8 +152,7 @@ impl Storage {
         } else {
             return Err(Error::Unsafe);
         };
-        let indices = match_files(files.iter().map(|(p, n)| (p.as_str(), *n)), &wanted)
-            .map_err(|_| Error::Coverage)?;
+        let indices = match_outputs(name, &files, &wanted)?;
         for (index, title) in indices.into_iter().zip(titles) {
             let rel = &files[index].0;
             title.stamp = Some(stamp(&self.local, &self.path(name, rel)?)?);
@@ -217,4 +228,42 @@ impl Storage {
         }
         Ok(())
     }
+}
+
+fn match_outputs(
+    name: &str,
+    files: &[(String, u64)],
+    wanted: &Wanted<'_>,
+) -> Result<Vec<usize>, Error> {
+    // SABnzbd may rename an obfuscated video to the exact submission name.
+    // The generated name carries no independent evidence of episode coverage.
+    let paths = files.iter().map(|(path, size)| {
+        let local = path.split_once('/').map_or(path.as_str(), |(_, p)| p);
+        (local, *size)
+    });
+    let mut renamed = None;
+    let mut count = 0;
+    for (index, (path, size)) in paths.clone().enumerate() {
+        let is_job_name = path.rsplit_once('.').is_some_and(|(stem, _)| stem == name);
+        let candidate = if is_job_name {
+            &path[name.len()..]
+        } else {
+            path
+        };
+        if crate::torrents::video(candidate, size).is_some() {
+            count += 1;
+            if is_job_name {
+                renamed = Some(index);
+            }
+        }
+    }
+
+    if let Some(index) = renamed {
+        if count != 1 || matches!(wanted, Wanted::Episodes(items) if items.len() != 1) {
+            return Err(Error::Coverage);
+        }
+        return Ok(vec![index]);
+    }
+
+    match_files(paths, wanted).map_err(|_| Error::Coverage)
 }

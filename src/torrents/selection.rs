@@ -26,7 +26,7 @@ fn episode(name: &str) -> Option<Episode> {
     })
 }
 
-fn video(path: &str, length: u64) -> Option<&str> {
+pub(crate) fn video(path: &str, length: u64) -> Option<&str> {
     if length == 0
         || path.split(|c: char| !c.is_alphanumeric()).any(|part| {
             matches!(

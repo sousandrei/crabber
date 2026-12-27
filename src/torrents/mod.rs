@@ -4,7 +4,7 @@ mod progress;
 pub use progress::{Snapshot, View, Viewer};
 mod selection;
 pub(crate) use progress::{Download, Progress};
-pub(crate) use selection::match_files;
+pub(crate) use selection::{match_files, video};
 mod settings;
 pub use ownership::Manager;
 pub(crate) use settings::Settings;

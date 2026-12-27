@@ -71,6 +71,22 @@ impl Manager {
     async fn check_finished(&self, job: &Job, titles: Vec<Title>) -> Result<(), Error> {
         // Completion and the last progress report can straddle a crash.
         self.db.progress_bytes(&job.id, 0).await?;
+        if job.state == "Unverified"
+            && let Some(remote) = job.client_id.as_deref()
+        {
+            let name = format!("crabber-{}", job.id);
+            if let Observation::History(slot, _) =
+                self.client.observe(Some(remote), &name, None).await?
+                && slot.status == "Completed"
+            {
+                match self.verify(job, &name, &slot).await {
+                    Ok(()) => return self.record(job, &titles, &slot, "Completed").await,
+                    Err(Error::Coverage) => {}
+                    Err(error) => return Err(error),
+                }
+            }
+        }
+
         if job.state != "Completed" {
             self.feed
                 .publish(&job.id, &titles, Some(progress::status(&job.state, None)));

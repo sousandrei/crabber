@@ -51,6 +51,50 @@ fn selection(id: MediaId) -> Title {
 }
 
 #[test]
+fn sab_renamed_video_requires_one_unambiguous_output_and_one_title() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let storage = Storage::new(&Settings {
+        complete: dir.path().into(),
+        remote: Some("/complete".into()),
+        url: String::new(),
+        key: String::new(),
+    })?;
+    let name = "crabber-01a2b95b-63f4-759f-baf7-f4e9dcbba070";
+    let reported = format!("/complete/{name}");
+    let folder = dir.path().join(name);
+    std::fs::create_dir(&folder)?;
+    let video = folder.join(format!("{name}.mkv"));
+    std::fs::write(&video, b"video")?;
+    std::fs::write(folder.join(format!("{name}.nfo")), b"metadata")?;
+    let mut titles = [
+        selection(MediaId::generate()),
+        selection(MediaId::generate()),
+    ];
+    titles[1].episode = Some(2);
+    assert!(matches!(
+        storage.verify(name, &reported, &mut titles),
+        Err(Error::Coverage)
+    ));
+
+    let reported = format!("{reported}/{name}.mkv");
+    storage.verify(name, &reported, &mut titles[..1])?;
+    assert!(!storage.missing(name, &titles[..1])?);
+    let other = folder.join("Other.S01E02.mkv");
+    std::fs::write(&other, b"other")?;
+    assert!(matches!(
+        storage.verify(name, &reported, &mut titles[..1]),
+        Err(Error::Coverage)
+    ));
+    std::fs::remove_file(video)?;
+    let reported = format!("/complete/{name}");
+    assert!(matches!(
+        storage.verify(name, &reported, &mut titles[..1]),
+        Err(Error::Coverage)
+    ));
+    Ok(())
+}
+
+#[test]
 fn verify_remote_paths_and_preserve_unowned_or_replaced_files() -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
     let pack = dir.path().join("crabber-abc");
