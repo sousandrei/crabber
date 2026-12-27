@@ -18,6 +18,9 @@ pub(crate) struct ActivityUnit {
     pub incomplete: bool,
     pub submitted: bool,
     pub history: Option<String>,
+    pub completed_at: Option<i64>,
+    pub completed_download_id: Option<String>,
+    pub completed_client: Option<String>,
 }
 
 impl Database {
@@ -55,6 +58,10 @@ impl Database {
                 u.item_id IS NOT NULL AS "available!: bool",
                 coalesce(json_extract(a.progress,'$.incomplete_search'),0) AS "incomplete!: bool",
                 u.submitted AS "submitted!: bool",
+                r.completed_at AS "completed_at?: i64",
+                coalesce(r.torrent_id,r.nzb_id) AS "completed_download_id?: String",
+                CASE WHEN r.torrent_id IS NOT NULL THEN 'qBittorrent'
+                     WHEN r.nzb_id IS NOT NULL THEN 'SABnzbd' END AS "completed_client?: String",
                 CASE WHEN json_array_length(a.progress,'$.failed') > 0
                     AND row_number() OVER (PARTITION BY a.id ORDER BY u.title_id)=1
                     THEN a.progress END AS "history?: String"
@@ -62,6 +69,7 @@ impl Database {
             JOIN title_metadata m ON m.title_id=u.title_id
             JOIN title_metadata t ON t.title_id=coalesce(u.series,u.title_id)
             JOIN titles root ON root.id=t.title_id
+            LEFT JOIN retention_units r ON r.title_id=u.title_id
             LEFT JOIN scheduled_jobs job ON job.kind='acquisition' AND job.scope=u.acquisition_id
             WHERE u.path=1 ORDER BY u.acquisition_id,u.season,u.episode,u.title_id
         "#).fetch_all(&self.pool).await

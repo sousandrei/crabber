@@ -114,6 +114,9 @@ impl SelectionService for Service {
                     in_jellyfin: row.available,
                     incomplete_search: row.incomplete,
                     submitted: row.submitted,
+                    completed_at: row.completed_at,
+                    completed_download_id: row.completed_download_id,
+                    completed_client: row.completed_client,
                     ..Default::default()
                 }
             })
