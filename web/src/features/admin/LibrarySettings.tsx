@@ -78,7 +78,14 @@ export function LibrarySettings({
         <div className={styles.row}>
           <div>
             <h3>Keep downloads</h3>
-            <p aria-live="polite">{policy.description}</p>
+            <div className={styles.policyCopy}>
+              <p aria-live="polite">{policy.description}</p>
+              {policies.map((option) => (
+                <p key={option.value} aria-hidden="true">
+                  {option.description}
+                </p>
+              ))}
+            </div>
             <Source source={managed.retention} />
           </div>
           <Select

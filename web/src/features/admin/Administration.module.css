@@ -61,6 +61,16 @@
 .row p {
   max-width: 45ch;
 }
+/* Size the row to the longest translation at the current width and font size. */
+.policyCopy {
+  display: grid;
+}
+.policyCopy p {
+  grid-area: 1 / 1;
+}
+.policyCopy [aria-hidden] {
+  visibility: hidden;
+}
 .entry {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   padding-block: 18px;
