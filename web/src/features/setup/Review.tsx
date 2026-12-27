@@ -80,16 +80,20 @@ export function Review({
         )}
         <div>
           <span>Downloads</span>
-          <span>{clients.join(", ")}</span>
+          <span>{clients.join(", ") || "Not connected"}</span>
         </div>
-        <div>
-          <span>Indexers</span>
-          <span>{ids.join(", ")}</span>
-        </div>
-        <div>
-          <span>Quality</span>
-          <span>1080p · Original audio</span>
-        </div>
+        {clients.length > 0 && (
+          <>
+            <div>
+              <span>Indexers</span>
+              <span>{ids.join(", ")}</span>
+            </div>
+            <div>
+              <span>Quality</span>
+              <span>1080p · Original audio</span>
+            </div>
+          </>
+        )}
         <div>
           <span>Retention</span>
           <span>{policy.label}</span>

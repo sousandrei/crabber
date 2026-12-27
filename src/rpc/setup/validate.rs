@@ -113,9 +113,6 @@ pub(super) async fn validate(
 ) -> Result<(bool, bool), ConnectError> {
     let torrents = settings.qbittorrent.is_some();
     let usenet = settings.sabnzbd.is_some();
-    if !torrents && !usenet {
-        return Err(invalid("Configure qBittorrent or SABnzbd"));
-    }
     if settings
         .indexers
         .media

@@ -13,7 +13,7 @@ export function plan(settings: Deployment, setup: Clients, draft: Draft) {
   const usenet = setup.usenet || !!draft.sabnzbd;
   const root = (draft.media ?? settings.media)?.trim();
   const storage = !!root || (setup.usenet && !torrent && !draft.jellyfinMedia);
-  const clients = (torrent || usenet) && (!torrent || !!root);
+  const clients = torrent || usenet;
 
   const sources = new Map(Object.entries(settings.sourceKinds));
   for (const id of draft.removeSources ?? []) sources.delete(id);
@@ -33,4 +33,15 @@ export function startStep(settings: Deployment, setup: Clients) {
   if (!storage) return 2;
   if (!clients) return 3;
   return missing.length ? 4 : 5;
+}
+
+export function reviewDraft(draft: Draft, clients: boolean): Draft {
+  if (clients) return draft;
+
+  // Going back and removing the last client also skips its source edits.
+  const next = { ...draft };
+  delete next.sources;
+  delete next.removeSources;
+  delete next.flaresolverrUrl;
+  return next;
 }

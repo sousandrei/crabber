@@ -3,11 +3,13 @@ import styles from "./Setup.module.css";
 
 export function SetupPage({
   step,
+  total = 6,
   title,
   description,
   children,
 }: {
   step: number;
+  total?: number;
   title: string;
   description: string;
   children: ReactNode;
@@ -26,7 +28,8 @@ export function SetupPage({
           Crabber
         </div>
         <div className={styles.steps}>
-          Step {step} of 6<progress aria-label="Setup progress" max={6} value={step} />
+          Step {step} of {total}
+          <progress aria-label="Setup progress" max={total} value={step} />
         </div>
         <div key={step} className={styles.content}>
           <h1 id="setup-title" tabIndex={-1}>

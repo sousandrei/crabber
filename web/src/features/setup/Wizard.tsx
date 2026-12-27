@@ -12,7 +12,7 @@ import layout from "../admin/Administration.module.css";
 import { Clients, Sources } from "../admin/Connections";
 import { LibrarySettings, type PolicyDraft } from "../admin/LibrarySettings";
 import type { Draft } from "../admin/SaveSettings";
-import { plan, startStep } from "./plan";
+import { plan, reviewDraft, startStep } from "./plan";
 import { Review } from "./Review";
 import styles from "./Setup.module.css";
 import { SetupPage } from "./SetupPage";
@@ -61,17 +61,21 @@ function Steps({ settings, setup }: { settings: GetSettingsResponse; setup: GetS
     step === 2
       ? storage
       : step === 3
-        ? clients
+        ? storage
         : step === 4
           ? !missing.length && !needsSolver
           : true;
-  const combined = useMemo(() => ({ ...draft, ...policy }), [draft, policy]);
+  const combined = useMemo(
+    () => ({ ...reviewDraft(draft, clients), ...policy }),
+    [draft, policy, clients],
+  );
+  const skipped = !clients && step > 3;
 
   const pages = [
     ["Media storage", "Choose a folder Crabber can write to and Jellyfin can read."],
     [
       "Download clients",
-      "Connect one or both services. You can add another later in Administration.",
+      "Connect a service to download media, or skip this step and add one later in Administration.",
     ],
     [
       "Find releases",
@@ -85,7 +89,9 @@ function Steps({ settings, setup }: { settings: GetSettingsResponse; setup: GetS
     ],
     [
       "Library preferences",
-      "Downloads start at 1080p with original audio. You can change these choices for each title.",
+      clients
+        ? "Downloads start at 1080p with original audio. You can change these choices for each title."
+        : "Choose how long to keep future downloads. You can change this later.",
     ],
     ["Review setup", "Check the settings for your shared library before opening Discover."],
   ] as const;
@@ -100,7 +106,12 @@ function Steps({ settings, setup }: { settings: GetSettingsResponse; setup: GetS
   }
 
   return (
-    <SetupPage step={step} title={title} description={description}>
+    <SetupPage
+      step={skipped ? step - 1 : step}
+      total={skipped ? 5 : 6}
+      title={title}
+      description={description}
+    >
       {step === 2 && <Storage {...props} />}
       {step === 3 && (
         <section className={layout.section}>
@@ -136,12 +147,12 @@ function Steps({ settings, setup }: { settings: GetSettingsResponse; setup: GetS
               Sign out
             </Button>
           ) : (
-            <Button variant="ghost" onClick={() => go(step - 1)}>
+            <Button variant="ghost" onClick={() => go(step === 5 && !clients ? 3 : step - 1)}>
               Back
             </Button>
           )}
-          <Button disabled={!valid} onClick={() => go(step + 1)}>
-            {step === 5 ? "Review setup" : "Continue"}
+          <Button disabled={!valid} onClick={() => go(step === 3 && !clients ? 5 : step + 1)}>
+            {step === 5 ? "Review setup" : step === 3 && !clients ? "Skip for now" : "Continue"}
             <ArrowRight aria-hidden />
           </Button>
         </div>
