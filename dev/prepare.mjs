@@ -13,10 +13,6 @@ function prepareMedia() {
   }
 }
 
-function admin() {
-  return { username: "admin", password: randomBytes(18).toString("base64url") };
-}
-
 function prepareTorrent(password) {
   const config = "/torrent/qBittorrent/qBittorrent.conf";
   if (existsSync(config)) return;
@@ -44,6 +40,9 @@ Password_PBKDF2="@ByteArray(${credentials})"
 }
 
 prepareMedia();
-const accounts = loadAccounts() ?? { jellyfin: admin(), qbittorrent: admin() };
+const accounts = loadAccounts() ?? {
+  jellyfin: { username: "admin", password: "crabber123" },
+  qbittorrent: { username: "admin", password: randomBytes(18).toString("base64url") },
+};
 saveAccounts(accounts);
 prepareTorrent(accounts.qbittorrent.password);
