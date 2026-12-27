@@ -6,11 +6,13 @@ import { Loading, RequestError } from "../../components/RequestState";
 import { Operations } from "../capacity/Capacity";
 import { CatalogArtwork } from "../media/CatalogArtwork";
 import { DownloadItem } from "./DownloadItem";
+import { RecentActivity } from "./RecentActivity";
 import { ReleaseHistory } from "./ReleaseHistory";
-import styles from "./ReleaseHistory.module.css";
+import { recentDownloads } from "./recent";
 import { activityRows, groupHistory } from "./rows";
 import { useActivity } from "./useActivity";
 import { DownloadContext } from "./useDownloads";
+import { useRecent } from "./useRecent";
 
 export function Activity() {
   return (
@@ -25,6 +27,7 @@ function Queue() {
   const { downloadsConfigured } = useSession();
   const { snapshot, failed, retry } = useContext(DownloadContext);
   const activity = useActivity();
+  const { dismiss, dismissed, now } = useRecent(activity.data?.units ?? []);
 
   if (!downloadsConfigured)
     return (
@@ -48,13 +51,20 @@ function Queue() {
 
   const rows = activityRows(activity.data.units, snapshot.downloads, snapshot.unavailable);
   const { active, completed } = groupHistory(activity.data.units, activity.data.replacements, rows);
+  const recent = recentDownloads(
+    activity.data.units,
+    snapshot.downloads,
+    rows,
+    completed,
+    now,
+  ).filter((entry) => !dismissed[entry.key]);
   return (
     <>
       {snapshot.clientDiskFull && (
         <p role="alert">The download folder is full. Free up space to continue.</p>
       )}
       {snapshot.unavailable && <p role="status">A download client is unavailable.</p>}
-      {!rows.length && !completed.length && !snapshot.unavailable && !snapshot.clientDiskFull && (
+      {!rows.length && !recent.length && !snapshot.unavailable && !snapshot.clientDiskFull && (
         <ContentState
           icon={DownloadIcon}
           title="No active downloads"
@@ -76,14 +86,7 @@ function Queue() {
           );
         })}
       </div>
-      {completed.length > 0 && (
-        <section className={styles.completed}>
-          <h2>Ready in Jellyfin</h2>
-          {completed.map((group) => (
-            <ReleaseHistory key={group.history.acquisitionId} {...group} completed />
-          ))}
-        </section>
-      )}
+      <RecentActivity entries={recent} dismiss={dismiss} />
     </>
   );
 }

@@ -2,7 +2,6 @@ import type { ActivityUnit, ReplacementHistory } from "../../api/generated/crabb
 import { Disclosure } from "../../components/Expansion/Disclosure";
 import { bytes } from "../capacity/sizes";
 import styles from "./ReleaseHistory.module.css";
-import { episodes } from "./rows";
 
 function explanation(reason?: string) {
   switch (reason) {
@@ -43,8 +42,6 @@ export function ReleaseHistory({
       ? "Trying another copy"
       : "Looking for another copy";
   const label = [
-    completed && unit.title?.displayTitle,
-    completed && episodes(units),
     status,
     completed ? previous : `${count} earlier ${count === 1 ? "copy" : "copies"}`,
   ]

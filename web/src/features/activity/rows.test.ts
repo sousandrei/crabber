@@ -6,6 +6,7 @@ import {
   ActivityUnitSchema,
   ReplacementHistorySchema,
 } from "../../api/generated/crabber/v1/selection_pb";
+import { recentDownloads } from "./recent";
 import { activityRows, groupHistory } from "./rows";
 
 function episode(n: number) {
@@ -97,4 +98,36 @@ it("keeps a shared replacement history on one row until every episode reaches Je
   expect(groupHistory(units, [history], []).completed).toHaveLength(0);
   const completed = units.map((unit) => ({ ...unit, inJellyfin: true }));
   expect(groupHistory(completed, [history], []).completed).toEqual([{ history, units: completed }]);
+});
+
+it("shows first-try packs once, until six hours after completion, without hiding active work", () => {
+  const units = [episode(1), episode(2)].map((unit) => ({
+    ...unit,
+    completedDownloadId: "pack",
+    completedClient: "SABnzbd",
+    completedAt: 100n,
+    inJellyfin: true,
+  }));
+  const until = 100000 + 6 * 3600000;
+  const recent = recentDownloads(units, [], [], [], until - 1);
+  expect(recent).toHaveLength(1);
+  expect(recent[0]?.units).toHaveLength(2);
+  expect(recentDownloads(units, [], [], [], until)).toHaveLength(0);
+  const processing = create(DownloadSchema, {
+    id: "pack",
+    mediaIds: ["1", "2"],
+    progress: { fraction: 1, state: "Extracting" },
+  });
+  expect(
+    recentDownloads(units, [], activityRows(units, [processing], false), [], until - 1),
+  ).toHaveLength(0);
+  expect(
+    recentDownloads(
+      units.map((unit, i) => ({ ...unit, inJellyfin: i === 0 })),
+      [],
+      [],
+      [],
+      until - 1,
+    ),
+  ).toHaveLength(0);
 });
