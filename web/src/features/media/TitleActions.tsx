@@ -12,6 +12,7 @@ import { audioChoices } from "./options/preferences";
 import { useTitleRequests } from "./options/Requests";
 import { Removal } from "./seasons/Removal";
 import styles from "./TitleActions.module.css";
+import { usePlayback } from "./usePlayback";
 
 type Props = { id: string; name: string; kind: TitleKind; watch?: string };
 
@@ -46,17 +47,13 @@ function Primary({ id, kind }: Props) {
         onClick={() => setChoosing(!choosing)}
       >
         {!choosing && <Download aria-hidden />}
-        {choosing
-          ? "Close selection"
-          : selection?.selected.length
-            ? "Manage downloads"
-            : "Download"}
+        {choosing ? "Close selection" : selection?.selected.length ? "Choose episodes" : "Download"}
       </Button>
     );
   if (item?.downloadId || transfer)
     return (
       <a className={styles.setup} href="/activity">
-        {finished(transfer?.progress) ? "Downloaded" : "View progress"}
+        {finished(transfer?.progress) ? "Waiting for Jellyfin" : "View progress"}
         {transfer?.progress &&
           !finished(transfer.progress) &&
           ` · ${Math.floor(transfer.progress.fraction * 100)}%`}
@@ -111,12 +108,18 @@ export function TitleActions(props: Props) {
     removal,
     review,
   } = useTitleRequests();
-  const { watch, name, id } = props;
+  const { name, id } = props;
   const { snapshot } = useContext(DownloadContext);
   const managed = selection?.selected.find((row) => row.mediaId === id && row.downloadId);
   const transfer = snapshot?.downloads.find((job) => job.id === managed?.downloadId);
   const cancelling =
     !!transfer && !finished(transfer.progress) && managed?.affectedMediaIds.length === 1;
+  const ids = new Set(selection?.selected.map((row) => row.mediaId));
+  const downloaded =
+    snapshot?.downloads.some(
+      (job) => finished(job.progress) && job.mediaIds.some((key) => ids.has(key)),
+    ) ?? false;
+  const { url: watch, label } = usePlayback(id, props.watch, downloaded);
   const canWatch = watch && /^https?:\/\//i.test(watch);
   const retention =
     administrator &&
@@ -129,7 +132,12 @@ export function TitleActions(props: Props) {
         {canWatch && (
           <a href={watch} className={styles.watch}>
             <Play size={18} fill="currentColor" aria-hidden />
-            Watch on Jellyfin
+            {label}
+          </a>
+        )}
+        {downloaded && !canWatch && props.kind === TitleKind.SERIES && (
+          <a className={styles.setup} href="/activity">
+            Waiting for Jellyfin
           </a>
         )}
         {(!canWatch || props.kind === TitleKind.SERIES) && <Primary {...props} />}

@@ -27,7 +27,7 @@ export function DraftBar({ id, missing, picks, setPicks, removals, setRemovals }
     missing
       ? `${missing.length} missing episode${missing.length === 1 ? "" : "s"} to download`
       : ids.length && `${summary(picks, id)} to download`,
-    retained.length && `${retained.length} to request again`,
+    retained.length && `${retained.length} to download again`,
     count && `${count} episode${count === 1 ? "" : "s"} to remove`,
   ]
     .filter(Boolean)
@@ -50,13 +50,15 @@ export function DraftBar({ id, missing, picks, setPicks, removals, setRemovals }
     <>
       <div className={styles.confirm}>
         <div role="status" className={styles.changes}>
-          <span>{busy ? "Applying changes…" : status || "No changes"}</span>
+          <span>{busy ? "Updating episodes…" : status || "No changes"}</span>
           {!busy && status && <FreeSpace />}
           {!busy && missing && (
             <small>Existing episodes stay available until a replacement pack is verified.</small>
           )}
           {!busy && retained.length > 0 && (
-            <small>The pack will be removed and the selected episodes requested again.</small>
+            <small>
+              Crabber will delete the whole pack, then download only the episodes you selected.
+            </small>
           )}
           {!busy && !retained.length && shared && (
             <small>Episodes in the same pack or request are removed together.</small>
@@ -71,7 +73,7 @@ export function DraftBar({ id, missing, picks, setPicks, removals, setRemovals }
             pending={busy}
             onClick={() => (count ? setReviewing(true) : apply())}
           >
-            Apply changes
+            {count ? "Review removals" : "Download selection"}
           </Button>
         </div>
         {error && (

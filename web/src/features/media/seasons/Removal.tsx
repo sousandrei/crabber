@@ -139,7 +139,7 @@ export function Removal({
     <AlertDialog
       title={
         mixed
-          ? "Apply changes?"
+          ? "Change which episodes you keep?"
           : multiple
             ? "Remove selected episodes?"
             : !hasDownload
@@ -153,7 +153,9 @@ export function Removal({
       description={description}
       confirmLabel={
         mixed
-          ? "Confirm changes"
+          ? hasDownload
+            ? "Delete and download"
+            : "Update requests"
           : multiple
             ? "Remove episodes"
             : !hasDownload

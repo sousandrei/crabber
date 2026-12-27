@@ -77,7 +77,7 @@ export function Series({ id }: { id: string }) {
   seasons.sort((a, b) => Number(special(a)) - Number(special(b)));
   const first = seasons[0];
 
-  const heading = managing ? "Manage downloads" : "Choose what to download";
+  const heading = managing ? "Choose episodes to keep" : "Choose what to download";
   const whole = picks.get(id) === "all";
   const ids = targets(picks);
   const seasonIds = seasons.map((season) => season.id);
