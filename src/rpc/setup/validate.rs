@@ -88,6 +88,22 @@ async fn writable(path: &Path) -> Result<(), ConnectError> {
     .ok_or_else(|| invalid("Choose a writable absolute media folder with free space"))
 }
 
+async fn check_links(from: &Path, to: &Path, message: &'static str) -> Result<(), ConnectError> {
+    let source = from.to_owned();
+    let target = to.to_owned();
+    tokio::task::spawn_blocking(move || {
+        // Use private scratch paths on the actual mounts. No media files are opened.
+        let probe = tempfile::NamedTempFile::new_in(source)?.into_temp_path();
+        let directory = tempfile::tempdir_in(target)?;
+        std::fs::hard_link(&probe, directory.path().join("probe"))?;
+        directory.close()?;
+        probe.close()
+    })
+    .await
+    .map_err(|_| invalid(message))?
+    .map_err(|_| invalid(message))
+}
+
 pub(super) async fn validate(
     db: &Database,
     login: &jellyfin::Login,
@@ -143,6 +159,13 @@ pub(super) async fn validate(
     }
 
     if let Some(client) = settings.qbittorrent {
+        for folder in ["movies", "shows"] {
+            check_links(
+                &Path::new(root).join(folder),
+                &organized.join(folder),
+                "Keep qBittorrent’s movies and shows folders on the same writable filesystem as their matching library folders. Hard links must be supported.",
+            ).await?;
+        }
         client
             .validate(root, metrics)
             .await
@@ -150,6 +173,13 @@ pub(super) async fn validate(
     }
     if let Some(client) = settings.sabnzbd {
         writable(&client.complete).await?;
+        for folder in ["movies", "shows"] {
+            check_links(
+                &client.complete,
+                &organized.join(folder),
+                "Keep the SABnzbd completed folder and both library folders on the same writable filesystem. Hard links must be supported.",
+            ).await?;
+        }
 
         client
             .validate(metrics)
