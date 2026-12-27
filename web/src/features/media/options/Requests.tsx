@@ -1,0 +1,92 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createContext, type ReactNode, useContext, useState } from "react";
+import { useSession } from "../../../api/context";
+import type { DownloadPreferences } from "./DownloadFields";
+import { policies, preferences, request } from "./preferences";
+
+type Change =
+  | { kind: "download" | "stop" | "cancel" | "retention"; id: string }
+  | { kind: "batch"; ids: string[]; onAccepted: (id: string) => void };
+
+function useRequests(id: string) {
+  const { api, downloadsConfigured, administrator } = useSession();
+  const [choosing, setChoosing] = useState(false);
+  const cache = useQueryClient();
+  const saved = useQuery({
+    queryKey: ["request-defaults"],
+    queryFn: ({ signal }) => api.selections.getRequestDefaults({}, { signal }),
+  });
+  const selection = useQuery({
+    queryKey: ["selection", id],
+    enabled: downloadsConfigured,
+    queryFn: ({ signal }) => api.selections.getSelection({ id }, { signal }),
+  });
+  const [draft, setDraft] = useState<DownloadPreferences>();
+  const initial = preferences(saved.data, selection.data?.retentionOverride);
+  const value = draft ?? initial;
+  const mutation = useMutation({
+    mutationFn: async (change: Change) => {
+      switch (change.kind) {
+        case "batch":
+          for (const target of change.ids) {
+            await api.selections.download(request(target, value));
+            change.onAccepted(target);
+          }
+          break;
+        case "download":
+          await api.selections.download(request(change.id, value));
+          break;
+        case "stop":
+          await api.selections.cancel({ collectionId: change.id });
+          break;
+        case "cancel":
+          await api.selections.cancel({ acquisitionId: change.id });
+          break;
+        case "retention":
+          await api.selections.setRetention({ id, policy: policies[value.retention] });
+          break;
+      }
+    },
+    onSettled: async () => {
+      await Promise.all(
+        ["selection", "selections", "request-defaults"].map((key) =>
+          cache.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
+    },
+  });
+  const busy =
+    mutation.isPending || saved.isPending || (downloadsConfigured && selection.isPending);
+  const failed = saved.isError || selection.isError;
+  const ready = !!selection.data && !!saved.data && !busy && !failed;
+  return {
+    choosing,
+    setChoosing,
+    value,
+    setDraft,
+    selection: selection.data,
+    busy,
+    ready,
+    administrator,
+    downloadsConfigured,
+    retentionChanged: value.retention !== initial.retention,
+    change: mutation.mutate,
+    error: mutation.isError,
+    failed,
+    retry: () => {
+      if (saved.isError) void saved.refetch();
+      if (selection.isError) void selection.refetch();
+    },
+  };
+}
+
+const Context = createContext<ReturnType<typeof useRequests> | null>(null);
+export function Requests({ id, children }: { id: string; children: ReactNode }) {
+  const requests = useRequests(id);
+  return <Context.Provider value={requests}>{children}</Context.Provider>;
+}
+export function useTitleRequests() {
+  const context = useContext(Context);
+  if (!context) throw new Error("Missing title requests");
+  return context;
+}

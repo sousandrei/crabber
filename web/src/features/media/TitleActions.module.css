@@ -1,0 +1,52 @@
+.fields {
+  display: grid;
+  gap: 8px;
+  max-width: 100%;
+  justify-items: start;
+}
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.buttons button[data-variant="ghost"] {
+  padding-inline: 10px;
+  font-size: 0.925rem;
+}
+.watch,
+.setup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 14px;
+  min-height: 46px;
+  padding: 0 16px;
+  font-weight: 620;
+  text-decoration: none;
+}
+.watch {
+  color: var(--on-success);
+  background: var(--success);
+}
+.setup {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  border: 1px solid var(--line);
+}
+.fields a:hover {
+  filter: brightness(0.92);
+}
+.fields a:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.fields [role="alert"] {
+  max-width: 32ch;
+  color: var(--danger);
+}
+@container (width < 24rem) {
+  .buttons button[data-variant="ghost"] {
+    padding-inline: 6px;
+  }
+}

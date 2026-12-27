@@ -33,6 +33,7 @@ export type OptionsProps = {
   value: DownloadPreferences;
   onChange: (next: DownloadPreferences) => void;
   languages: readonly string[];
+  showRetention?: boolean;
 };
 
 function options<T extends string>(labels: Record<T, string>) {
@@ -49,7 +50,7 @@ const cleanup = {
   space: "Remove 24 hours after watching, or after 30 days if unwatched.",
 };
 
-export function DownloadFields({ value, onChange, languages }: OptionsProps) {
+export function DownloadFields({ value, onChange, languages, showRetention = true }: OptionsProps) {
   const audio = ["Original", ...languages].map((language) => ({
     label: language,
     value: language,
@@ -77,13 +78,15 @@ export function DownloadFields({ value, onChange, languages }: OptionsProps) {
         value={value.language}
         onValueChange={(language) => onChange({ ...value, language })}
       />
-      <Select
-        label="Retention"
-        options={retentionOptions}
-        value={value.retention}
-        onValueChange={(retention) => onChange({ ...value, retention })}
-      />
-      {cleanup[value.retention] && <small>{cleanup[value.retention]}</small>}
+      {showRetention && (
+        <Select
+          label="Retention"
+          options={retentionOptions}
+          value={value.retention}
+          onValueChange={(retention) => onChange({ ...value, retention })}
+        />
+      )}
+      {showRetention && cleanup[value.retention] && <small>{cleanup[value.retention]}</small>}
     </div>
   );
 }

@@ -4,7 +4,9 @@ import { TitleKind } from "../../api/generated/crabber/v1/discovery_pb";
 import { Loading, RequestError } from "../../components/RequestState";
 import { useImage } from "./CatalogArtwork";
 import { facts } from "./MediaFacts";
-import { Episodes, Series } from "./seasons/Series";
+import { Requests } from "./options/Requests";
+import { Series } from "./seasons/Series";
+import { TitleActions } from "./TitleActions";
 import { TitleDetails } from "./TitleDetails";
 
 export function Details({ id }: { id: string }) {
@@ -25,22 +27,18 @@ export function Details({ id }: { id: string }) {
       />
     );
   const series = title.kind === TitleKind.SERIES;
-  const season = title.kind === TitleKind.SEASON || title.kind === TitleKind.SPECIALS;
   const watch = details.data?.watchUrl;
   return (
-    <>
+    <Requests key={id} id={id}>
       <title>{`${title.displayTitle} · Crabber`}</title>
       <TitleDetails
         {...facts(title)}
         loadingArtwork={loading}
         synopsis={title.synopsis}
         src={url}
-        actions={
-          watch && /^https?:\/\//i.test(watch) ? <a href={watch}>Watch on Jellyfin</a> : null
-        }
+        actions={<TitleActions name={title.displayTitle} id={id} kind={title.kind} watch={watch} />}
       />
       {series && <Series key={id} id={id} />}
-      {season && <Episodes id={id} />}
-    </>
+    </Requests>
   );
 }
