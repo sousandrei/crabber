@@ -62,13 +62,31 @@ impl Manager {
     }
 }
 
+pub(super) async fn recover_file(db: &Database, local: &Job, file: &File) -> Result<bool, Error> {
+    let (Some(id), Some(stamp)) = (file.title, &file.stamp) else {
+        return Ok(false);
+    };
+    let source = crate::database::publishing::Source {
+        file: file.path.clone(),
+        stamp: stamp.clone(),
+        bytes: Some(file.bytes),
+        folder: Some(local.completed.clone()),
+    };
+    let result =
+        crate::library::publish::recover(db, id, std::path::Path::new(&local.completed), source)
+            .await
+            .map_err(|_| Error::UnsafeOutput)?;
+    Ok(result == Some(crate::library::publish::Recovery::Original))
+}
+
 pub(super) async fn refresh_manifest(
     db: &Database,
     client: &Client,
     job: &Job,
     local: &Job,
     complete: bool,
-) -> Result<(), Error> {
+    repair: bool,
+) -> Result<bool, Error> {
     let manifest = client.manifest(&job.hash).await?;
     let mut files = db.torrent_files(&job.id).await?;
     if files.len() != manifest.files().len() {
@@ -76,6 +94,7 @@ pub(super) async fn refresh_manifest(
     }
 
     let mut changed = false;
+    let mut restored = false;
     for (saved, current) in files.iter_mut().zip(manifest.files()) {
         if u64::try_from(saved.bytes).ok() != Some(current.length) {
             return Err(Error::UnsafeOutput);
@@ -83,6 +102,9 @@ pub(super) async fn refresh_manifest(
         if saved.path != current.path {
             saved.path.clone_from(&current.path);
             changed = true;
+        }
+        if repair {
+            restored |= recover_file(db, local, saved).await?;
         }
         if complete && saved.title.is_some() {
             let previous = saved.stamp.clone();
@@ -93,7 +115,7 @@ pub(super) async fn refresh_manifest(
     if changed {
         db.update_manifest(local, &files).await?;
     }
-    Ok(())
+    Ok(restored)
 }
 
 pub(super) async fn cleanup(
@@ -108,7 +130,7 @@ pub(super) async fn cleanup(
         if !remote.matches_destination(&destination(job)) {
             return Err(Error::UnsafeOutput);
         }
-        refresh_manifest(db, client, job, &local, remote.state.ends_with("UP")).await?;
+        refresh_manifest(db, client, job, &local, remote.state.ends_with("UP"), false).await?;
     }
     if db.shared_output(job).await? {
         return Err(Error::UnsafeOutput);

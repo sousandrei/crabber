@@ -112,6 +112,10 @@ impl State {
                 || changes.path_changed(hash)
                 || (next
                     .as_ref()
+                    .is_some_and(|p| p.torrent.state == "missingFiles")
+                    && previous.is_none_or(|p| p.torrent.state != "missingFiles"))
+                || (next
+                    .as_ref()
                     .is_some_and(|p| p.torrent.state.ends_with("UP"))
                     && previous.is_none_or(|p| !p.torrent.state.ends_with("UP")))
                 || (next.as_ref().is_some_and(|p| !p.torrent.has_tag(TAG))

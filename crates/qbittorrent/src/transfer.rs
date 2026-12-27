@@ -107,6 +107,25 @@ pub enum Start {
 }
 
 impl Client {
+    /// Ask qBittorrent to verify the restored data without overriding pause or seeding policy.
+    ///
+    /// # Errors
+    /// Rejects bulk selectors and unconfirmed responses.
+    pub async fn recheck(&self, hash: &str) -> Result<(), Error> {
+        if hash.len() != 40 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(Error::InvalidSource);
+        }
+        let headers = self.auth.headers(&self.http, None).await?;
+        let reply = self
+            .http
+            .post_form("api/v2/torrents/recheck", &[("hashes", hash)], headers, 128)
+            .await?;
+        if !reply.body.is_empty() && reply.body != b"Ok." {
+            return Err(Error::Unconfirmed);
+        }
+        Ok(())
+    }
+
     pub(super) async fn file_entries(&self, hash: &str) -> Result<Vec<Entry>, Error> {
         if hash.len() != 40 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err(Error::InvalidSource);

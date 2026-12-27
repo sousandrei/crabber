@@ -329,6 +329,9 @@ async fn reconcile(
             db.cancel_pending_torrent(&job.id).await?;
         } else {
             let files = db.torrent_files(&job.id).await?;
+            for file in &files {
+                removal::recover_file(db, &local, file).await?;
+            }
             if storage::absent(&local, &files, false).await? && client.lookup(hash).await?.is_none()
             {
                 db.finish_torrent(&local, &files, false).await?;
@@ -350,7 +353,12 @@ async fn reconcile(
         client.set_tag(hash, TAG, true).await?;
     }
     if job.stage == Stage::Managed {
-        removal::refresh_manifest(db, client, &job, &local, remote.state.ends_with("UP")).await?;
+        let restored =
+            removal::refresh_manifest(db, client, &job, &local, remote.state.ends_with("UP"), true)
+                .await?;
+        if restored || remote.state == "missingFiles" {
+            client.recheck(hash).await?;
+        }
         return Ok(true);
     }
     if matches!(remote.state.as_str(), "checkingResumeData" | "checkingDL") {

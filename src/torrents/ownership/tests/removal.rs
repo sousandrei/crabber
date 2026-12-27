@@ -176,3 +176,55 @@ fn mapped_storage_rejects_lookalike_roots_and_mixed_job_paths() -> anyhow::Resul
     assert!(roots.local(&job).is_err());
     Ok(())
 }
+
+#[tokio::test]
+async fn lost_torrent_keeps_verified_library_files_until_both_paths_are_gone() -> anyhow::Result<()>
+{
+    let dir = tempfile::tempdir()?;
+    let root = dir.path();
+    let mut db = Database::open(&root.join("db")).await?;
+    db.media_root = Some(root.to_owned());
+    let (job, _) = pack(&db, root).await?;
+    record_complete(&db, &job).await?;
+
+    let folder = root.join("library/shows");
+    std::fs::create_dir_all(&folder)?;
+    let mut pairs = Vec::new();
+    for file in db.torrent_files(&job.id).await? {
+        let Some(id) = file.title else { continue };
+        let input = Path::new(&job.completed).join(&file.path);
+        let output = folder.join(&file.path);
+        let meta = input.metadata()?;
+        let link = crate::database::publishing::Link {
+            relative_path: format!("shows/{}", file.path),
+            identity: serde_json::to_string(&(
+                file_id::get_file_id(&input)?,
+                meta.len(),
+                meta.modified()?,
+            ))?,
+            source_stamp: file.stamp.unwrap(),
+        };
+        std::fs::hard_link(&input, &output)?;
+        db.record_link(id, output.to_str().unwrap(), Some(&link))
+            .await?;
+        std::fs::remove_file(&input)?;
+        pairs.push((input, output));
+    }
+
+    let client = missing_client().await?;
+    reconcile(&db, &client, HASH, &Roots::default()).await?;
+    assert!(db.torrent(HASH).await?.is_some());
+    assert_eq!(pairs.len(), 2);
+    for (input, output) in pairs {
+        assert_eq!(
+            file_id::get_file_id(&input)?,
+            file_id::get_file_id(&output)?
+        );
+        std::fs::remove_file(input)?;
+        std::fs::remove_file(output)?;
+    }
+    reconcile(&db, &client, HASH, &Roots::default()).await?;
+    assert!(db.torrent(HASH).await?.is_none());
+    db.close().await;
+    Ok(())
+}

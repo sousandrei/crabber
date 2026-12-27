@@ -109,6 +109,24 @@ pub(super) async fn recheck(db: &Database, ids: &[String]) -> Result<()> {
             if let Ok(media) = title.parse()
                 && let Some(job) = db.request_for(media).await?
             {
+                if let Some(transfer) = db.current_transfer(&job).await?
+                    && transfer.state != "Removing"
+                {
+                    let (kind, scope) = transfer
+                        .hash
+                        .as_deref()
+                        .map_or(("sabnzbd", transfer.id.as_str()), |hash| {
+                            ("torrent_ownership", hash)
+                        });
+                    db.schedule_job(
+                        kind,
+                        scope,
+                        time::OffsetDateTime::now_utc().unix_timestamp(),
+                        None,
+                        true,
+                    )
+                    .await?;
+                }
                 db.schedule_job(
                     "acquisition",
                     &job,
