@@ -1,29 +1,14 @@
-import { ChartNoAxesColumn, Download, SlidersHorizontal } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { ChartNoAxesColumn, Download } from "lucide-react";
+import { useState } from "react";
+import { exampleLanguages } from "../../../.storybook/languages";
 import { Button } from "../../components/Button/Button";
-import { Sheet, SheetClose } from "../../components/Overlay/Sheet";
-import { Popover } from "../../components/Popover/Popover";
 import { Progress } from "../../components/Progress/Progress";
-import { Select } from "../../components/Select/Select";
+import { defaults } from "./options/DownloadFields";
+import { DownloadOptions } from "./options/DownloadOptions";
 import styles from "./TitleDetails.stories.module.css";
 
-const choices = (labels: string[]) => labels.map((label) => ({ label, value: label }));
-const qualities = choices(["720p", "1080p", "4K", "Max"]);
-const languages = choices(["Original", "English", "Español", "Français", "Português"]);
-const retention = choices(["Use library settings", "Keep forever"]);
-
-const phone = window.matchMedia("(max-width: 780px)");
-function subscribe(callback: () => void) {
-  phone.addEventListener("change", callback);
-  return () => phone.removeEventListener("change", callback);
-}
-
 export function TitleActions({ title }: { title: string }) {
-  const mobile = useSyncExternalStore(subscribe, () => phone.matches);
-  const Panel = mobile ? Sheet : Popover;
-  const [quality, setQuality] = useState("1080p");
-  const [language, setLanguage] = useState("Original");
-  const [keep, setKeep] = useState("Use library settings");
+  const [preferences, setPreferences] = useState(defaults);
   const [started, setStarted] = useState(false);
   const [showProgress, setShowProgress] = useState(false);
 
@@ -60,22 +45,7 @@ export function TitleActions({ title }: { title: string }) {
         <Download aria-hidden />
         Download
       </Button>
-      <Panel
-        title="Download options"
-        trigger={
-          <Button variant="ghost">
-            <SlidersHorizontal aria-hidden />
-            {quality} · {language}
-          </Button>
-        }
-      >
-        <div className={styles.fields}>
-          <Select label="Quality" value={quality} options={qualities} onValueChange={setQuality} />
-          <Select label="Audio" value={language} options={languages} onValueChange={setLanguage} />
-          <Select label="Retention" value={keep} options={retention} onValueChange={setKeep} />
-          {mobile && <SheetClose render={<Button>Done</Button>} />}
-        </div>
-      </Panel>
+      <DownloadOptions languages={exampleLanguages} value={preferences} onChange={setPreferences} />
     </div>
   );
 }
