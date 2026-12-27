@@ -39,7 +39,7 @@ fn openapi_covers_registered_methods_and_the_metrics_endpoint() {
 
     assert!(paths["/metrics"]["get"].is_object());
 
-    let watch = &paths["/crabber.v1.SystemService/WatchSystemInfo"]["post"];
+    let watch = &paths["/crabber.v1.DownloadService/WatchDownloads"]["post"];
     let content = &watch["responses"]["200"]["content"];
     assert!(content["application/connect+json"].is_object());
     assert!(content["application/connect+proto"].is_object());

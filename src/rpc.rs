@@ -9,7 +9,7 @@ mod system;
 use std::sync::Arc;
 
 use axum::Router;
-use tokio::{sync::watch, time::Instant};
+use tokio::sync::watch;
 
 // Buf owns both module trees. Regeneration would overwrite formatting and lint fixes.
 #[rustfmt::skip]
@@ -23,12 +23,8 @@ pub mod messages;
 pub mod services;
 
 fn services(shutdown: watch::Receiver<()>) -> connectrpc::Router {
-    let system = system::System {
-        started: Instant::now(),
-        shutdown: shutdown.clone(),
-    };
     connectrpc::Router::new()
-        .add_service(Arc::new(system))
+        .add_service(Arc::new(system::System))
         .add_service(Arc::new(access::Service))
         .add_service(Arc::new(setup::Service))
         .add_service(Arc::new(selection::Service))

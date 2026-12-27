@@ -7,16 +7,14 @@ service SystemService {
   rpc GetResources(GetResourcesRequest) returns (GetResourcesResponse);
   // Read known media file sizes without walking the filesystem.
   rpc GetMediaSizes(GetMediaSizesRequest) returns (GetMediaSizesResponse);
-  // Get the current Crabber version and server uptime.
+  // Get the current Crabber version.
   rpc GetSystemInfo(GetSystemInfoRequest) returns (GetSystemInfoResponse);
-  // Stream system information immediately and then at the requested interval.
-  // Use a Connect streaming client. The stream ends when the server shuts down.
-  rpc WatchSystemInfo(WatchSystemInfoRequest) returns (stream WatchSystemInfoResponse);
 }
 
 message SystemInfo {
   string version = 1;
-  uint64 uptime_seconds = 2;
+  reserved 2;
+  reserved "uptime_seconds";
 }
 
 message GetSystemInfoRequest {}
@@ -25,21 +23,11 @@ message GetSystemInfoResponse {
   SystemInfo info = 1;
 }
 
-message WatchSystemInfoRequest {
-  // Seconds between updates, from 1 to 60. Defaults to 5.
-  optional uint32 interval_seconds = 1;
-}
-
-message WatchSystemInfoResponse {
-  SystemInfo info = 1;
-}
-
 message GetResourcesRequest {}
 
 message GetResourcesResponse {
-  SystemInfo info = 1;
-  reserved 2 to 4;
-  reserved "cpu_percent", "total_memory", "available_memory";
+  reserved 1 to 4;
+  reserved "info", "cpu_percent", "total_memory", "available_memory";
   optional uint64 reserved_bytes = 5;
   repeated MediaVolume volumes = 6;
   bool database_ready = 7;

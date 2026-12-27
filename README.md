@@ -6,7 +6,7 @@ Crabber is a self-hosted companion for Jellyfin. It aims to bring the everyday t
 
 Use `GET /health/live` to check that the server responds and `GET /health/ready` to check that it can accept work. The probes return an empty response with HTTP 200 on success or 503 when unavailable.
 
-The [Connect RPC system service](proto/crabber/v1/system.proto) reports the running version and uptime. It is accessible without signing in. To try it locally, run `curl -H "Content-Type: application/json" -d "{}" http://localhost:2722/crabber.v1.SystemService/GetSystemInfo`. Connect clients can also subscribe to `WatchSystemInfo`.
+Administration shows the running Crabber version. Connect clients can also read it with [GetSystemInfo](proto/crabber/v1/system.proto).
 
 Open [the interactive API reference](http://localhost:2722/docs) to try a JSON request or download the [OpenAPI document](http://localhost:2722/openapi.json). Both are built into Crabber. Streaming requests require a Connect client.
 

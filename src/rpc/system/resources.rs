@@ -4,16 +4,13 @@ use connectrpc::ConnectError;
 use std::time::Duration;
 use tokio::time::timeout;
 
-pub(super) async fn read(db: &Database, info: api::SystemInfo) -> api::GetResourcesResponse {
+pub(super) async fn read(db: &Database) -> api::GetResourcesResponse {
     let limit = Duration::from_secs(2);
     let (storage, reserved) = tokio::join!(
         timeout(limit, db.storage.volumes()),
         timeout(limit, db.reserved_bytes())
     );
-    let mut result = api::GetResourcesResponse {
-        info: info.into(),
-        ..Default::default()
-    };
+    let mut result = api::GetResourcesResponse::default();
 
     if let Ok(Ok(bytes)) = reserved {
         result.database_ready = true;
