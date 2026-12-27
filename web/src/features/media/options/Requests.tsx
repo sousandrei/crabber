@@ -83,8 +83,8 @@ function useRequests(id: string) {
       );
     },
   });
-  const busy =
-    mutation.isPending || (downloadsConfigured && (saved.isPending || selection.isPending));
+  const loading = downloadsConfigured && (saved.isPending || selection.isPending);
+  const busy = mutation.isPending || loading;
   const failed = saved.isError || selection.isError;
   const ready = !!selection.data && !!saved.data && !busy && !failed;
   return {
@@ -99,6 +99,7 @@ function useRequests(id: string) {
     setDraft,
     selection: selection.data,
     busy,
+    loading,
     ready,
     administrator,
     downloadsConfigured,

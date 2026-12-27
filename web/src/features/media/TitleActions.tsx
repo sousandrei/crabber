@@ -3,6 +3,7 @@ import { useContext } from "react";
 import { TitleKind } from "../../api/generated/crabber/v1/discovery_pb";
 import { Button } from "../../components/Button/Button";
 import { AlertDialog } from "../../components/Overlay/AlertDialog";
+import { finished } from "../activity/status";
 import { DownloadContext } from "../activity/useDownloads";
 import { FreeSpace } from "../capacity/Capacity";
 import { bytes } from "../capacity/sizes";
@@ -55,7 +56,10 @@ function Primary({ id, kind }: Props) {
   if (item?.downloadId || transfer)
     return (
       <a className={styles.setup} href="/activity">
-        View progress{transfer?.progress && ` · ${Math.round(transfer.progress.fraction * 100)}%`}
+        {finished(transfer?.progress) ? "Downloaded" : "View progress"}
+        {transfer?.progress &&
+          !finished(transfer.progress) &&
+          ` · ${Math.floor(transfer.progress.fraction * 100)}%`}
       </a>
     );
   if (item)
@@ -74,7 +78,7 @@ function Primary({ id, kind }: Props) {
             variant="secondary"
             onClick={() => change({ kind: "cancel", id: item.acquisitionId })}
           >
-            Cancel
+            Cancel request
           </Button>
         )}
       </>
@@ -95,6 +99,7 @@ export function TitleActions(props: Props) {
     value,
     setDraft,
     busy,
+    loading,
     administrator,
     downloadsConfigured,
     ready,
@@ -107,7 +112,11 @@ export function TitleActions(props: Props) {
     review,
   } = useTitleRequests();
   const { watch, name, id } = props;
+  const { snapshot } = useContext(DownloadContext);
   const managed = selection?.selected.find((row) => row.mediaId === id && row.downloadId);
+  const transfer = snapshot?.downloads.find((job) => job.id === managed?.downloadId);
+  const cancelling =
+    !!transfer && !finished(transfer.progress) && managed?.affectedMediaIds.length === 1;
   const canWatch = watch && /^https?:\/\//i.test(watch);
   const retention =
     administrator &&
@@ -126,11 +135,12 @@ export function TitleActions(props: Props) {
         {(!canWatch || props.kind === TitleKind.SERIES) && <Primary {...props} />}
         {managed && (
           <Button variant="ghost" disabled={!ready} onClick={() => review({ items: [managed] })}>
-            Delete download
+            {cancelling ? "Cancel download" : "Delete download"}
           </Button>
         )}
-        {downloadsConfigured && !busy && !failed && (
+        {downloadsConfigured && !loading && !failed && (
           <DownloadOptions
+            disabled={busy}
             value={value}
             onChange={setDraft}
             languages={audioChoices(value.language)}
@@ -139,7 +149,7 @@ export function TitleActions(props: Props) {
         )}
       </div>
       {downloadsConfigured && <FreeSpace ids={selection?.selected.map((row) => row.mediaId)} />}
-      {removal && <Removal {...removal} id={id} name={name} />}
+      {removal && <Removal cancelling={cancelling} {...removal} id={id} name={name} />}
       {selection?.futureRequestedBy && !choosing && (
         <AlertDialog
           title="Stop future episodes?"

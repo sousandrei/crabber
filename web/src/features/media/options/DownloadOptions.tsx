@@ -11,11 +11,15 @@ function subscribe(callback: () => void) {
   return () => phone.removeEventListener("change", callback);
 }
 
-export function DownloadOptions(props: OptionsProps) {
+export function DownloadOptions({ disabled, ...props }: OptionsProps & { disabled?: boolean }) {
   const mobile = useSyncExternalStore(subscribe, () => phone.matches);
   const { quality, language } = props.value;
   const trigger = (
-    <Button variant="ghost" aria-label={`Download options, ${quality} · ${language}`}>
+    <Button
+      disabled={disabled}
+      variant="ghost"
+      aria-label={`Download options, ${quality} · ${language}`}
+    >
       <SlidersHorizontal aria-hidden />
       {quality} · {language}
     </Button>

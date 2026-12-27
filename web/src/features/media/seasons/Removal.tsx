@@ -19,6 +19,7 @@ type Props = {
   name: string;
   items: RemovalJob[];
   additions?: string[];
+  cancelling?: boolean;
   onConfirm?: () => void;
   onDismiss?: () => void;
 };
@@ -88,7 +89,15 @@ function unchanged(item: SelectedMedia, current?: SelectedMedia) {
   );
 }
 
-export function Removal({ id, name, items, additions = [], onConfirm, onDismiss }: Props) {
+export function Removal({
+  id,
+  name,
+  items,
+  cancelling = false,
+  additions = [],
+  onConfirm,
+  onDismiss,
+}: Props) {
   const { review, change, ready, selection } = useTitleRequests();
   const ids = items.flatMap((item) => item.affectedMediaIds);
   const files = useFileSizes(ids);
@@ -112,17 +121,19 @@ export function Removal({ id, name, items, additions = [], onConfirm, onDismiss 
   const hasDownload = items.some((item) => item.downloadId);
   const multiple = items.length > 1;
   const pack = ids.length > 1;
-  const description = retained.size
-    ? hasDownload
-      ? "The whole pack will be deleted for everyone. Selected episodes will be requested again and may be unavailable until they download."
-      : "Crabber will replace the pending request with just the episodes you selected."
-    : multiple
-      ? `This affects ${ids.length} episodes across ${items.length} requests. Downloaded files will be deleted for everyone and pending requests cancelled.`
-      : !hasDownload
-        ? "Crabber will stop looking for the items below for everyone."
-        : pack
-          ? `These ${ids.length} episodes share one download. Deleting it removes all of them from the shared library.`
-          : "This deletes the file from the shared library for everyone.";
+  const description = cancelling
+    ? "This stops the download and removes its files for everyone."
+    : retained.size
+      ? hasDownload
+        ? "The whole pack will be deleted for everyone. Selected episodes will be requested again and may be unavailable until they download."
+        : "Crabber will replace the pending request with just the episodes you selected."
+      : multiple
+        ? `This affects ${ids.length} episodes across ${items.length} requests. Downloaded files will be deleted for everyone and pending requests cancelled.`
+        : !hasDownload
+          ? "Crabber will stop looking for the items below for everyone."
+          : pack
+            ? `These ${ids.length} episodes share one download. Deleting it removes all of them from the shared library.`
+            : "This deletes the file from the shared library for everyone.";
 
   return (
     <AlertDialog
@@ -135,7 +146,9 @@ export function Removal({ id, name, items, additions = [], onConfirm, onDismiss 
               ? "Cancel request?"
               : pack
                 ? "Delete entire pack?"
-                : "Delete download?"
+                : cancelling
+                  ? "Cancel download?"
+                  : "Delete download?"
       }
       description={description}
       confirmLabel={
@@ -147,7 +160,9 @@ export function Removal({ id, name, items, additions = [], onConfirm, onDismiss 
               ? "Cancel request"
               : pack
                 ? "Delete pack"
-                : "Delete download"
+                : cancelling
+                  ? "Cancel download"
+                  : "Delete download"
       }
       confirmDisabled={!ready || !valid || !labels.isSuccess || !extra.isSuccess}
       onDismiss={onDismiss ?? (() => review(undefined))}
