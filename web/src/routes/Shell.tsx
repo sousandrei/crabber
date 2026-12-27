@@ -63,6 +63,9 @@ export function Shell() {
 
   return (
     <div className={styles.shell} onClickCapture={follow}>
+      <a className={styles.skip} href="#main-content">
+        Skip to content
+      </a>
       <NavigationBar
         current={current}
         links={links}
@@ -76,7 +79,7 @@ export function Shell() {
         onSettings={administrator ? () => void navigate({ to: "/settings" }) : undefined}
         onSignOut={signOut}
       />
-      <main className={styles.content}>
+      <main id="main-content" tabIndex={-1} className={styles.content}>
         {!pathname.startsWith("/title/") && (
           <>
             <title>{`${page} · Crabber`}</title>

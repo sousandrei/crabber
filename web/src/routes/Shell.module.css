@@ -40,3 +40,26 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+.skip {
+  position: fixed;
+  z-index: 3;
+  top: 12px;
+  left: 12px;
+  background: var(--popup);
+  color: var(--ink);
+  padding: 12px 18px;
+  border-radius: 12px;
+  transform: translateY(-160%);
+}
+.skip:focus-visible {
+  transform: none;
+  outline: 3px solid var(--accent);
+}
+.content,
+.content :where(a, button, input, [tabindex]) {
+  scroll-margin-block-start: 96px;
+}
+.content:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}

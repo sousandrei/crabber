@@ -44,11 +44,7 @@ export function Spotlight({ rows }: { rows: HomepageRow[] }) {
 
   return (
     <section className={styles.feature} data-split={split} aria-label="Featured today">
-      <a
-        className={styles.lead}
-        href={`/title/${lead.id}`}
-        aria-label={`View details for ${lead.displayTitle}`}
-      >
+      <a className={styles.lead} href={`/title/${lead.id}`}>
         {url && <img className={styles.backdrop} src={url} alt="" fetchPriority="high" />}
         <div className={styles.copy}>
           <span className={styles.kicker}>Featured today</span>
