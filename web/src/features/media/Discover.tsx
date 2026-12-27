@@ -9,6 +9,7 @@ import { CatalogArtwork } from "./CatalogArtwork";
 import styles from "./Discover.module.css";
 import { MediaCard } from "./MediaCard";
 import { MediaCarousel } from "./MediaCarousel";
+import { Spotlight } from "./Spotlight";
 
 const feeds = {
   [HomepageFeed.UNSPECIFIED]: "Discover",
@@ -68,6 +69,7 @@ export function Discover({ collection }: { collection?: string }) {
   return (
     <>
       {failed && <p role="status">Some collections are unavailable.</p>}
+      <Spotlight rows={rows} />
       {rows.map((item) => (
         <MediaCarousel
           key={item.feed}
