@@ -35,6 +35,9 @@ function navigate(event: KeyboardEvent<HTMLUListElement>) {
   }
 
   event.preventDefault();
+  const reverse = key === "ArrowLeft" || key === "End";
+  while (next && !next.querySelector("a"))
+    next = reverse ? next.previousElementSibling : next.nextElementSibling;
   next?.querySelector("a")?.focus({ preventScroll: true });
   next?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
@@ -96,11 +99,16 @@ export function MediaCarousel({ title, items }: MediaCarouselProps) {
         </section>
       )}
     >
-      <ScrollArea.Viewport ref={viewport} className={styles.viewport} tabIndex={-1}>
+      <ScrollArea.Viewport
+        ref={viewport}
+        data-scroll-restoration-id={title}
+        className={styles.viewport}
+        tabIndex={-1}
+      >
         <ScrollArea.Content>
           <ul ref={track} className={styles.track} onKeyDown={navigate}>
-            {items.map((item) => (
-              <li key={item.href}>
+            {items.map((item, index) => (
+              <li key={item.href ?? `${item.title}-${index}`}>
                 <MediaCard {...item} />
               </li>
             ))}

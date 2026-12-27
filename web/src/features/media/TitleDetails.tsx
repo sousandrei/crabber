@@ -37,7 +37,7 @@ export function TitleDetails({
           <MediaFacts year={year} runtime={runtime} rating={rating} />
         </div>
         {synopsis && <p className={styles.synopsis}>{synopsis}</p>}
-        <div className={styles.actions}>{actions}</div>
+        {actions && <div className={styles.actions}>{actions}</div>}
       </div>
     </section>
   );
