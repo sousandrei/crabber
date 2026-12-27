@@ -195,7 +195,7 @@
     box-shadow: 0 4px 14px -6px #180b0840;
   }
   .search {
-    width: clamp(88px, 27cqi, 185px);
+    width: 46px;
     flex: none;
   }
   .search > div {
@@ -205,10 +205,18 @@
     padding: 10px 4px 10px 31px;
     min-height: 44px;
   }
-  .search input::placeholder {
-    font-size: 0.84rem;
+  .search:not(:focus-within) input {
+    padding: 0;
+    opacity: 0;
+    cursor: pointer;
   }
-  .search > div > svg {
+  .search:not(:focus-within) > div > svg {
+    width: 20px;
+    inset-inline-start: 50%;
+    translate: -50% 0;
+    color: var(--ink);
+  }
+  .search:focus-within > div > svg {
     inset-inline-start: 10px;
     width: 16px;
   }
@@ -219,6 +227,11 @@
   .search:focus-within {
     width: 100%;
     gap: 4px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .search:focus-within {
+      animation: revealSearch 180ms ease-out;
+    }
   }
   .search:focus-within .done {
     display: block;
@@ -250,19 +263,12 @@
     min-width: 18px;
   }
 }
-@container (width < 335px) {
-  .search:not(:focus-within) {
-    width: 46px;
+@keyframes revealSearch {
+  from {
+    clip-path: inset(-4px calc(100% - 46px) -4px -4px round 28px);
   }
-  .search:not(:focus-within) input {
-    padding: 0;
-    text-indent: 100%;
-    overflow: hidden;
-  }
-  .search:not(:focus-within) > div > svg {
-    width: 19px;
-    inset-inline-start: 50%;
-    translate: -50% 0;
+  to {
+    clip-path: inset(-4px round 28px);
   }
 }
 .srOnly {
