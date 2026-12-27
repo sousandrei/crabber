@@ -18,7 +18,7 @@ export function Storage({ settings, draft, setDraft }: ConnectionProps) {
     <div className={styles.fields}>
       <FieldHelp
         title="Folder in Crabber"
-        text="Enter the absolute path where Crabber can write media. For a container, use the path inside Crabber."
+        text="Choose the shared media folder. In Jellyfin, point Movies to library/movies and Shows to library/shows inside it. Downloads and library folders must support hard links."
       >
         <TextInput
           label="Media folder"
@@ -35,7 +35,7 @@ export function Storage({ settings, draft, setDraft }: ConnectionProps) {
       ) : (
         <FieldHelp
           title="Folder in Jellyfin"
-          text="Leave blank if both services use the same path. If Crabber sees /data and Jellyfin sees /movies, enter /movies here."
+          text="Leave blank if both services use the same path. If Crabber sees /data and Jellyfin sees /media, enter /media here."
         >
           <TextInput
             label="Jellyfin path (optional)"
