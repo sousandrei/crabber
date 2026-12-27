@@ -6,14 +6,19 @@ import type { DownloadPreferences } from "./DownloadFields";
 import { policies, preferences, request } from "./preferences";
 
 type Change =
-  | { kind: "remove"; items: SelectedMedia[] }
   | { kind: "download" | "stop" | "cancel" | "retention"; id: string }
-  | { kind: "batch"; ids: string[]; onAccepted: (id: string) => void };
+  | {
+      kind: "batch";
+      ids: string[];
+      items: SelectedMedia[];
+      onAccepted?: (id: string) => void;
+      onRemoved?: (item: SelectedMedia) => void;
+    };
 
 function useRequests(id: string) {
   const { api, downloadsConfigured, administrator } = useSession();
   const [choosing, setChoosing] = useState(false);
-  const [removal, review] = useState<{ items: SelectedMedia[]; onConfirm?: () => void }>();
+  const [removal, review] = useState<{ items: SelectedMedia[] }>();
   const cache = useQueryClient();
   const saved = useQuery({
     queryKey: ["request-defaults"],
@@ -31,7 +36,13 @@ function useRequests(id: string) {
   const mutation = useMutation({
     mutationFn: async (change: Change) => {
       switch (change.kind) {
-        case "remove":
+        case "batch":
+          // Submit additions first so a rejected request never triggers deletion.
+          for (const target of change.ids) {
+            await api.selections.download(request(target, value));
+            change.onAccepted?.(target);
+          }
+
           for (const item of change.items) {
             if (item.downloadId)
               await api.selections.delete({
@@ -39,14 +50,9 @@ function useRequests(id: string) {
                 confirmedMediaIds: item.affectedMediaIds,
               });
             else await api.selections.cancel({ acquisitionId: item.acquisitionId });
+            change.onRemoved?.(item);
           }
-          await cache.invalidateQueries({ queryKey: ["title", id] });
-          break;
-        case "batch":
-          for (const target of change.ids) {
-            await api.selections.download(request(target, value));
-            change.onAccepted(target);
-          }
+          if (change.items.length) await cache.invalidateQueries({ queryKey: ["title", id] });
           break;
         case "download":
           await api.selections.download(request(change.id, value));
@@ -78,7 +84,10 @@ function useRequests(id: string) {
     removal,
     review,
     choosing,
-    setChoosing,
+    setChoosing: (open: boolean) => {
+      mutation.reset();
+      setChoosing(open);
+    },
     value,
     setDraft,
     selection: selection.data,
@@ -89,9 +98,6 @@ function useRequests(id: string) {
     retentionChanged: value.retention !== initial.retention,
     change: mutation.mutate,
     error: mutation.isError,
-    removalFailed:
-      mutation.isError &&
-      (mutation.variables.kind === "remove" || mutation.variables.kind === "cancel"),
     failed,
     retry: () => {
       if (saved.isError) void saved.refetch();

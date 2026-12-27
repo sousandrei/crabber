@@ -9,7 +9,14 @@ import { AlertDialog } from "../../../components/Overlay/AlertDialog";
 import { useTitleRequests } from "../options/Requests";
 import styles from "./SeasonList.module.css";
 
-type Props = { id: string; name: string; items: SelectedMedia[]; onConfirm?: () => void };
+type Props = {
+  id: string;
+  name: string;
+  items: SelectedMedia[];
+  additions?: string[];
+  onConfirm?: () => void;
+  onDismiss?: () => void;
+};
 
 function useLabels(id: string, name: string, ids: string[]) {
   const cache = useQueryClient();
@@ -76,10 +83,19 @@ function unchanged(item: SelectedMedia, current?: SelectedMedia) {
   );
 }
 
-export function Removal({ id, name, items, onConfirm }: Props) {
+export function Removal({ id, name, items, additions = [], onConfirm, onDismiss }: Props) {
   const { review, change, ready, selection } = useTitleRequests();
   const ids = items.flatMap((item) => item.affectedMediaIds);
   const labels = useLabels(id, name, ids);
+  const cache = useQueryClient();
+  const seasons = cache.getQueryData<ListSeasonsResponse>(["seasons", id])?.seasons ?? [];
+  const names = new Map(seasons.map(({ title }) => [title?.id, title?.displayTitle]));
+  const extra = useLabels(
+    id,
+    name,
+    additions.filter((key) => !names.has(key)),
+  );
+  const mixed = additions.length > 0;
   const current = new Map(selection?.selected.map((row) => [row.mediaId, row]));
   const valid =
     ids.length > 0 &&
@@ -99,42 +115,64 @@ export function Removal({ id, name, items, onConfirm }: Props) {
   return (
     <AlertDialog
       title={
-        multiple
-          ? "Remove selected episodes?"
-          : !hasDownload
-            ? "Cancel request?"
-            : pack
-              ? "Delete entire pack?"
-              : "Delete download?"
+        mixed
+          ? "Apply changes?"
+          : multiple
+            ? "Remove selected episodes?"
+            : !hasDownload
+              ? "Cancel request?"
+              : pack
+                ? "Delete entire pack?"
+                : "Delete download?"
       }
       description={description}
       confirmLabel={
-        multiple
-          ? "Remove episodes"
-          : !hasDownload
-            ? "Cancel request"
-            : pack
-              ? "Delete pack"
-              : "Delete download"
+        mixed
+          ? "Confirm changes"
+          : multiple
+            ? "Remove episodes"
+            : !hasDownload
+              ? "Cancel request"
+              : pack
+                ? "Delete pack"
+                : "Delete download"
       }
-      confirmDisabled={!ready || !valid || !labels.isSuccess}
-      onDismiss={() => review(undefined)}
+      confirmDisabled={!ready || !valid || !labels.isSuccess || !extra.isSuccess}
+      onDismiss={onDismiss ?? (() => review(undefined))}
       onConfirm={() => {
-        if (!valid || !ready || !labels.isSuccess) return;
-        onConfirm?.();
-        change({ kind: "remove", items });
+        if (!valid || !ready || !labels.isSuccess || !extra.isSuccess) return;
+        if (onConfirm) onConfirm();
+        else change({ kind: "batch", ids: [], items });
       }}
     >
-      {!valid || labels.isError ? (
+      {!valid || labels.isError || extra.isError ? (
         <span role="alert">Couldn’t verify all affected titles. Close and try again.</span>
-      ) : labels.isPending ? (
+      ) : labels.isPending || extra.isPending ? (
         <span role="status">Checking affected episodes…</span>
       ) : (
-        <ul className={styles.affected}>
-          {labels.data.map(({ id, label }) => (
-            <li key={id}>{label}</li>
-          ))}
-        </ul>
+        <div className={styles.review}>
+          {mixed && (
+            <>
+              <strong>Download</strong>
+              <ul className={styles.affected}>
+                {additions
+                  .filter((key) => names.has(key))
+                  .map((key) => (
+                    <li key={key}>{names.get(key)}</li>
+                  ))}
+                {extra.data.map(({ id, label }) => (
+                  <li key={id}>{label}</li>
+                ))}
+              </ul>
+              <strong>{hasDownload ? "Remove" : "Cancel request"}</strong>
+            </>
+          )}
+          <ul className={styles.affected}>
+            {labels.data.map(({ id, label }) => (
+              <li key={id}>{label}</li>
+            ))}
+          </ul>
+        </div>
       )}
     </AlertDialog>
   );

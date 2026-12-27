@@ -1,0 +1,82 @@
+import { type Dispatch, type SetStateAction, useState } from "react";
+import type { SelectedMedia } from "../../../api/generated/crabber/v1/selection_pb";
+import { Button } from "../../../components/Button/Button";
+import { useTitleRequests } from "../options/Requests";
+import { type Picks, remaining, summary, targets } from "./picks";
+import { Removal } from "./Removal";
+import styles from "./SeasonList.module.css";
+
+type Props = {
+  id: string;
+  picks: Picks;
+  setPicks: Dispatch<SetStateAction<Picks>>;
+  removals: SelectedMedia[];
+  setRemovals: Dispatch<SetStateAction<SelectedMedia[]>>;
+};
+
+export function DraftBar({ id, picks, setPicks, removals, setRemovals }: Props) {
+  const { busy, ready, error, change, setChoosing } = useTitleRequests();
+  const [reviewing, setReviewing] = useState(false);
+  const ids = targets(picks);
+  const count = removals.reduce((sum, job) => sum + job.affectedMediaIds.length, 0);
+  const shared = removals.some((job) => job.affectedMediaIds.length > 1);
+  const status = [
+    ids.length && `${summary(picks, id)} to download`,
+    count && `${count} episode${count === 1 ? "" : "s"} to remove`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  function apply() {
+    change(
+      {
+        kind: "batch",
+        ids,
+        items: removals,
+        onAccepted: (target) => setPicks((current) => remaining(current, target)),
+        onRemoved: (job) => setRemovals((current) => current.filter((item) => item !== job)),
+      },
+      { onSuccess: () => setChoosing(false) },
+    );
+  }
+
+  return (
+    <>
+      <div className={styles.confirm}>
+        <div role="status" className={styles.changes}>
+          <span>{busy ? "Applying changes…" : status || "No changes"}</span>
+          {!busy && shared && (
+            <small>Episodes in the same pack or request are removed together.</small>
+          )}
+        </div>
+        <div className={styles.actions}>
+          <Button variant="ghost" disabled={busy} onClick={() => setChoosing(false)}>
+            Cancel
+          </Button>
+          <Button
+            disabled={!ready || !status}
+            pending={busy}
+            onClick={() => (count ? setReviewing(true) : apply())}
+          >
+            Apply changes
+          </Button>
+        </div>
+        {error && (
+          <span role="alert">
+            Couldn’t apply all changes. Review the remaining changes before trying again.
+          </span>
+        )}
+      </div>
+      {reviewing && (
+        <Removal
+          id={id}
+          name="Whole series"
+          items={removals}
+          additions={ids}
+          onConfirm={apply}
+          onDismiss={() => setReviewing(false)}
+        />
+      )}
+    </>
+  );
+}

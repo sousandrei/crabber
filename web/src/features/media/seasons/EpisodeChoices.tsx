@@ -18,11 +18,12 @@ type Props = {
   id: string;
   picked?: "all" | Set<string>;
   disabled: boolean;
-  onRemove: (id: string) => void;
+  removed: ReadonlySet<string>;
+  onRemove: (id: string, checked: boolean) => void;
   onPick: (available: string[], episode: string, checked: boolean) => void;
 };
 
-export function EpisodeChoices({ id, picked, onRemove, disabled, onPick }: Props) {
+export function EpisodeChoices({ id, picked, removed, onRemove, disabled, onPick }: Props) {
   const { api } = useSession();
   const { selection, choosing } = useTitleRequests();
   const result = useQuery({
@@ -49,15 +50,18 @@ export function EpisodeChoices({ id, picked, onRemove, disabled, onPick }: Props
     <ol className={styles.episodes}>
       {episodes.map(({ title, id, position }) => {
         const item = selected.get(id);
+        const removing = removed.has(id);
         const detail = [
           airDate(title.releases?.aired),
           facts(title).runtime,
-          item &&
-            (item.downloadId
-              ? item.affectedMediaIds.length > 1
-                ? `Pack of ${item.affectedMediaIds.length} episodes`
-                : "Individual download"
-              : "Requested"),
+          removing
+            ? "Marked for removal"
+            : item &&
+              (item.downloadId
+                ? item.affectedMediaIds.length > 1
+                  ? `Pack of ${item.affectedMediaIds.length} episodes`
+                  : "Individual download"
+                : "Requested"),
         ]
           .filter(Boolean)
           .join(" · ");
@@ -74,11 +78,11 @@ export function EpisodeChoices({ id, picked, onRemove, disabled, onPick }: Props
               <div className={styles.check}>
                 <Checkbox
                   hideLabel
-                  label={`${item ? "Review removal of" : "Select"} episode ${position ?? ""} ${title.displayTitle}`}
-                  checked={!!item || picked === "all" || !!picked?.has(id)}
+                  label={`Select episode ${position ?? ""} ${title.displayTitle}`}
+                  checked={item ? !removing : picked === "all" || !!picked?.has(id)}
                   disabled={disabled}
                   onCheckedChange={(checked) =>
-                    item ? onRemove(id) : onPick(available, id, checked)
+                    item ? onRemove(id, checked) : onPick(available, id, checked)
                   }
                 />
               </div>

@@ -36,3 +36,17 @@ export function preserveAdditions(
   }
   return next;
 }
+
+// Restoring any member restores its entire transfer. Keep the original scope
+// until confirmation so a refreshed selection cannot silently expand it.
+export function stageRemoval(
+  staged: SelectedMedia[],
+  rows: SelectedMedia[],
+  ids: string[],
+  checked: boolean,
+) {
+  const touched = new Set(ids);
+  if (checked) return staged.filter((job) => !job.affectedMediaIds.some((id) => touched.has(id)));
+  const pending = new Set(staged.flatMap((job) => job.affectedMediaIds));
+  return [...staged, ...removalJobs(rows, ids).filter((job) => !pending.has(job.mediaId))];
+}

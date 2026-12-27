@@ -2,24 +2,17 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "../../../api/context";
 import { TitleKind, type TitleMember } from "../../../api/generated/crabber/v1/discovery_pb";
-import { Button } from "../../../components/Button/Button";
+import type { SelectedMedia } from "../../../api/generated/crabber/v1/selection_pb";
 import { Checkbox } from "../../../components/Choice/Checkbox";
 import { Accordion } from "../../../components/Expansion/Accordion";
 import { RequestError } from "../../../components/RequestState";
 import { Skeleton } from "../../../components/Skeleton/Skeleton";
 import { useTitleRequests } from "../options/Requests";
+import { DraftBar } from "./DraftBar";
 import { EpisodeChoices } from "./EpisodeChoices";
-import {
-  expandSeries,
-  type Picks,
-  remaining,
-  summary,
-  targets,
-  toggleEpisode,
-  toggleGroup,
-} from "./picks";
+import { expandSeries, type Picks, targets, toggleEpisode, toggleGroup } from "./picks";
 import styles from "./SeasonList.module.css";
-import { coverage, preserveAdditions, removalJobs } from "./selection";
+import { coverage, preserveAdditions, stageRemoval } from "./selection";
 
 function ordered(members: TitleMember[]) {
   return members
@@ -29,15 +22,18 @@ function ordered(members: TitleMember[]) {
 
 export function Series({ id }: { id: string }) {
   const { api } = useSession();
-  const { choosing, setChoosing, change, busy, ready, error, removalFailed, selection, review } =
-    useTitleRequests();
+  const { choosing, ready, selection } = useTitleRequests();
+  const [removals, setRemovals] = useState<SelectedMedia[]>([]);
   const [picks, setPicks] = useState<Picks>(new Map());
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     if (choosing) {
       section.current?.focus({ preventScroll: true });
       section.current?.scrollIntoView({ block: "start" });
-    } else setPicks(new Map());
+    } else {
+      setPicks(new Map());
+      setRemovals([]);
+    }
   }, [choosing]);
   const result = useQuery({
     queryKey: ["seasons", id],
@@ -61,6 +57,9 @@ export function Series({ id }: { id: string }) {
   );
   const saved = new Set(selection?.selected.map((row) => row.mediaId));
 
+  const removed = new Set(removals.flatMap((job) => job.affectedMediaIds));
+  const kept = new Set([...saved].filter((key) => !removed.has(key)));
+
   if (result.isPending) return <Skeleton height="4rem" />;
   if (!result.data)
     return (
@@ -80,33 +79,33 @@ export function Series({ id }: { id: string }) {
   const allIds = [...groups.values()].flat();
   const complete = members.every((result) => result.isSuccess);
   const everySeason = parents.every(
-    (key) => coverage(groups.get(key) ?? [], saved, expanded.get(key)).checked,
+    (key) => coverage(groups.get(key) ?? [], kept, expanded.get(key)).checked,
   );
   const allChecked = whole || everySeason;
   const groupDraft = [...expanded.values()].includes("all");
-  const partial = !allChecked && (managing || ids.length > 0);
+  const partial = !allChecked && (kept.size > 0 || ids.length > 0);
 
-  function remove(episodeIds: string[]) {
-    const items = removalJobs(selection?.selected ?? [], episodeIds);
-    if (!items.length) return;
-    const removed = new Set(items.flatMap((item) => item.affectedMediaIds));
-    review({
-      items,
-      onConfirm: () => {
-        if (groupDraft) setPicks(preserveAdditions(expanded, groups, saved, removed));
-      },
-    });
+  function editSaved(episodeIds: string[], checked: boolean, draft = picks) {
+    const next = stageRemoval(removals, selection?.selected ?? [], episodeIds, checked);
+    setRemovals(next);
+    if (!checked && next.length) {
+      const scope = new Set(next.flatMap((item) => item.affectedMediaIds));
+      setPicks(preserveAdditions(expandSeries(draft, id, seasonIds), groups, saved, scope));
+    } else setPicks(draft);
   }
 
-  function accepted(target: string) {
-    setPicks((current) => remaining(current, target));
+  function editGroup(key: string, episodeIds: string[], checked: boolean) {
+    const base = key === id ? new Map() : expanded;
+    const needsDownload = !episodeIds.length || episodeIds.some((episode) => !saved.has(episode));
+    editSaved(episodeIds, checked, toggleGroup(base, key, checked && needsDownload));
   }
 
   function episodes(parent: string) {
     return (
       <EpisodeChoices
         id={parent}
-        onRemove={(episode) => remove([episode])}
+        removed={removed}
+        onRemove={(episode, checked) => editSaved([episode], checked)}
         picked={expanded.get(parent)}
         disabled={!ready || (managing && !complete && groupDraft)}
         onPick={(available, episode, checked) =>
@@ -135,8 +134,7 @@ export function Series({ id }: { id: string }) {
               indeterminate={partial}
               disabled={!ready || (managing && !complete)}
               onCheckedChange={(checked) => {
-                if (!checked && !ids.length) remove(allIds);
-                else setPicks(toggleGroup(new Map(), id, checked));
+                editGroup(id, allIds, checked);
               }}
             />
           </div>
@@ -148,7 +146,7 @@ export function Series({ id }: { id: string }) {
           items={seasons.map(({ title, id }) => {
             const picked = expanded.get(id);
             const episodeIds = groups.get(id) ?? [];
-            const state = coverage(episodeIds, saved, picked);
+            const state = coverage(episodeIds, kept, picked);
             return {
               value: id,
               before: choosing && (
@@ -160,8 +158,7 @@ export function Series({ id }: { id: string }) {
                     indeterminate={state.indeterminate}
                     disabled={!ready || (managing && !episodeIds.length && !complete)}
                     onCheckedChange={(checked) => {
-                      if (!checked && !picked) remove(episodeIds);
-                      else setPicks(toggleGroup(expanded, id, checked));
+                      editGroup(id, episodeIds, checked);
                     }}
                   />
                 </div>
@@ -184,32 +181,13 @@ export function Series({ id }: { id: string }) {
         episodes(id)
       )}
       {choosing && (
-        <div className={styles.confirm}>
-          <span role="status">
-            {managing && !ids.length
-              ? "Uncheck an episode or season to review removal."
-              : summary(picks, id)}
-          </span>
-          <Button
-            disabled={!ready || !ids.length}
-            pending={busy}
-            onClick={() =>
-              change(
-                { kind: "batch", ids, onAccepted: accepted },
-                { onSuccess: () => setChoosing(false) },
-              )
-            }
-          >
-            Download selected
-          </Button>
-          {error && (
-            <span role="alert">
-              {removalFailed
-                ? "Couldn’t remove this selection. Review it and try again."
-                : "Couldn’t finish. The remaining items are still selected."}
-            </span>
-          )}
-        </div>
+        <DraftBar
+          id={id}
+          picks={picks}
+          setPicks={setPicks}
+          removals={removals}
+          setRemovals={setRemovals}
+        />
       )}
     </section>
   );
