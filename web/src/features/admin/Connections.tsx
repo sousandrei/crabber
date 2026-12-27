@@ -41,14 +41,16 @@ export function Connections(props: ConnectionProps) {
           name="Jellyfin"
           configured={setup.jellyfinConfigured}
           changed={!!draft.media || !!draft.jellyfinMedia}
-          detail={root ?? "Set the media folder and Jellyfin path."}
+          detail={
+            root ? `Shared media folder · ${root}` : "Set the folder Crabber shares with Jellyfin."
+          }
           lock={managed["indexers.media"] && managed["jellyfin.paths"]}
         >
           <ConnectionEditor
             name="Media folders"
             button="Edit"
             disabled={saving}
-            description="Use the same path for both services unless Jellyfin sees a different folder."
+            description="Crabber sends downloads to a shared folder. Jellyfin reads the same files there."
             apply={(data) => {
               const media = read(data, "media"),
                 jellyfinMedia = read(data, "jellyfinMedia");
@@ -68,7 +70,8 @@ export function Connections(props: ConnectionProps) {
           >
             <TextInput
               name="media"
-              label="Media folder in Crabber"
+              label="Shared folder in Crabber"
+              hint="Enter the full path Crabber sees, for example /data/media. This is the destination for torrents."
               required
               readOnly={!!managed["indexers.media"]}
               defaultValue={root}
@@ -77,7 +80,12 @@ export function Connections(props: ConnectionProps) {
             {!managed["jellyfin.paths"] ? (
               <TextInput
                 name="jellyfinMedia"
-                label="Folder in Jellyfin"
+                label="Same folder in Jellyfin"
+                hint={
+                  settings.jellyfinMedia
+                    ? "Enter the path Jellyfin sees for this folder."
+                    : "Leave blank if the paths match. If Jellyfin sees /data/media as /movies, enter /movies."
+                }
                 required={!!settings.jellyfinMedia}
                 defaultValue={draft.jellyfinMedia ?? settings.jellyfinMedia}
               />
@@ -137,6 +145,7 @@ export function Connections(props: ConnectionProps) {
               <PasswordInput
                 name="key"
                 label="TMDB v3 API key"
+                hint="Use your personal key from The Movie Database to add trending and upcoming titles to Discover."
                 autoComplete="new-password"
                 defaultValue={draft.tmdbKey}
                 pattern="[a-zA-Z0-9]+"
@@ -154,7 +163,7 @@ export function Connections(props: ConnectionProps) {
         <Indexers {...props} />
         <Row
           name="FlareSolverr"
-          detail="Optional for community indexers"
+          detail="Optional browser verification for torrent sites"
           configured={settings.flaresolverrConfigured}
           changed={!!draft.flaresolverrUrl}
           lock={managed["indexers.flaresolverr"]}
@@ -169,6 +178,7 @@ export function Connections(props: ConnectionProps) {
               name="url"
               type="url"
               label="FlareSolverr URL"
+              hint="Enter the address Crabber uses to reach your FlareSolverr service, including the port."
               defaultValue={draft.flaresolverrUrl}
               required
             />

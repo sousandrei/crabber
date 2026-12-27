@@ -60,12 +60,28 @@ export function Server({ settings }: { settings: GetSettingsResponse }) {
         <dl>
           <div className={styles.entry}>
             <dt>
-              Media folder
+              Shared media folder in Crabber
               <Source source={settings.managedBy["indexers.media"]} />
             </dt>
             <dd>{settings.media ?? "Not configured"}</dd>
           </div>
+          {settings.jellyfinMedia && (
+            <div className={styles.entry}>
+              <dt>Same folder in Jellyfin</dt>
+              <dd>{settings.jellyfinMedia}</dd>
+            </div>
+          )}
+          {settings.usenetComplete && (
+            <div className={styles.entry}>
+              <dt>Completed Usenet downloads in Crabber</dt>
+              <dd>{settings.usenetComplete}</dd>
+            </div>
+          )}
         </dl>
+        <p>
+          These are the saved paths. Change the shared folder under Connections → Jellyfin. SABnzbd
+          can use its own completed downloads folder.
+        </p>
       </section>
     </>
   );
