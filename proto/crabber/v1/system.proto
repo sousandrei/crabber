@@ -3,7 +3,7 @@ syntax = "proto3";
 package crabber.v1;
 
 service SystemService {
-  // Sample server load and capacity of configured media folders.
+  // Read service health, reserved space and media folder capacity.
   rpc GetResources(GetResourcesRequest) returns (GetResourcesResponse);
   // Read known media file sizes without walking the filesystem.
   rpc GetMediaSizes(GetMediaSizesRequest) returns (GetMediaSizesResponse);
@@ -38,9 +38,8 @@ message GetResourcesRequest {}
 
 message GetResourcesResponse {
   SystemInfo info = 1;
-  optional float cpu_percent = 2;
-  optional uint64 total_memory = 3;
-  optional uint64 available_memory = 4;
+  reserved 2 to 4;
+  reserved "cpu_percent", "total_memory", "available_memory";
   optional uint64 reserved_bytes = 5;
   repeated MediaVolume volumes = 6;
   bool database_ready = 7;

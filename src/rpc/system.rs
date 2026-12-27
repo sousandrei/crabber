@@ -1,6 +1,5 @@
 mod resources;
 use super::messages::crabber::v1 as api;
-pub(super) use resources::Sampler;
 use std::{future::ready, time::Duration};
 
 use connectrpc::{
@@ -21,7 +20,6 @@ use super::{
 };
 
 pub(super) struct System {
-    pub samples: Sampler,
     pub started: Instant,
     pub shutdown: watch::Receiver<()>,
 }
@@ -42,7 +40,7 @@ impl SystemService for System {
     ) -> ServiceResult<impl Encodable<api::GetResourcesResponse> + Send + use<'a>> {
         super::access::identity(&ctx)?;
         let db = super::access::database(&ctx)?;
-        Response::ok(self.samples.read(db, info(self.started)).await)
+        Response::ok(resources::read(db, info(self.started)).await)
     }
 
     async fn get_media_sizes<'a>(

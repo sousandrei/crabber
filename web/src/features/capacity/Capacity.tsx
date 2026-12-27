@@ -1,6 +1,5 @@
-import { Cpu, HardDrive, MemoryStick, Server } from "lucide-react";
+import { HardDrive } from "lucide-react";
 import { useContext } from "react";
-import { useSession } from "../../api/context";
 import type { MediaVolume } from "../../api/generated/crabber/v1/system_pb";
 import { DownloadContext } from "../activity/useDownloads";
 import styles from "./Capacity.module.css";
@@ -35,29 +34,12 @@ function Disk({ volume, multiple }: { volume: MediaVolume; multiple: boolean }) 
   );
 }
 
-function uptime(seconds: bigint) {
-  const minutes = Math.floor(Number(seconds) / 60);
-  if (minutes < 1) return "under a minute";
-  if (minutes < 60) return `${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  return hours < 24
-    ? `${hours} hr ${minutes % 60} min`
-    : `${Math.floor(hours / 24)} d ${hours % 24} hr`;
-}
-
 export function Operations() {
-  const { downloadsConfigured } = useSession();
   const { data, isPending } = useResources(5000);
-  const { failed, snapshot } = useContext(DownloadContext);
-  if (!data)
-    return <p role="status">{isPending ? "Checking server…" : "Server metrics unavailable"}</p>;
-  const { volumes, cpuPercent, totalMemory, availableMemory, info, reservedBytes } = data;
-  const rates = snapshot?.downloads.reduce(
-    (sum, d) => sum + (d.progress?.bytesPerSecond ?? 0n),
-    0n,
-  );
+  if (!data) return <p role="status">{isPending ? "Checking storage…" : "Storage unavailable"}</p>;
+  const { volumes, reservedBytes } = data;
   return (
-    <section aria-label="Server resources" className={styles.overview}>
+    <section aria-label="Media storage" className={styles.overview}>
       <div className={styles.stats}>
         {volumes.length ? (
           volumes.map((v) => <Disk key={v.client} volume={v} multiple={volumes.length > 1} />)
@@ -70,52 +52,10 @@ export function Operations() {
             <strong>{data.storageReady ? "Not configured" : "Unavailable"}</strong>
           </div>
         )}
-        <div>
-          <span>
-            <Cpu size={17} aria-hidden />
-            Server CPU
-          </span>
-          <strong>{cpuPercent === undefined ? "Sampling…" : `${Math.round(cpuPercent)}%`}</strong>
-        </div>
-        <div>
-          <span>
-            <MemoryStick size={17} aria-hidden />
-            Memory
-          </span>
-          <strong>
-            {totalMemory && availableMemory !== undefined ? (
-              <>
-                {bytes(totalMemory - availableMemory)} <small>of {bytes(totalMemory)}</small>
-              </>
-            ) : (
-              "Unavailable"
-            )}
-          </strong>
-        </div>
       </div>
-      <div className={styles.health}>
-        <span>
-          <Server size={15} aria-hidden />
-          Crabber {info?.version}
-          {info && ` · Up ${uptime(info.uptimeSeconds)}`}
-        </span>
-        <span data-ok={data.databaseReady}>
-          Database {data.databaseReady ? "online" : "unavailable"}
-        </span>
-        {downloadsConfigured && (
-          <span data-ok={!!snapshot && !failed && !snapshot?.unavailable}>
-            {failed || snapshot?.unavailable
-              ? "Client connection interrupted"
-              : snapshot
-                ? "Download feed live"
-                : "Connecting…"}
-          </span>
-        )}
-        {reservedBytes !== undefined && reservedBytes > 0n && (
-          <span>{bytes(reservedBytes)} reserved</span>
-        )}
-        {rates !== undefined && rates > 0n && <span>{bytes(rates)}/s reported</span>}
-      </div>
+      {reservedBytes !== undefined && reservedBytes > 0n && (
+        <p className={styles.reserved}>{bytes(reservedBytes)} reserved for downloads</p>
+      )}
     </section>
   );
 }
