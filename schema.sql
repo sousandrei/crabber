@@ -211,3 +211,10 @@ CREATE TABLE access_session (
 ) STRICT;
 
 CREATE INDEX access_session_expiry ON access_session(expires_at);
+
+CREATE TABLE library_links (
+    title_id TEXT PRIMARY KEY NOT NULL REFERENCES titles(id),
+    relative_path TEXT UNIQUE NOT NULL,
+    identity TEXT NOT NULL,
+    source_stamp TEXT NOT NULL
+);

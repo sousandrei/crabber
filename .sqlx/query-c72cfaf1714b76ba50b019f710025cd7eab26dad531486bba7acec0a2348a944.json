@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO scheduled_jobs(kind,scope,scheduled_at,next_run)\n                VALUES ('publish',?,unixepoch(),unixepoch())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "c72cfaf1714b76ba50b019f710025cd7eab26dad531486bba7acec0a2348a944"
+}

@@ -5,6 +5,9 @@ impl Manager {
     // A scan can finish after the creation notification. Reconstruct the verified
     // path on demand without treating the local file as evidence of playback.
     pub(crate) async fn playback_path(&self, title: TitleId) -> sqlx::Result<Option<String>> {
+        if self.db.media_root.is_some() {
+            return self.db.published_path(title).await;
+        }
         let (TitleId::Media(id), Some(library)) = (title, self.db.library.get()) else {
             return Ok(None);
         };

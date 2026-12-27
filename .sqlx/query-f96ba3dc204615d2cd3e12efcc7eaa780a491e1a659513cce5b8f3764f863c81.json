@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM jellyfin_items WHERE title_id=?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "f96ba3dc204615d2cd3e12efcc7eaa780a491e1a659513cce5b8f3764f863c81"
+}

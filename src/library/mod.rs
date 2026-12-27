@@ -4,6 +4,7 @@ mod events;
 pub(crate) use events::listen;
 mod matching;
 mod playback;
+pub(crate) mod publish;
 pub(crate) use playback::Target;
 pub(crate) mod cookie;
 mod sessions;
@@ -85,10 +86,7 @@ impl Settings {
         }
         libraries.iter().flat_map(|l| &l.locations).any(|p| {
             let p = p.replace('\\', "/");
-            !p.is_empty()
-                && (root.starts_with(&p)
-                    || root.join("movies") == Path::new(&p)
-                    || root.join("shows") == Path::new(&p))
+            !p.is_empty() && root == Path::new(&p)
         })
     }
 }

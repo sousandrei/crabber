@@ -1,0 +1,52 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT NULL AS \"folder?: String\", output AS \"file!\",stamp AS \"stamp!\",NULL AS \"bytes?: i64\"\n            FROM nzb_titles WHERE title_id=?1 AND stamp IS NOT NULL\n            UNION ALL SELECT j.completed, f.path, f.stamp, f.bytes\n            FROM torrent_files f JOIN torrent_jobs j USING(hash) WHERE title_id=?1 AND stamp IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "name": "folder?: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "name": "file!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nzb_titles",
+            "name": "output"
+          }
+        }
+      },
+      {
+        "name": "stamp!",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nzb_titles",
+            "name": "stamp"
+          }
+        }
+      },
+      {
+        "name": "bytes?: i64",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "24fcb2b60297dfba299e1d83a8af446f42bab2b891cdbaa47ede1b5d978b3092"
+}

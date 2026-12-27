@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT relative_path,identity,source_stamp FROM library_links WHERE title_id=?",
+  "describe": {
+    "columns": [
+      {
+        "name": "relative_path",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "library_links",
+            "name": "relative_path"
+          }
+        }
+      },
+      {
+        "name": "identity",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "library_links",
+            "name": "identity"
+          }
+        }
+      },
+      {
+        "name": "source_stamp",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "library_links",
+            "name": "source_stamp"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "caae407d6adddad24e799b24cee73f6764490d97f37a7ec88510c37447ded530"
+}

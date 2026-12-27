@@ -130,6 +130,17 @@ impl Database {
         let Some(library) = self.library.get() else {
             return Ok(());
         };
+        if self.media_root.is_some() {
+            let key = title.to_string();
+            sqlx::query!(
+                "INSERT OR REPLACE INTO scheduled_jobs(kind,scope,scheduled_at,next_run)
+                VALUES ('publish',?,unixepoch(),unixepoch())",
+                key
+            )
+            .execute(tx)
+            .await?;
+            return Ok(());
+        }
         let Some(path) = library.map(&root.join(file)) else {
             return Ok(());
         };

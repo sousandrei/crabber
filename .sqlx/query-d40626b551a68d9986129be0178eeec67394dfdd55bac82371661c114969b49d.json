@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT title_id as \"id!\" FROM (\n           SELECT title_id FROM nzb_titles WHERE stamp IS NOT NULL\n           UNION SELECT title_id FROM torrent_files WHERE stamp IS NOT NULL AND title_id IS NOT NULL\n        ) EXCEPT SELECT title_id FROM library_links",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "torrent_files",
+            "name": "title_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "d40626b551a68d9986129be0178eeec67394dfdd55bac82371661c114969b49d"
+}

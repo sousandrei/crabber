@@ -124,18 +124,25 @@ pub(super) async fn validate(
     let mapping = settings
         .jellyfin
         .ok_or_else(|| invalid("Connect Jellyfin"))?;
-    let check = |root: &Path| mapping.covers(root, &locations);
+    let root = settings
+        .indexers
+        .media
+        .as_deref()
+        .ok_or_else(|| invalid("Choose a media folder"))?;
+    writable(Path::new(root)).await?;
+    let organized = Path::new(root).join("library");
+    for (folder, kind) in [("movies", "movies"), ("shows", "tvshows")] {
+        if !locations.iter().any(|library| {
+            library.collection_type.as_deref() == Some(kind)
+                && mapping.covers(&organized.join(folder), std::slice::from_ref(library))
+        }) {
+            return Err(invalid(
+                "Connect Jellyfin to library/movies and library/shows inside the media folder",
+            ));
+        }
+    }
 
     if let Some(client) = settings.qbittorrent {
-        let root = settings
-            .indexers
-            .media
-            .as_deref()
-            .ok_or_else(|| invalid("Choose a torrent media folder"))?;
-        writable(Path::new(root)).await?;
-        if !check(Path::new(root)) {
-            return Err(invalid("Map the torrent destination to a Jellyfin library"));
-        }
         client
             .validate(root, metrics)
             .await
@@ -143,9 +150,7 @@ pub(super) async fn validate(
     }
     if let Some(client) = settings.sabnzbd {
         writable(&client.complete).await?;
-        if !check(&client.complete) {
-            return Err(invalid("Map completed NZBs to a Jellyfin library"));
-        }
+
         client
             .validate(metrics)
             .await

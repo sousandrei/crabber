@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO library_links(title_id,relative_path,identity,source_stamp) VALUES(?,?,?,?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "32811a11dfdacf3ff3f880d7d1bef405c770755f7854c7b6397fd163daac0b52"
+}

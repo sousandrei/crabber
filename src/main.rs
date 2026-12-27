@@ -107,6 +107,7 @@ async fn serve(deployment: Deployment, first: bool) -> Result<bool> {
         tracing::error!("Database or media storage unavailable, pausing normal work");
     }
 
+    database.media_root = settings.indexers.media.as_ref().map(PathBuf::from);
     let database = Arc::new(database);
     let mut scheduler = scheduler::Scheduler::new(database.clone(), job_metrics);
     library::Library::register(
@@ -117,6 +118,7 @@ async fn serve(deployment: Deployment, first: bool) -> Result<bool> {
         &mut scheduler,
     )
     .await?;
+    library::publish::register(&database, &mut scheduler).await?;
     let mapping = settings.qbittorrent.as_mut().and_then(|q| q.paths.take());
     let client = settings
         .qbittorrent

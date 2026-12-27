@@ -12,6 +12,7 @@ mod library;
 mod my_media;
 mod narrow;
 pub(crate) mod nzb;
+pub(crate) mod publishing;
 pub(crate) mod recovery;
 mod removal;
 pub(crate) mod retention;
@@ -48,6 +49,7 @@ pub struct Database {
     retention: std::sync::OnceLock<crate::configuration::Retention>,
     pub(crate) history: std::sync::OnceLock<crate::configuration::History>,
     pub(crate) retention_changes: tokio::sync::Mutex<()>,
+    pub(crate) media_root: Option<PathBuf>,
     pub(crate) library: std::sync::OnceLock<crate::library::Library>,
 }
 
@@ -94,6 +96,7 @@ impl Database {
             retention: std::sync::OnceLock::new(),
             history: std::sync::OnceLock::new(),
             retention_changes: tokio::sync::Mutex::new(()),
+            media_root: None,
             library: std::sync::OnceLock::new(),
             jobs_changed: std::sync::Arc::default(),
             path: path.to_owned(),

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM library_links WHERE title_id=?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "09a83411507f643192814b3a39e7b4a656d74f56ca535d123a9d9e7a12c6018b"
+}
