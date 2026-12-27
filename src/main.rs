@@ -104,9 +104,12 @@ async fn serve(deployment: Deployment, first: bool) -> Result<bool> {
         .sabnzbd
         .as_ref()
         .map(|client| client.complete.clone());
-    database
-        .storage
-        .configure(torrent_root.into_iter().chain(nzb_root));
+    database.storage.configure(
+        torrent_root
+            .into_iter()
+            .map(|path| ("qBittorrent", path))
+            .chain(nzb_root.map(|path| ("SABnzbd", path))),
+    );
     if !database.available().await {
         tracing::error!("Database or media storage unavailable, pausing normal work");
     }

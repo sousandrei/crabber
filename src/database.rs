@@ -1,6 +1,7 @@
 pub(crate) mod acquisition;
 mod activity;
 pub(crate) mod backup;
+pub(crate) mod capacity;
 mod catalog;
 pub(crate) mod collections;
 mod health;

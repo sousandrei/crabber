@@ -191,6 +191,7 @@ async fn simultaneous_reservations_cannot_overcommit_and_removal_releases_space(
         db.reserve_space("b", 80, 100, "{}", None)
     )?;
     assert!(matches!((a, b), (100, 20) | (20, 100)));
+    assert_eq!(db.reserved_bytes().await?, 80);
     let (winner, other) = if a == 100 { ("a", "b") } else { ("b", "a") };
     // Crash between reserving space and recording client ownership.
     db.repair_reservations().await?;
@@ -200,6 +201,7 @@ async fn simultaneous_reservations_cannot_overcommit_and_removal_releases_space(
     assert_eq!(db.reserve_space(winner, 80, 100, "{}", None).await?, 100);
 
     assert!(db.cancel_request(winner).await?);
+    assert_eq!(db.reserved_bytes().await?, 0);
     assert_eq!(db.reserve_space(other, 80, 100, "{}", None).await?, 100);
     assert!(db.reserve_space(winner, 1, 100, "{}", None).await.is_err());
     db.close().await;

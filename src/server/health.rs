@@ -67,7 +67,7 @@ mod tests {
         let media = dir.path().join("media");
         let offline = dir.path().join("offline");
         let mut db = Database::open(&dir.path().join("crabber.db")).await?;
-        db.storage.configure([media.clone()]);
+        db.storage.configure([("qBittorrent", media.clone())]);
         let db = Arc::new(db);
         let readiness = Readiness::default();
         readiness.set(true);
@@ -76,11 +76,13 @@ mod tests {
         assert_probes(&app, StatusCode::SERVICE_UNAVAILABLE).await;
         std::fs::create_dir(&media)?;
         assert_probes(&app, StatusCode::OK).await;
+        assert!(db.storage.volumes().await[0].1.is_some());
         std::fs::rename(&media, &offline)?;
         assert_probes(&app, StatusCode::SERVICE_UNAVAILABLE).await;
 
         std::fs::create_dir(&media)?;
         assert_probes(&app, StatusCode::SERVICE_UNAVAILABLE).await;
+        assert!(db.storage.volumes().await[0].1.is_none());
         std::fs::rename(&media, dir.path().join("replacement"))?;
         std::fs::rename(offline, media)?;
         assert_probes(&app, StatusCode::OK).await;

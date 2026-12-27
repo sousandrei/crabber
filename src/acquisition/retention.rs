@@ -1,6 +1,6 @@
 use super::Manager;
 use crate::{
-    database::retention::Unit,
+    database::capacity::estimated_bytes,
     library::Target,
     media::{MediaId, TitleId},
 };
@@ -18,16 +18,6 @@ struct Review {
     torrent: bool,
     targets: Vec<Target>,
     history: Vec<(String, Option<i64>)>,
-}
-
-fn estimated_bytes(unit: &Unit) -> Option<u64> {
-    if let Some(bytes) = unit.bytes {
-        return u64::try_from(bytes).ok();
-    }
-    let (_, file) = unit.stamp.as_ref()?.split_once('|')?;
-    let (_, size, _): (serde::de::IgnoredAny, u64, serde::de::IgnoredAny) =
-        serde_json::from_str(file).ok()?;
-    Some(size)
 }
 
 impl Manager {
@@ -74,7 +64,9 @@ impl Manager {
                 .jellyfin_item(title)
                 .await?
                 .context("waiting for Jellyfin")?;
-            bytes = bytes.saturating_add(estimated_bytes(unit).context("unverified size")?);
+            bytes = bytes.saturating_add(
+                estimated_bytes(unit.bytes, unit.stamp.as_deref()).context("unverified size")?,
+            );
             targets.push(Target {
                 item,
                 path,

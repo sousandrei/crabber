@@ -6,6 +6,7 @@ use tokio::sync::Mutex;
 pub(crate) struct Storage(Arc<Mutex<Vec<Root>>>);
 
 struct Root {
+    client: &'static str,
     path: PathBuf,
     identity: Option<file_id::FileId>,
 }
@@ -23,15 +24,35 @@ impl Root {
 }
 
 impl Storage {
-    pub(crate) fn configure(&mut self, paths: impl IntoIterator<Item = PathBuf>) {
+    pub(crate) fn configure(&mut self, paths: impl IntoIterator<Item = (&'static str, PathBuf)>) {
         let roots = paths
             .into_iter()
-            .map(|path| Root {
+            .map(|(client, path)| Root {
+                client,
                 path,
                 identity: None,
             })
             .collect();
         self.0 = Arc::new(Mutex::new(roots));
+    }
+
+    pub(crate) async fn volumes(&self) -> Vec<(&'static str, Option<fs2::FsStats>)> {
+        let mut roots = self.0.clone().lock_owned().await;
+        tokio::task::spawn_blocking(move || {
+            roots
+                .iter_mut()
+                .map(|root| {
+                    let stats = if root.available() {
+                        fs2::statvfs(&root.path).ok()
+                    } else {
+                        None
+                    };
+                    (root.client, stats)
+                })
+                .collect()
+        })
+        .await
+        .unwrap_or_default()
     }
 
     async fn available(&self) -> bool {

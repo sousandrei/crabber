@@ -1,7 +1,7 @@
 mod playback;
 use super::Database;
 use crate::configuration::Retention;
-pub(crate) use playback::Unit;
+
 use sqlx::SqliteConnection;
 
 impl Retention {

@@ -3,6 +3,10 @@ syntax = "proto3";
 package crabber.v1;
 
 service SystemService {
+  // Sample server load and capacity of configured media folders.
+  rpc GetResources(GetResourcesRequest) returns (GetResourcesResponse);
+  // Read known media file sizes without walking the filesystem.
+  rpc GetMediaSizes(GetMediaSizesRequest) returns (GetMediaSizesResponse);
   // Get the current Crabber version and server uptime.
   rpc GetSystemInfo(GetSystemInfoRequest) returns (GetSystemInfoResponse);
   // Stream system information immediately and then at the requested interval.
@@ -28,4 +32,39 @@ message WatchSystemInfoRequest {
 
 message WatchSystemInfoResponse {
   SystemInfo info = 1;
+}
+
+message GetResourcesRequest {}
+
+message GetResourcesResponse {
+  SystemInfo info = 1;
+  optional float cpu_percent = 2;
+  optional uint64 total_memory = 3;
+  optional uint64 available_memory = 4;
+  optional uint64 reserved_bytes = 5;
+  repeated MediaVolume volumes = 6;
+  bool database_ready = 7;
+  bool storage_ready = 8;
+}
+
+message MediaVolume {
+  string client = 1;
+  optional uint64 total_bytes = 2;
+  optional uint64 available_bytes = 3;
+}
+
+message GetMediaSizesRequest {
+  repeated string media_ids = 1;
+}
+
+message GetMediaSizesResponse {
+  // Missing entries do not have a verified size yet.
+  repeated MediaFile files = 1;
+}
+
+message MediaFile {
+  string media_id = 1;
+  string download_id = 2;
+  uint64 bytes = 3;
+  string client = 4;
 }

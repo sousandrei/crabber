@@ -25,6 +25,7 @@ pub mod services;
 fn services(shutdown: watch::Receiver<()>) -> connectrpc::Router {
     let system = system::System {
         started: Instant::now(),
+        samples: system::Sampler::default(),
         shutdown: shutdown.clone(),
     };
     connectrpc::Router::new()

@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT coalesce(sum(reserved),0) AS \"reserved!: i64\"\n        FROM acquisitions WHERE EXISTS(SELECT 1 FROM acquisition_titles WHERE acquisition_id=acquisitions.id)",
+  "describe": {
+    "columns": [
+      {
+        "name": "reserved!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a21c2d2e61cc67fe57fe7f2c96d82b99c205e9e57c1c83e0512738cd602ca1ee"
+}
