@@ -16,6 +16,7 @@ import { Button } from "./Button/Button";
 import { Checkbox } from "./Choice/Checkbox";
 import { RadioGroup } from "./Choice/RadioGroup";
 import { Switch } from "./Choice/Switch";
+import { RetryExample } from "./ContentState/ContentState.example";
 import styles from "./DesignSystem.stories.module.css";
 import { DropdownMenu } from "./DropdownMenu/DropdownMenu";
 import { Accordion } from "./Expansion/Accordion";
@@ -220,6 +221,10 @@ function Gallery() {
       <section>
         <h2>Download Item</h2>
         <DownloadExample single />
+      </section>
+      <section>
+        <h2>Content State</h2>
+        <RetryExample />
       </section>
       <section>
         <h2>Navigation Bar</h2>
