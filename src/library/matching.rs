@@ -43,6 +43,15 @@ pub(super) fn playable(entry: &Entry, kind: &str) -> bool {
         }
 }
 
+// A mixed library may classify a standalone episode as a movie named after
+// its SABnzbd job directory. Only accept that fallback at the verified file.
+fn mixed_episode(entry: &Entry, kind: &str, managed: Option<&str>) -> bool {
+    kind == "Episode"
+        && managed.is_some()
+        && entry.path.as_deref() == managed
+        && playable(entry, "Movie")
+}
+
 impl Library {
     pub(crate) async fn lookup(
         &self,
@@ -73,10 +82,11 @@ impl Library {
         let id = title.item.id();
         if let Some(known) = db.jellyfin_item(id).await? {
             let entries = client.by_ids(std::slice::from_ref(&known)).await?;
-            if entries
-                .iter()
-                .any(|e| e.id == known && playable(e, kind) && shared(title, e) != Some(false))
-            {
+            if entries.iter().any(|e| {
+                e.id == known
+                    && (playable(e, kind) || mixed_episode(e, kind, managed))
+                    && shared(title, e) != Some(false)
+            }) {
                 return Ok(Some(client.watch(&known)));
             }
             db.unmatch_jellyfin(&known).await?;
@@ -127,10 +137,41 @@ impl Library {
                 }
             }
         }
+        if path_match.is_none()
+            && kind == "Episode"
+            && let Some(folder) = managed.and_then(|path| path.rsplit(['/', '\\']).nth(1))
+            && folder.starts_with("crabber-")
+        {
+            for entry in client.candidates("Movie", folder).await? {
+                if mixed_episode(&entry, kind, managed) && shared(title, &entry) != Some(false) {
+                    path_match = Some(entry.id);
+                    break;
+                }
+            }
+        }
         if let Some(item) = path_match {
             db.match_jellyfin(id, &item).await?;
             return Ok(Some(client.watch(&item)));
         }
         Ok(None)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mixed_library_episode_requires_exact_verified_path_and_real_video() {
+        let path = "/media/usenet/crabber-job/series.s01e01.mkv";
+        let mut item: Entry = serde_json::from_value(serde_json::json!({
+            "Id":"item", "Type":"Movie", "Path":path
+        }))
+        .unwrap();
+        assert!(mixed_episode(&item, "Episode", Some(path)));
+        assert!(!mixed_episode(&item, "Episode", None));
+        assert!(!mixed_episode(&item, "Episode", Some("/media/other.mkv")));
+        item.location_type = Some("Virtual".into());
+        assert!(!mixed_episode(&item, "Episode", Some(path)));
     }
 }
