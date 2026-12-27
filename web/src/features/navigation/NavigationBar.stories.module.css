@@ -1,0 +1,22 @@
+.preview {
+  max-width: 1280px;
+  margin: auto;
+  padding-inline: 5vw;
+}
+.content {
+  padding-block: clamp(20px, 4vw, 60px) 110px;
+  overflow-wrap: anywhere;
+}
+.content > section + section {
+  margin-top: 16px;
+}
+:is(.preview, .embedded)[data-top="true"] {
+  --mobile-bar-position: static;
+}
+
+.embedded .content {
+  padding: 0;
+}
+.embedded > header {
+  position: relative;
+}
