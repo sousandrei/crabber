@@ -48,7 +48,7 @@ export function Review({
     if (!valid || saving) return;
     setSaving(true);
     try {
-      await api.setup.completeSetup({ settings: draft }, { timeoutMs: 60000 });
+      await api.setup.completeSetup({ settings: draft }, { timeoutMs: 120_000 });
     } catch (cause) {
       failed(cause);
       setSaving(false);

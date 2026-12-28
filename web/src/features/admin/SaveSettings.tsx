@@ -40,7 +40,7 @@ export function useValidation(draft: Draft) {
       try {
         const result = await api.setup.validateSetup(
           { settings: draft },
-          { signal, timeoutMs: 60000 },
+          { signal, timeoutMs: 120_000 },
         );
         if (!signal.aborted) setChecked({ draft, completed: result.usenetComplete });
       } catch (error) {
@@ -74,7 +74,7 @@ export function SaveSettings({ draft, saving, setSaving, discard }: Props) {
     if (!valid || saving) return;
     setSaving(true);
     try {
-      await api.setup.completeSetup({ settings: draft }, { timeoutMs: 60000 });
+      await api.setup.completeSetup({ settings: draft }, { timeoutMs: 120_000 });
       await signOut();
     } catch (error) {
       failed(error);

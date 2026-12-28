@@ -42,7 +42,7 @@ export function Indexers({
     try {
       await api.setup.testIndexer(
         { source, flaresolverrUrl: draft.flaresolverrUrl },
-        { signal, timeoutMs: 60000 },
+        { signal, timeoutMs: 90_000 },
       );
       return undefined;
     } catch (error) {
