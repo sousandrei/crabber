@@ -221,11 +221,8 @@ impl Manager {
             return Err(Error::Reserved);
         }
 
-        let client = self.client.clone().with_seeding(plan.source_limits);
-        if plan.source_limits != qbittorrent::Seeding::default() {
-            warn_about_file_removal(&client).await;
-        }
-        let result = client
+        let result = self
+            .client
             .submit_stopped(plan.selection, destination(&job))
             .await;
         match result {

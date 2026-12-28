@@ -42,9 +42,6 @@ pub struct Source {
     pub rate: Option<u32>,
     pub timeout: Option<u64>,
     pub solver: Option<String>,
-    pub ratio: Option<f64>,
-    pub minutes: Option<i32>,
-    pub inactive: Option<i32>,
 }
 
 #[derive(Default, Deserialize)]
@@ -180,10 +177,15 @@ impl Indexers {
         let mut configs = BTreeMap::new();
         for (id, encrypted) in db.indexers().await? {
             if !settings.sources.contains_key(&id) {
-                configs.insert(
-                    id.clone(),
-                    secret::open(&key, &id, encrypted).map_err(|_| Error::Key)?,
-                );
+                let mut saved: serde_json::Map<String, serde_json::Value> =
+                    secret::open(&key, &id, encrypted).map_err(|_| Error::Key)?;
+                // Legacy records included these fields even when no limit was set.
+                for field in ["ratio", "minutes", "inactive"] {
+                    saved.remove(field);
+                }
+                let source = serde_json::from_value(serde_json::Value::Object(saved))
+                    .map_err(|_| Error::Key)?;
+                configs.insert(id, source);
             }
         }
         configs.extend(settings.sources);

@@ -25,18 +25,14 @@ struct ShareLimits {
 }
 
 impl ShareLimits {
-    fn removes_files(&self, overrides: super::Seeding) -> bool {
+    fn removes_files(&self) -> bool {
         // Action 1 removes the torrent alone. Only 3 also removes its files.
-        self.action == 3
-            && (self.ratio
-                || self.seeding_time
-                || self.inactive_time
-                || overrides != super::Seeding::default())
+        self.action == 3 && (self.ratio || self.seeding_time || self.inactive_time)
     }
 }
 
 impl Client {
-    /// Check whether hitting an inherited or explicit limit can remove the data.
+    /// Check whether hitting a client share limit can remove the data.
     ///
     /// # Errors
     /// Reports transport errors and malformed preference responses.
@@ -44,7 +40,7 @@ impl Client {
         let body = self.get("api/v2/app/preferences", 1024 * 1024).await?;
         let limits: ShareLimits =
             serde_json::from_slice(&body).map_err(|_| Error::InvalidResponse)?;
-        Ok(limits.removes_files(self.seeding))
+        Ok(limits.removes_files())
     }
 
     /// Validate the connection and the media root in qBittorrent's filesystem.

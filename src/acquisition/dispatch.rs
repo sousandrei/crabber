@@ -113,11 +113,8 @@ impl Manager {
                     return Err("torrent already present");
                 }
 
-                let s = item.settings();
-                let limits = qbittorrent::Seeding::new(s.ratio, s.minutes, s.inactive)
-                    .map_err(|_| "invalid seeding limits")?;
                 let plan = Plan::prepare(metadata, wanted).map_err(|_| "file selection failed")?;
-                Ok(Payload::Torrent(plan.with_source_limits(limits)))
+                Ok(Payload::Torrent(plan))
             }
             Protocol::Usenet => {
                 self.usenet

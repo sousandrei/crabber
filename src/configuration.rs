@@ -130,6 +130,16 @@ impl Deployment {
     ) -> Result<Settings> {
         let mut builder = Config::builder().add_source(Config::try_from(ui)?);
         for setting in saved {
+            // Older installations could persist share limits. qBittorrent now owns them.
+            if matches!(
+                setting.name.as_str(),
+                "qbittorrent.seeding.ratio"
+                    | "qbittorrent.seeding.minutes"
+                    | "qbittorrent.seeding.inactive"
+            ) {
+                continue;
+            }
+
             // Only shared, non-secret fields belong here. The DB cannot redirect itself.
             anyhow::ensure!(
                 matches!(
@@ -141,9 +151,6 @@ impl Deployment {
                         | "logging.level"
                         | "logging.format"
                         | "logging.color"
-                        | "qbittorrent.seeding.ratio"
-                        | "qbittorrent.seeding.minutes"
-                        | "qbittorrent.seeding.inactive"
                 ),
                 "unsupported shared setting in database"
             );

@@ -98,11 +98,6 @@ async fn effective_limits_warn_only_when_the_client_can_delete_wanted_files() {
             client.capabilities().await.unwrap().removes_files_at_limit,
             warn
         );
-        let explicit = client.with_seeding(Seeding::new(None, Some(0), None).unwrap());
-        assert_eq!(
-            explicit.removes_files_at_limit().await.unwrap(),
-            action == 3
-        );
     }
 }
 
