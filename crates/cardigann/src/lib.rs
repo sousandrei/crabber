@@ -198,6 +198,7 @@ pub struct Hit {
 pub struct Client {
     base: Url,
     http: crabber_http::Client,
+    search_api: Option<(Url, crabber_http::Client)>,
     search: search::Search,
     download: response::Download,
     session: Session,
@@ -220,6 +221,26 @@ impl Client {
         let search = definition.search.clone().map_err(|_| Error::Unsupported)?;
         limits.spacing = limits.spacing.max(definition.delay);
         let base = Url::parse(endpoint).map_err(|_| Error::Invalid)?;
+        let login = definition.login.clone().map_err(|_| Error::Unsupported)?;
+        // YTS publishes a separate public search API. Pin both origins and keep
+        // downloads, credentials and custom endpoints on the configured site.
+        let search_api = if definition.id == "yts"
+            && base.as_str() == "https://yts.pw/"
+            && matches!(login, Login::Public)
+        {
+            let api = Url::parse("https://movies-api.accel.li/").map_err(|_| Error::Invalid)?;
+            let client = crabber_http::Client::with_budget(
+                "cardigann",
+                api.as_str(),
+                limits,
+                metrics,
+                Some(budget.clone()),
+            )
+            .map_err(|_| Error::Invalid)?;
+            Some((api, client))
+        } else {
+            None
+        };
         let http = crabber_http::Client::with_budget(
             "cardigann",
             base.as_str(),
@@ -228,7 +249,6 @@ impl Client {
             Some(budget),
         )
         .map_err(|_| Error::Invalid)?;
-        let login = definition.login.clone().map_err(|_| Error::Unsupported)?;
         if solver.is_some() && matches!(login, Login::Api(..)) {
             return Err(Error::Unsupported);
         }
@@ -236,6 +256,7 @@ impl Client {
         Ok(Self {
             base,
             http,
+            search_api,
             search,
             session,
             mappings: definition.mappings.clone(),
@@ -244,10 +265,16 @@ impl Client {
         })
     }
 
+    fn search_origin(&self) -> (&Url, &crabber_http::Client) {
+        self.search_api
+            .as_ref()
+            .map_or((&self.base, &self.http), |(url, http)| (url, http))
+    }
+
     /// # Errors
     /// Invalid template or cross-origin link.
     pub fn url(&self, keywords: &str) -> Result<String, Error> {
-        self.search.url(&self.base, keywords)
+        self.search.url(self.search_origin().0, keywords)
     }
 
     /// # Errors
@@ -263,21 +290,22 @@ impl Client {
     /// # Errors
     /// Invalid search parameters, transport failure or malformed response.
     pub async fn search_query(&self, query: &Query<'_>) -> Result<Vec<Hit>, Error> {
-        let urls = self.search.urls(&self.base, query, &self.mappings)?;
+        let (origin, http) = self.search_origin();
+        let urls = self.search.urls(origin, query, &self.mappings)?;
         let mut seen = std::collections::HashSet::new();
         let mut results = Vec::new();
         for url in urls {
-            let hits = self.parse(&self.page(&url).await?)?;
+            let hits = self.parse(&self.page(http, &url).await?)?;
             results.extend(hits.into_iter().filter(|hit| seen.insert(hit.link.clone())));
         }
         Ok(results)
     }
 
-    async fn page(&self, url: &str) -> Result<Vec<u8>, Error> {
+    async fn page(&self, http: &crabber_http::Client, url: &str) -> Result<Vec<u8>, Error> {
         if let Some(solver) = &self.solver {
-            self.session.solved(&self.http, solver, url).await
+            self.session.solved(http, solver, url).await
         } else {
-            self.session.get(&self.http, url, 8 << 20).await
+            self.session.get(http, url, 8 << 20).await
         }
     }
 
@@ -298,7 +326,7 @@ impl Client {
         if self.download.direct() || url.starts_with("magnet:?") {
             return Ok(url);
         }
-        let body = self.page(&url).await?;
+        let body = self.page(&self.http, &url).await?;
         self.download.resolve(
             &self.base,
             &url,
