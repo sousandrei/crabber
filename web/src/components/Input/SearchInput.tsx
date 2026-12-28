@@ -1,7 +1,7 @@
+import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
 import { Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { IconButton } from "../IconButton/IconButton";
 import styles from "./Input.module.css";
 
 type SearchInputProps = {
@@ -112,7 +112,15 @@ export function SearchInput({
         }}
       />
       {query ? (
-        <IconButton type="button" label="Clear search" icon={X} onClick={clear} />
+        <Button
+          className={styles.clear}
+          type="button"
+          aria-label="Clear search"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={clear}
+        >
+          <X size={17} aria-hidden />
+        </Button>
       ) : (
         shortcut && <kbd aria-hidden>/</kbd>
       )}

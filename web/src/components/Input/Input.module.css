@@ -107,8 +107,49 @@
   border-radius: 100px;
   padding-inline-end: 3px;
 }
-.search button {
-  flex-shrink: 0;
+.search:has(.clear) input {
+  padding-inline-end: 44px;
+}
+.clear {
+  position: absolute;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.clear::before,
+.clear svg {
+  grid-area: 1 / 1;
+}
+.clear::before {
+  content: "";
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+.clear:focus-visible::before {
+  outline: 2px solid var(--accent);
+}
+@media (hover: hover) {
+  .clear:hover {
+    color: var(--ink);
+  }
+  .clear:hover::before {
+    background: color-mix(in srgb, currentColor 9%, transparent);
+  }
+}
+.clear:active {
+  color: var(--accent);
+}
+.frame.search .clear:focus-visible {
+  outline: none;
 }
 .search kbd {
   flex-shrink: 0;
@@ -143,11 +184,23 @@
   .frame > svg {
     transition: transform 180ms;
   }
+  .clear {
+    transition: color 140ms;
+  }
+  .clear::before {
+    transition: background-color 140ms;
+  }
+  .clear svg {
+    transition: transform 120ms ease-out;
+  }
   .frame:focus-within > svg {
     transform: scale(1.09);
   }
+  .clear:active svg {
+    transform: scale(0.85);
+  }
   .error,
-  .search button {
+  .clear {
     animation: appear 140ms ease-out;
   }
 }
