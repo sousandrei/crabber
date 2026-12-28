@@ -107,6 +107,7 @@ pub(crate) async fn run(
         () = setup.reload.notified()=>true,
     };
 
+    tracing::info!(reload, "draining requests and background jobs");
     shutdown::drain(&readiness, stop, async {
         let _ = stop_streams.send(());
         let _ = stop_jobs.send(());
@@ -123,11 +124,17 @@ fn router(app: Router, http_metrics: HttpMetrics) -> Router {
         .make_span_with(request_span)
         .on_request(())
         .on_response(|response: &Response, elapsed: Duration, _: &Span| {
-            tracing::info!(
-                status_code = response.status().as_u16(),
-                latency_ms = elapsed.as_secs_f64() * 1000.0,
-                "HTTP response"
-            );
+            let status_code = response.status().as_u16();
+            let latency_ms = elapsed.as_secs_f64() * 1000.0;
+            if response.status().is_server_error() {
+                tracing::error!(status_code, latency_ms, "HTTP request failed");
+            } else if response.status().is_client_error() {
+                tracing::warn!(status_code, latency_ms, "HTTP request rejected");
+            } else if elapsed >= Duration::from_secs(5) {
+                tracing::info!(status_code, latency_ms, "slow HTTP response");
+            } else {
+                tracing::debug!(status_code, latency_ms, "HTTP response");
+            }
         });
 
     let middleware = ServiceBuilder::new()

@@ -161,7 +161,23 @@ impl Indexers {
         }
         let mut protocols = Vec::new();
         for (name, provider) in providers {
-            provider.test().await.map_err(|error| (name, error))?;
+            let started = std::time::Instant::now();
+            let indexer = provider.id.as_str();
+            tracing::info!(indexer, "testing indexer");
+            provider.test().await.map_err(|error| {
+                tracing::warn!(
+                    indexer,
+                    ?error,
+                    elapsed_ms = started.elapsed().as_millis(),
+                    "indexer check failed"
+                );
+                (name, error)
+            })?;
+            tracing::info!(
+                indexer,
+                elapsed_ms = started.elapsed().as_millis(),
+                "indexer check passed"
+            );
             protocols.push(provider.protocol);
         }
         Ok(protocols)

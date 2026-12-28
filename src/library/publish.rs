@@ -119,6 +119,7 @@ async fn reconcile(db: &Database, id: MediaId) -> Result<()> {
         let expected = link.identity.clone();
         tokio::task::spawn_blocking(move || files::remove(&base, &file, &expected)).await??;
         db.record_link(id, &path, None).await?;
+        tracing::info!(media_id=%id,"library link removed");
     }
 
     let Some(source) = source else { return Ok(()) };
@@ -153,5 +154,6 @@ async fn reconcile(db: &Database, id: MediaId) -> Result<()> {
         }),
     )
     .await?;
+    tracing::info!(media_id=%id,"library link published");
     Ok(())
 }

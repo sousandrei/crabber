@@ -71,6 +71,13 @@ impl Indexers {
             };
             results.collect(&mut solver, start + window).await;
         }
+        tracing::info!(
+            results = results.releases.len(),
+            failed = results.errors.len(),
+            timed_out = results.timed_out,
+            elapsed_ms = start.elapsed().as_millis(),
+            "indexer search complete"
+        );
         results
     }
 
@@ -101,6 +108,11 @@ impl Results {
         while !tasks.is_empty() {
             match timeout_at(deadline, tasks.join_next()).await {
                 Ok(Some(Ok((provider, Ok(list))))) => {
+                    tracing::debug!(
+                        indexer = provider.id,
+                        results = list.len(),
+                        "indexer returned candidates"
+                    );
                     self.releases
                         .extend(list.iter().cloned().map(|release| Candidate {
                             provider: provider.clone(),
@@ -108,6 +120,7 @@ impl Results {
                         }));
                 }
                 Ok(Some(Ok((provider, Err(error))))) => {
+                    tracing::warn!(indexer = provider.id, ?error, "indexer search failed");
                     self.errors.insert(provider.id.clone(), error);
                 }
                 _ => {

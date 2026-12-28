@@ -206,6 +206,9 @@ impl Tracker {
         let repairs = match response.and_then(|changes| state.apply(&changes)) {
             Ok(repairs) => repairs,
             Err(error) => {
+                if !state.unavailable {
+                    tracing::warn!("qBittorrent progress unavailable");
+                }
                 state.unavailable = true;
                 for transfer in state.transfers.values_mut() {
                     transfer.clock.suspend();
@@ -216,6 +219,9 @@ impl Tracker {
                 return Err(error.into());
             }
         };
+        if state.unavailable {
+            tracing::info!("qBittorrent progress restored");
+        }
         state.unavailable = false;
         let now = OffsetDateTime::now_utc();
         self.observe_progress(&mut state, now.unix_timestamp())

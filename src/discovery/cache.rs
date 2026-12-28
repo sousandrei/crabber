@@ -98,7 +98,21 @@ impl Cache {
         }
 
         let mode = req.mode;
-        let results = (self.fetch)(req).await?;
+        let source = req.source;
+        let started = std::time::Instant::now();
+        let results = (self.fetch)(req).await.inspect_err(|_| {
+            tracing::warn!(
+                ?source,
+                elapsed_ms = started.elapsed().as_millis(),
+                "metadata provider request failed"
+            );
+        })?;
+        tracing::debug!(
+            ?source,
+            results = results.len(),
+            elapsed_ms = started.elapsed().as_millis(),
+            "metadata received"
+        );
         self.authorize(mode)?;
         let mut hits = Vec::with_capacity(results.len());
         for result in results {

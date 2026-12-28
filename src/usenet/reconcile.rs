@@ -258,6 +258,14 @@ impl Manager {
                 .update_nzb(&job.id, &slot.nzo_id, state, &[])
                 .await?;
         }
+        if job.state != state {
+            tracing::info!(
+                terminal = terminal(state),
+                completed = state == "Completed",
+                replacement = state == "Needs replacement",
+                "SABnzbd job changed"
+            );
+        }
         let progress = progress::status(state, Some(slot));
         if terminal(state) || !slot.mbleft.is_empty() {
             self.db

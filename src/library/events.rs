@@ -14,6 +14,7 @@ pub(crate) async fn listen(db: &Database) {
     loop {
         if let Ok(session) = library.background(db).await {
             if let Ok(mut events) = session.client.events().await {
+                tracing::info!("Jellyfin event stream connected");
                 recover(db).await;
                 loop {
                     tokio::select! {
@@ -49,6 +50,7 @@ pub(crate) async fn listen(db: &Database) {
             }
         }
 
+        tracing::warn!(retry_seconds = delay, "Jellyfin event stream unavailable");
         tokio::select! {
             () = library.reconnect.notified() => delay = 1,
             () = sleep(Duration::from_secs(delay)) => delay = (delay * 2).min(60),

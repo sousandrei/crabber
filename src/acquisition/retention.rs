@@ -203,6 +203,11 @@ impl Manager {
                 .queue_removal(job, ids, Some(&guard))
                 .await?;
         }
+        tracing::info!(
+            automatic = confirmed.is_none(),
+            torrent = review.torrent,
+            "retention cleanup queued"
+        );
         Ok(true)
     }
 }

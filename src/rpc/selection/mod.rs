@@ -106,6 +106,7 @@ impl SelectionService for Service {
             )
             .await
             .map_err(release_error)?;
+        tracing::info!("manual alternative queued");
         Response::ok(api::ChooseReleaseResponse::default())
     }
 
@@ -153,6 +154,7 @@ impl SelectionService for Service {
                 "This search is no longer waiting",
             ));
         }
+        tracing::info!("immediate search requested");
         Response::ok(api::RetrySearchResponse::default())
     }
 
@@ -170,6 +172,7 @@ impl SelectionService for Service {
         if !db.retry_library_update(id).await.map_err(storage)? {
             return Err(changed());
         }
+        tracing::info!("library refresh requested");
         Response::ok(api::RetryLibraryUpdateResponse::default())
     }
 
@@ -367,6 +370,7 @@ impl SelectionService for Service {
             .set_retention(&root.id().to_string(), policy)
             .await
             .map_err(storage)?;
+        tracing::info!("retention updated");
         Response::ok(api::SetRetentionResponse::default())
     }
 
@@ -389,6 +393,7 @@ impl SelectionService for Service {
                 }
                 _ => storage(e),
             })?;
+        tracing::info!(acquisitions = acquisition_ids.len(), "selection saved");
         Response::ok(api::DownloadResponse {
             acquisition_ids,
             ..Default::default()
@@ -474,6 +479,7 @@ impl SelectionService for Service {
         if !cancelled {
             return Err(changed());
         }
+        tracing::info!("selection cancelled");
         Response::ok(api::CancelResponse::default())
     }
 
@@ -535,6 +541,7 @@ impl SelectionService for Service {
         {
             return Err(changed());
         }
+        tracing::info!("selection narrowed");
         Response::ok(api::NarrowSelectionResponse::default())
     }
 
@@ -596,6 +603,7 @@ impl SelectionService for Service {
                     _ => storage(e),
                 })?;
         }
+        tracing::info!("removal queued");
         Response::ok(api::DeleteResponse::default())
     }
 }

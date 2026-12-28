@@ -6,6 +6,7 @@ use tokio::{
     task::{Id, JoinError},
     time::{Instant, sleep},
 };
+use tracing::Instrument;
 
 use super::{Job, Scheduler};
 
@@ -69,13 +70,25 @@ impl Scheduler {
         let scope = job.scope.clone();
         let duration = self.metrics.duration.clone();
 
-        let worker = self.workers.spawn(async move {
-            let start = Instant::now();
-            let handler = handler.ok_or_else(|| anyhow::anyhow!("unregistered job handler"))?;
-            let result = handler(scope).await;
-            duration.observe(start.elapsed().as_secs_f64());
-            result
-        });
+        // Scope can contain provider queries. Correlate runs by revision instead.
+        let span = tracing::info_span!("job", kind = job.kind, revision = job.revision);
+        let worker = self.workers.spawn(
+            async move {
+                tracing::debug!("job started");
+                let start = Instant::now();
+                let handler = handler.ok_or_else(|| anyhow::anyhow!("unregistered job handler"))?;
+                let result = handler(scope).await;
+                let elapsed = start.elapsed();
+                duration.observe(elapsed.as_secs_f64());
+                tracing::debug!(
+                    elapsed_ms = elapsed.as_millis(),
+                    success = result.is_ok(),
+                    "job finished"
+                );
+                result
+            }
+            .instrument(span),
+        );
 
         self.running.insert(worker.id(), job);
         self.metrics.active.inc();
@@ -91,8 +104,16 @@ impl Scheduler {
 
         if let Err(error) = &outcome {
             self.metrics.failures.inc();
-            tracing::warn!(kind = job.kind, %error, "scheduled job failed, retrying");
+            tracing::warn!(kind = job.kind, revision=job.revision, retry_seconds=backoff(job.failures), %error, "scheduled job failed, retrying");
         } else {
+            if job.failures > 0 {
+                tracing::info!(
+                    kind = job.kind,
+                    revision = job.revision,
+                    failures = job.failures,
+                    "scheduled job recovered"
+                );
+            }
             self.metrics.completed.inc();
         }
 
