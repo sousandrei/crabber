@@ -1,5 +1,7 @@
 //! Typed access to the TPDB movie and Stash scene catalogs on Whisparr v4.
 mod entry;
+mod extras;
+pub use extras::Extras;
 #[cfg(test)]
 mod tests;
 

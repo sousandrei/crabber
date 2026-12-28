@@ -17,6 +17,11 @@ pub(super) fn title(entry: Entry) -> Result<Title, InvalidId> {
         date(entry.release_date.as_deref()).or_else(|| date(entry.release_date_utc.as_deref()));
     let mut metadata = Metadata {
         title: entry.title,
+        rating: entry
+            .extras
+            .scores()
+            .find(|(source, _, _)| matches!(*source, "IMDb" | "TMDB"))
+            .map(|(_, value, _)| value),
         synopsis: nonempty(entry.overview),
         year: entry
             .year

@@ -31,7 +31,7 @@ pub enum Error {
 }
 
 pub struct Whisparr {
-    client: Client,
+    pub(crate) client: Client,
     database: Arc<Database>,
     pub(crate) adult_enabled: Arc<AtomicBool>,
 }

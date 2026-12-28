@@ -6,6 +6,7 @@ use super::{Catalog, Id};
 #[derive(Debug)]
 pub struct Entry {
     pub id: Id,
+    pub extras: super::Extras,
     pub title: String,
     pub overview: Option<String>,
     pub year: Option<i32>,
@@ -26,6 +27,8 @@ pub struct Image {
 #[serde(rename_all = "PascalCase")]
 pub(super) struct Record {
     item_type: Option<ItemType>,
+    #[serde(flatten)]
+    extras: super::Extras,
     foreign_ids: Option<ForeignIds>,
     deleted: Option<bool>,
     title: Option<String>,
@@ -76,6 +79,7 @@ impl Record {
         }
 
         Some(Entry {
+            extras: self.extras,
             id,
             title: self.title.filter(|title| !title.trim().is_empty())?,
             overview: self.overview,

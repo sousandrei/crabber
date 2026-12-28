@@ -9,6 +9,7 @@ use crate::media::{Audience, ExternalId, Item, MediaKind};
 fn entry(id: Id) -> Entry {
     Entry {
         id,
+        extras: whisparr::Extras::default(),
         title: "Test".into(),
         overview: None,
         year: Some(0),
