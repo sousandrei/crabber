@@ -2,3 +2,13 @@
   font: clamp(2rem, 4vw, 3rem) / 1.1 var(--display);
   margin: 0 0 24px;
 }
+.catalog {
+  margin-bottom: clamp(24px, 4vw, 48px);
+}
+.catalog .title {
+  margin-bottom: 8px;
+}
+.catalog p {
+  margin: 0;
+  color: var(--muted);
+}

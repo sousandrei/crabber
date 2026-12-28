@@ -60,16 +60,19 @@ impl DiscoveryService for Service {
         ctx: RequestContext,
         request: ServiceRequest<'_, api::GetHomepageRequest>,
     ) -> ServiceResult<impl Encodable<api::GetHomepageResponse> + Send + use<'a>> {
+        use crate::discovery::Row;
         use tmdb::Feed;
         let pages = discovery(&ctx)?.homepage(mode(request.adult)).await?;
         let rows = pages
             .into_iter()
             .map(|(feed, page)| {
                 let feed = match feed {
-                    Feed::TrendingMovies => api::HomepageFeed::TrendingMovies,
-                    Feed::TrendingSeries => api::HomepageFeed::TrendingSeries,
-                    Feed::UpcomingMovies => api::HomepageFeed::UpcomingMovies,
-                    Feed::UpcomingSeries => api::HomepageFeed::UpcomingSeries,
+                    Row::TrendingAnime => api::HomepageFeed::TrendingAnime,
+                    Row::UpcomingAnime => api::HomepageFeed::UpcomingAnime,
+                    Row::General(Feed::TrendingMovies) => api::HomepageFeed::TrendingMovies,
+                    Row::General(Feed::TrendingSeries) => api::HomepageFeed::TrendingSeries,
+                    Row::General(Feed::UpcomingMovies) => api::HomepageFeed::UpcomingMovies,
+                    Row::General(Feed::UpcomingSeries) => api::HomepageFeed::UpcomingSeries,
                 };
                 let (titles, status) = convert::page(page);
                 api::HomepageRow {
@@ -115,7 +118,9 @@ impl DiscoveryService for Service {
         ctx: RequestContext,
         request: ServiceRequest<'_, api::GetTitleExtrasRequest>,
     ) -> ServiceResult<impl Encodable<api::GetTitleExtrasResponse> + Send + use<'a>> {
-        let data = discovery(&ctx)?.extras(request.id).await?;
+        let data = discovery(&ctx)?
+            .extras(request.id, mode(request.adult))
+            .await?;
         Response::ok(extras::convert(data))
     }
 

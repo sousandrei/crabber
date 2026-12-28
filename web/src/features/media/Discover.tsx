@@ -10,6 +10,8 @@ import { PosterGrid, poster } from "./PosterGrid";
 import { Spotlight } from "./Spotlight";
 
 const feeds = {
+  [HomepageFeed.TRENDING_ANIME]: "Trending anime",
+  [HomepageFeed.UPCOMING_ANIME]: "Upcoming anime",
   [HomepageFeed.UNSPECIFIED]: "Discover",
   [HomepageFeed.TRENDING_MOVIES]: "Trending movies",
   [HomepageFeed.TRENDING_SERIES]: "Trending series",
@@ -32,7 +34,7 @@ export function Discover({ collection }: { collection?: string }) {
     .filter((item) => item.titles.length && (!collection || slug(item.feed) === collection))
     .sort((a, b) => a.feed - b.feed);
   const failed = home.data?.rows.some((item) => item.status?.unavailable.length);
-  if (!rows || (!rows.length && failed))
+  if (!rows || (!adult && !rows.length && failed))
     return (
       <RequestError title="Can’t load Discover" pending={home.isFetching} retry={home.refetch} />
     );
@@ -63,7 +65,14 @@ export function Discover({ collection }: { collection?: string }) {
   return (
     <>
       {failed && <p role="status">Some collections are unavailable.</p>}
-      <Spotlight rows={rows} />
+      {adult ? (
+        <header className={styles.catalog}>
+          <h1 className={styles.title}>Adult catalog</h1>
+          <p>Search for movies, scenes and anime.</p>
+        </header>
+      ) : (
+        <Spotlight rows={rows} />
+      )}
       {rows.map((item) => (
         <MediaCarousel
           key={item.feed}

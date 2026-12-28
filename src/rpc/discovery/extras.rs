@@ -27,6 +27,44 @@ fn score(source: &str, value: f64, votes: Option<u32>) -> SourceRating {
 
 pub(super) fn convert(data: Extras) -> Details {
     match data {
+        Extras::Whisparr(data) => Details {
+            studio: data.studio().unwrap_or_default().into(),
+            tags: data.tags().map(str::to_owned).collect(),
+            cast: data
+                .cast()
+                .take(8)
+                .map(|(name, role)| actor(name.into(), role.map(str::to_owned), None))
+                .collect(),
+            ratings: data
+                .scores()
+                .map(|(source, value, votes)| score(source, value, votes))
+                .collect(),
+            filmmaker: data.directors.unwrap_or_default().join(", "),
+            genres: data.genres.unwrap_or_default(),
+            ..Default::default()
+        },
+        Extras::Anime(data) => {
+            let mut names = std::collections::HashSet::new();
+            Details {
+                studio: data.studios().collect::<Vec<_>>().join(", "),
+                filmmaker: data.directors().collect::<Vec<_>>().join(", "),
+                tags: data.tags().map(str::to_owned).collect(),
+                cast: data
+                    .cast()
+                    .filter(|name| names.insert(*name))
+                    .take(8)
+                    .map(|name| actor(name.into(), None, None))
+                    .collect(),
+                ratings: data
+                    .average_score
+                    .filter(|v| (1..=100).contains(v))
+                    .map(|v| score("AniList", f64::from(v) / 10.0, None))
+                    .into_iter()
+                    .collect(),
+                genres: data.genres,
+                ..Default::default()
+            }
+        }
         Extras::Movie(movie) => film(*movie),
         Extras::Series(show, extra) => series(*show, extra),
     }

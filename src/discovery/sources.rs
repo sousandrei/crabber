@@ -72,6 +72,7 @@ impl Sources {
                         .await?
                 }
             },
+            Action::AnimeFeed { upcoming } => self.anilist.adult_feed(upcoming).await?,
             Action::Homepage(feed) => {
                 let client = self.tmdb.as_ref().ok_or(Error::Unavailable)?;
                 crate::providers::tmdb::list(&self.db, client, feed).await?
@@ -118,23 +119,54 @@ impl Sources {
 }
 
 pub(crate) enum Extras {
+    Whisparr(Box<::whisparr::Extras>),
+    Anime(Box<::anilist::Credits>),
     Movie(Box<::radarr::extras::Extras>),
     Series(Box<::skyhook::Show>, Option<::tmdb::series::Series>),
 }
 
 impl super::Discovery {
-    pub(crate) async fn extras(&self, id: &str) -> Result<Extras, Error> {
+    pub(crate) async fn extras(
+        &self,
+        id: &str,
+        mode: crate::providers::Mode,
+    ) -> Result<Extras, Error> {
         use super::details::external;
         use crate::media::{CollectionKind, Item, MediaKind};
         use crate::providers::Mode;
 
-        let item = self.lookup(id, Mode::General).await?;
+        let item = self.lookup(id, mode).await?;
         let sources = self.sources.as_ref().ok_or(Error::Unavailable)?;
         let title = sources
             .db
             .title(item.id())
             .await?
             .ok_or(Error::Unavailable)?;
+        if mode == Mode::Adult {
+            if let Some(key) = sources.db.primary_anime_id(item.id()).await? {
+                let credits = sources
+                    .anilist
+                    .client
+                    .adult_credits(key.parse()?)
+                    .await
+                    .map_err(|_| Error::Unavailable)?;
+                return Ok(Extras::Anime(Box::new(credits)));
+            }
+            let key = |system| external(&title, system).ok_or(Error::Unavailable);
+            let id = match item {
+                Item::Media(_, MediaKind::Movie) => whisparr::Id::Movie(key("tpdb")?.parse()?),
+                Item::Media(_, MediaKind::Scene) => whisparr::Id::Scene(key("stash")?.parse()?),
+                _ => return Err(Error::Unavailable),
+            };
+            let entry = sources
+                .whisparr
+                .client
+                .details(id)
+                .await
+                .map_err(|_| Error::Unavailable)?
+                .ok_or(Error::Unavailable)?;
+            return Ok(Extras::Whisparr(Box::new(entry.extras)));
+        }
         let number = |key| {
             external(&title, key)
                 .and_then(|v| v.parse().ok())

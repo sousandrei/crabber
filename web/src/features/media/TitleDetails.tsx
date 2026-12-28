@@ -14,6 +14,7 @@ type TitleDetailsProps = MediaFactsProps & {
   extras?: GetTitleExtrasResponse;
   language?: string;
   series?: boolean;
+  anime?: boolean;
   synopsis?: string;
   actions: ReactNode;
   heading?: "h1" | "h2";
@@ -58,17 +59,20 @@ export function TitleDetails({
   title,
   src,
   loadingArtwork,
+  mediaType,
   year,
   runtime,
   rating,
   extras,
   language,
   series,
+  anime,
   synopsis,
   actions,
   heading: Heading = "h1",
 }: TitleDetailsProps) {
   const id = useId();
+  const labels = extras ? [...new Set([...extras.genres, ...extras.tags])].slice(0, 4) : [];
   return (
     <section aria-labelledby={id} className={styles.details}>
       <div className={styles.layout}>
@@ -78,14 +82,13 @@ export function TitleDetails({
           </div>
         )}
         <div className={styles.identity}>
-          {extras?.genres.length ? (
-            <div className={styles.genres}>{extras.genres.slice(0, 3).join("  ·  ")}</div>
-          ) : null}
+          {labels.length ? <div className={styles.genres}>{labels.join("  ·  ")}</div> : null}
           <Heading className={styles.title} id={id}>
             {title}
           </Heading>
           <div className={styles.facts}>
             <MediaFacts
+              mediaType={mediaType}
               year={year}
               runtime={runtime}
               rating={extras?.ratings.length ? undefined : rating}
@@ -96,7 +99,7 @@ export function TitleDetails({
         </div>
         <div className={styles.summary}>
           {synopsis && <Synopsis key={synopsis} text={synopsis} />}
-          {extras && <Credits extras={extras} series={series} />}
+          {extras && <Credits extras={extras} series={series && !anime} />}
         </div>
         {actions && <div className={styles.actions}>{actions}</div>}
       </div>

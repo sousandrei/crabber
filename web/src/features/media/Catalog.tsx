@@ -19,8 +19,12 @@ export function Details({ id }: { id: string }) {
   const { url, loading } = useImage(title);
   const extras = useQuery({
     queryKey: ["title-extras", id, adult],
-    enabled: !!title && !title.adult && [TitleKind.MOVIE, TitleKind.SERIES].includes(title.kind),
-    queryFn: ({ signal }) => api.discovery.getTitleExtras({ id }, { signal }),
+    enabled:
+      !!title &&
+      title.adult === adult &&
+      ((adult && title.anime) ||
+        [TitleKind.SCENE, TitleKind.MOVIE, TitleKind.SERIES].includes(title.kind)),
+    queryFn: ({ signal }) => api.discovery.getTitleExtras({ id, adult }, { signal }),
     staleTime: 30 * 60 * 1000,
     retry: false,
   });
@@ -43,6 +47,7 @@ export function Details({ id }: { id: string }) {
         extras={extras.data}
         language={title.originalLanguage}
         series={series}
+        anime={title.adult && title.anime}
         loadingArtwork={loading}
         synopsis={title.synopsis}
         src={url}

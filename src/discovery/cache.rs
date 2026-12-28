@@ -85,6 +85,9 @@ impl Cache {
         let _guard = lock.lock().await;
         self.authorize(req.mode)?;
         let allowed = match req.action {
+            super::Action::AnimeFeed { .. } => {
+                req.mode == Mode::Adult && req.source == Source::AniList
+            }
             super::Action::Homepage(_) => req.mode == Mode::General && req.source == Source::Tmdb,
             _ => Source::available(req.mode).contains(&req.source),
         };

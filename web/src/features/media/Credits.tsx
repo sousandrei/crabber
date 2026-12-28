@@ -74,14 +74,19 @@ export function Scores({ extras, series }: Props) {
 }
 
 export function Credits({ extras, series }: Props) {
-  const { filmmaker, network, nextDate, nextEpisode, trailerId } = extras;
+  const { filmmaker, studio, network, nextDate, nextEpisode, trailerId } = extras;
   const trailer = /^[\w-]{11}$/.test(trailerId);
-  if (!filmmaker && !network && !nextDate && !trailer) return null;
+  if (!studio && !filmmaker && !network && !nextDate && !trailer) return null;
   return (
     <div className={styles.credits}>
       {filmmaker && (
         <span>
           {series ? "Created" : "Directed"} by <strong>{filmmaker}</strong>
+        </span>
+      )}
+      {studio && (
+        <span>
+          Studio <strong>{studio}</strong>
         </span>
       )}
       {network && <strong>{network}</strong>}

@@ -110,6 +110,8 @@ enum HomepageFeed {
   HOMEPAGE_FEED_TRENDING_SERIES = 2;
   HOMEPAGE_FEED_UPCOMING_MOVIES = 3;
   HOMEPAGE_FEED_UPCOMING_SERIES = 4;
+  HOMEPAGE_FEED_TRENDING_ANIME = 5;
+  HOMEPAGE_FEED_UPCOMING_ANIME = 6;
 }
 
 message HomepageRow {
@@ -184,6 +186,7 @@ message GetArtworkResponse {
 
 message GetTitleExtrasRequest {
   string id = 1;
+  bool adult = 2;
 }
 
 message CastMember {
@@ -212,4 +215,6 @@ message GetTitleExtrasResponse {
   string imdb_id = 11;
   uint32 tmdb_id = 12;
   string country = 13;
+  string studio = 14;
+  repeated string tags = 15;
 }

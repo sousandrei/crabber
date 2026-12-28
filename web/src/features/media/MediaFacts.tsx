@@ -1,5 +1,5 @@
 import { Star } from "lucide-react";
-import type { Title } from "../../api/generated/crabber/v1/discovery_pb";
+import { type Title, TitleKind } from "../../api/generated/crabber/v1/discovery_pb";
 import styles from "./MediaFacts.module.css";
 
 export type MediaFactsProps = {
@@ -36,10 +36,19 @@ export function MediaFacts({
   );
 }
 
+export function kindLabel({ kind, anime }: Title) {
+  if (kind === TitleKind.SCENE) return "Scene";
+  if (kind === TitleKind.SERIES) return anime ? "Anime series" : "Series";
+  if (kind === TitleKind.MOVIE) return anime ? "Anime movie" : "Movie";
+  if (kind === TitleKind.SPECIAL) return anime ? "Anime special" : "Special";
+  return anime ? "Anime" : undefined;
+}
+
 export function facts(title: Title) {
   const minutes = Math.round((title.runtimeSeconds ?? 0) / 60);
   return {
     title: title.displayTitle,
+    mediaType: title.adult ? kindLabel(title) : undefined,
     year: title.year,
     rating: title.rating,
     runtime: minutes

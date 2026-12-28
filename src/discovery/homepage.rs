@@ -4,15 +4,34 @@ use tmdb::Feed;
 use super::{Action, Discovery, Error, Page, Request, Source};
 use crate::providers::Mode;
 
+pub(crate) enum Row {
+    General(Feed),
+    TrendingAnime,
+    UpcomingAnime,
+}
+
 impl Discovery {
-    pub(crate) async fn homepage(&self, mode: Mode) -> Result<Vec<(Feed, Page)>, Error> {
+    pub(crate) async fn homepage(&self, mode: Mode) -> Result<Vec<(Row, Page)>, Error> {
         self.cache.authorize(mode)?;
         if mode == Mode::Adult {
-            return Ok(Vec::new());
+            return try_join_all([false, true].map(|upcoming| async move {
+                let request = Request {
+                    mode,
+                    source: Source::AniList,
+                    action: Action::AnimeFeed { upcoming },
+                };
+                let row = if upcoming {
+                    Row::UpcomingAnime
+                } else {
+                    Row::TrendingAnime
+                };
+                Ok((row, self.load(mode, vec![request]).await?))
+            }))
+            .await;
         }
         if !self.tmdb_enabled {
             return Ok(vec![(
-                Feed::TrendingMovies,
+                Row::General(Feed::TrendingMovies),
                 self.trending_movies(mode).await?,
             )]);
         }
@@ -34,7 +53,7 @@ impl Discovery {
                 page = self.trending_movies(mode).await?;
                 page.unavailable.push(Source::Tmdb);
             }
-            Ok((feed, page))
+            Ok((Row::General(feed), page))
         }))
         .await
     }

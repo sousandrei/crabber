@@ -5,6 +5,7 @@ mod collections;
 mod details;
 mod error;
 mod homepage;
+pub(crate) use homepage::Row;
 mod page;
 mod request;
 mod sources;

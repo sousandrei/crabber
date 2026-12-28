@@ -1,8 +1,8 @@
-import { type Title, TitleKind } from "../../api/generated/crabber/v1/discovery_pb";
+import type { Title } from "../../api/generated/crabber/v1/discovery_pb";
 import { Skeleton } from "../../components/Skeleton/Skeleton";
 import { CatalogArtwork } from "./CatalogArtwork";
 import { MediaCard } from "./MediaCard";
-import { facts } from "./MediaFacts";
+import { facts, kindLabel } from "./MediaFacts";
 import styles from "./PosterGrid.module.css";
 
 export function poster(title: Title) {
@@ -13,18 +13,15 @@ export function poster(title: Title) {
   };
 }
 
-function kindLabel(kind: TitleKind) {
-  if (kind === TitleKind.SERIES) return "Series";
-  if (kind === TitleKind.MOVIE) return "Movie";
-  return undefined;
-}
-
 export function PosterGrid({ titles, showKind = false }: { titles: Title[]; showKind?: boolean }) {
   return (
     <ul className={styles.grid}>
       {titles.map((title) => (
         <li key={title.id}>
-          <MediaCard {...poster(title)} mediaType={showKind ? kindLabel(title.kind) : undefined} />
+          <MediaCard
+            {...poster(title)}
+            mediaType={showKind || title.adult ? kindLabel(title) : undefined}
+          />
         </li>
       ))}
     </ul>

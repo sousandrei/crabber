@@ -180,6 +180,13 @@ async fn homepage_uses_only_configured_feeds_and_caches_each_row() -> anyhow::Re
         Arc::new(move |req| {
             counted.fetch_add(1, Ordering::Relaxed);
             Box::pin(async move {
+                if req.mode == Mode::Adult {
+                    assert!(matches!(
+                        (req.source, req.action),
+                        (Source::AniList, Action::AnimeFeed { .. })
+                    ));
+                    return Ok(vec![]);
+                }
                 assert_eq!(req.mode, Mode::General);
                 match (req.source, req.action) {
                     (Source::Radarr, Action::Trending) | (Source::Tmdb, Action::Homepage(_)) => {
@@ -233,8 +240,18 @@ async fn homepage_uses_only_configured_feeds_and_caches_each_row() -> anyhow::Re
         })
         .await?
         .into_owned();
-    assert_eq!(adult.rows, Vec::<api::HomepageRow>::new());
-    assert_eq!(calls.load(Ordering::Relaxed), 5);
+    assert_eq!(
+        adult
+            .rows
+            .iter()
+            .map(|row| row.feed.as_known())
+            .collect::<Vec<_>>(),
+        [
+            Some(HomepageFeed::TrendingAnime),
+            Some(HomepageFeed::UpcomingAnime)
+        ]
+    );
+    assert_eq!(calls.load(Ordering::Relaxed), 7);
     db.close().await;
     Ok(())
 }
