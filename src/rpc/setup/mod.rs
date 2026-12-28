@@ -208,14 +208,24 @@ async fn check(
 }
 
 pub(super) async fn preconfigured(ctx: &RequestContext, login: &jellyfin::Login) {
-    if login.administrator
-        && let Ok(state) = state(ctx)
-        && !state.complete()
-        && state.status.jellyfin_configured
-        && (state.status.torrents || state.status.usenet)
+    let Ok(state) = state(ctx) else {
+        return;
+    };
+    if !login.administrator
+        || state.complete()
+        || !state.status.jellyfin_configured
+        || state.details.media.is_none()
     {
-        // A partial deployment must still allow the admin to sign in and finish setup.
-        let _ = check(ctx, login, api::SetupSettings::default(), true).await;
+        return;
+    }
+
+    // Clients are optional. Let the same checks as the wizard decide whether
+    // the deployment is ready, without preventing sign-in on partial setups.
+    if check(ctx, login, api::SetupSettings::default(), true)
+        .await
+        .is_err()
+    {
+        tracing::info!("deployment validation incomplete, continuing with setup wizard");
     }
 }
 
