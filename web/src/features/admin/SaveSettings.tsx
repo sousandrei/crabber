@@ -1,31 +1,23 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useSession } from "../../api/context";
 import type { SetupSettingsSchema } from "../../api/generated/crabber/v1/setup_pb";
-import { Button } from "../../components/Button/Button";
-import styles from "./Administration.module.css";
 
 export type Draft = Extract<
   MessageInitShape<typeof SetupSettingsSchema>,
   { $typeName?: undefined }
 >;
-type Props = {
-  draft: Draft;
-  saving: boolean;
-  setSaving: (value: boolean) => void;
-  discard: () => void;
-};
 
 export function settingsError(error: unknown) {
   const { code, rawMessage } = ConnectError.from(error);
   if (code === Code.FailedPrecondition || code === Code.InvalidArgument) return rawMessage;
-  if (code === Code.DeadlineExceeded)
-    return "The settings check timed out. Try again or remove the pending connection.";
+  if (code === Code.DeadlineExceeded) return "The settings check timed out. Try again.";
   if (code === Code.Unauthenticated) return "Sign in again to check your settings.";
   if (code === Code.Unavailable)
     return "Couldn’t reach Crabber. Check your connection and try again.";
-  return "Crabber couldn’t check these settings. Try again.";
+  return "Crabber couldn’t verify these settings. Try again.";
 }
 
 export function useValidation(draft: Draft) {
@@ -67,42 +59,41 @@ export function useValidation(draft: Draft) {
     },
   };
 }
-export function SaveSettings({ draft, saving, setSaving, discard }: Props) {
-  const { api, signOut } = useSession();
-  const { valid, error, failed, retry } = useValidation(draft);
-  async function save() {
-    if (!valid || saving) return;
+
+export function useSaveSettings() {
+  const { api } = useSession();
+  const cache = useQueryClient();
+  const [saving, setSaving] = useState(false);
+  const [disconnected, setDisconnected] = useState(false);
+
+  async function save(settings: Draft) {
+    if (!Object.keys(settings).length) return;
     setSaving(true);
     try {
-      await api.setup.completeSetup({ settings: draft }, { timeoutMs: 120_000 });
-      await signOut();
-    } catch (error) {
-      failed(error);
+      // CompleteSetup validates the patch before writing it.
+      const { reloading } = await api.setup.completeSetup({ settings }, { timeoutMs: 120_000 });
+      await cache.cancelQueries({ queryKey: ["settings"] });
+
+      // Retry reads only. A successful write must never be resubmitted.
+      for (let attempt = 0; attempt < 20; attempt++) {
+        if (reloading || attempt) await new Promise((resolve) => setTimeout(resolve, 750));
+        try {
+          const fresh = await api.setup.getSettings({}, { timeoutMs: 2000 });
+          cache.setQueryData(["settings"], fresh);
+          if (fresh.setup) cache.setQueryData(["setup"], fresh.setup);
+          void cache.invalidateQueries({
+            predicate: (query) =>
+              !["identity", "settings", "setup"].includes(String(query.queryKey[0])),
+          });
+          return;
+        } catch (error) {
+          if (ConnectError.from(error).code === Code.Unauthenticated) break;
+        }
+      }
+      setDisconnected(true);
+    } finally {
       setSaving(false);
     }
   }
-  return (
-    <div className={styles.footer}>
-      <span role="status">
-        {error ??
-          (saving
-            ? "Applying changes…"
-            : valid
-              ? "Saving reloads Crabber. You’ll need to sign in again."
-              : "Checking settings…")}
-      </span>
-      <Button variant="ghost" disabled={saving} onClick={discard}>
-        Discard
-      </Button>
-      {error ? (
-        <Button variant="secondary" onClick={retry}>
-          Check again
-        </Button>
-      ) : (
-        <Button disabled={!valid} pending={saving} onClick={save}>
-          Save changes
-        </Button>
-      )}
-    </div>
-  );
+  return { save, saving, disconnected };
 }

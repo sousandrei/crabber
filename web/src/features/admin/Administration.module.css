@@ -31,8 +31,7 @@
 }
 .section p,
 .note,
-.source,
-.footer span[role="status"] {
+.source {
   color: var(--muted);
   font-weight: 400;
   line-height: 1.5;
@@ -93,23 +92,6 @@
   border-top: 1px solid var(--line);
   padding-block: 18px;
 }
-.footer {
-  position: sticky;
-  bottom: 0;
-  background: var(--paper);
-  z-index: 1;
-  border-top: 1px solid var(--line);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  padding-block: 16px;
-}
-.footer span[role="status"] {
-  flex: 1;
-  margin: 0;
-}
 @media (max-width: 620px) {
   .section {
     margin: 12px 0 28px;
@@ -124,9 +106,6 @@
   }
   .entry {
     gap: 12px;
-  }
-  .footer span[role="status"] {
-    flex-basis: 100%;
   }
   .section h2 {
     font-size: 1.2rem;

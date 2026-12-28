@@ -20,16 +20,15 @@ export type ConnectionProps = {
   setup: GetSetupResponse;
   settings: GetSettingsResponse;
   draft: Draft;
-  setDraft: (value: Draft) => void;
+  setDraft: (value: Draft) => void | Promise<void>;
   saving: boolean;
-  clientHeading?: "h2" | "h3";
+  wizard?: boolean;
 };
 export function Connections(props: ConnectionProps) {
   const { setup, settings, draft, setDraft, saving } = props;
   const managed = settings.managedBy;
   function change(patch: Draft) {
-    setDraft({ ...draft, ...patch });
-    return undefined;
+    return setDraft({ ...draft, ...patch });
   }
   const root = draft.media ?? settings.media;
   return (
@@ -64,8 +63,7 @@ export function Connections(props: ConnectionProps) {
               )
                 next.jellyfinMedia = jellyfinMedia;
               else delete next.jellyfinMedia;
-              setDraft(next);
-              return undefined;
+              return setDraft(next);
             }}
           >
             <FieldHelp
@@ -112,9 +110,14 @@ export function Connections(props: ConnectionProps) {
         >
           <div className={styles.actions}>
             {settings.tmdbConfigured && draft.tmdbKey !== "" && (
-              <Button disabled={saving} variant="ghost" onClick={() => change({ tmdbKey: "" })}>
-                Remove key
-              </Button>
+              <ConnectionEditor
+                name="Remove TMDB key?"
+                button="Remove key"
+                action="Remove"
+                description="Crabber will stop using this key for movie and series discovery."
+                disabled={saving}
+                apply={() => change({ tmdbKey: "" })}
+              />
             )}
             <ConnectionEditor
               name="TMDB"
@@ -145,14 +148,7 @@ export function Connections(props: ConnectionProps) {
     </>
   );
 }
-export function Clients({
-  setup,
-  settings,
-  draft,
-  setDraft,
-  saving,
-  clientHeading,
-}: ConnectionProps) {
+export function Clients({ setup, settings, draft, setDraft, saving, wizard }: ConnectionProps) {
   const managed = settings.managedBy;
   return (
     <>
@@ -163,7 +159,7 @@ export function Clients({
         return (
           <Row
             key={client}
-            heading={clientHeading}
+            heading={wizard ? "h2" : "h3"}
             name={name}
             detail={torrent ? "Torrents" : "Usenet"}
             configured={configured}
@@ -193,10 +189,8 @@ export function Clients({
                     ? "Enter the address and credentials again to replace this connection."
                     : undefined
                 }
-                apply={(data) => {
-                  setDraft({ ...draft, ...clientChange(client, data) });
-                  return undefined;
-                }}
+                action={wizard ? "Apply" : "Save"}
+                apply={(data) => setDraft({ ...draft, ...clientChange(client, data) })}
               >
                 <ClientFields client={client} settings={settings} draft={draft} />
               </ConnectionEditor>
@@ -233,10 +227,8 @@ export function Sources(
             name="FlareSolverr"
             button={settings.flaresolverrConfigured || draft.flaresolverrUrl ? "Edit" : "Connect"}
             disabled={saving}
-            apply={(data) => {
-              setDraft({ ...draft, flaresolverrUrl: read(data, "url") });
-              return undefined;
-            }}
+            action={props.wizard ? "Apply" : "Save"}
+            apply={(data) => setDraft({ ...draft, flaresolverrUrl: read(data, "url") })}
           >
             <FieldHelp
               title="FlareSolverr URL"

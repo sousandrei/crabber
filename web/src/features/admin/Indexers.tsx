@@ -16,6 +16,7 @@ export function Indexers({
   setDraft,
   saving,
   protocols,
+  wizard,
 }: ConnectionProps & { protocols?: { torrent: boolean; usenet: boolean } }) {
   const { api } = useSession();
   const pending = draft.sources ?? [];
@@ -33,7 +34,7 @@ export function Indexers({
     const next: Draft = { ...draft, sources, removeSources };
     if (!sources.length) delete next.sources;
     if (!removeSources.length) delete next.removeSources;
-    setDraft(next);
+    return setDraft(next);
   }
   async function test(data: FormData, signal: AbortSignal, editing?: string) {
     const source = indexerChange(data);
@@ -55,8 +56,7 @@ export function Indexers({
     if (!source.id) return "Choose a torrent site or enter an indexer ID.";
     if (!editing && ids.has(source.id))
       return "That ID is already in use. Edit the existing indexer instead.";
-    update(source.id, source);
-    return undefined;
+    return update(source.id, source);
   }
   return (
     <>
@@ -71,6 +71,7 @@ export function Indexers({
             name="Add indexer"
             button="Add indexer"
             disabled={saving}
+            action={wizard ? "Apply" : "Save"}
             test={test}
             apply={(data) => apply(data)}
           >
@@ -101,13 +102,24 @@ export function Indexers({
             lock={settings.managedBy[`indexers.sources.${id}`]}
           >
             <div className={styles.actions}>
-              <Button
-                disabled={saving}
-                variant="ghost"
-                onClick={() => update(id, undefined, !removing && !!kind)}
-              >
-                {removing ? "Undo" : "Remove"}
-              </Button>
+              {wizard ? (
+                <Button
+                  disabled={saving}
+                  variant="ghost"
+                  onClick={() => update(id, undefined, !removing && !!kind)}
+                >
+                  {removing ? "Undo" : "Remove"}
+                </Button>
+              ) : (
+                <ConnectionEditor
+                  name={`Remove ${name}?`}
+                  button="Remove"
+                  action="Remove"
+                  disabled={saving}
+                  description="Crabber will stop searching this indexer."
+                  apply={() => update(id, undefined, true)}
+                />
+              )}
               {!removing && (
                 <ConnectionEditor
                   name={name}
@@ -116,6 +128,7 @@ export function Indexers({
                   description={
                     kind ? "Re-enter any required credentials to replace this indexer." : undefined
                   }
+                  action={wizard ? "Apply" : "Save"}
                   test={(data, signal) => test(data, signal, id)}
                   apply={(data) => apply(data, id)}
                 >

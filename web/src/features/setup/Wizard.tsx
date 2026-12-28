@@ -115,7 +115,7 @@ function Steps({ settings, setup }: { settings: GetSettingsResponse; setup: GetS
       {step === 2 && <Storage {...props} />}
       {step === 3 && (
         <section className={layout.section}>
-          <Clients {...props} clientHeading="h2" />
+          <Clients {...props} wizard />
           {torrent && !storage && (
             <p role="status">Go back to choose a media folder for torrents.</p>
           )}
@@ -123,7 +123,7 @@ function Steps({ settings, setup }: { settings: GetSettingsResponse; setup: GetS
       )}
       {step === 4 && (
         <section className={layout.section}>
-          <Sources {...props} protocols={{ torrent, usenet }} />
+          <Sources {...props} wizard protocols={{ torrent, usenet }} />
         </section>
       )}
       {step === 5 && (

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearch } from "@tanstack/react-router";
 import { ShieldAlert } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useSession } from "../../api/context";
 import { ContentState } from "../../components/ContentState/ContentState";
 import { Loading, RequestError } from "../../components/RequestState";
@@ -11,7 +11,7 @@ import { Connections } from "./Connections";
 import { Server } from "./Installation";
 import type { PolicyDraft } from "./LibrarySettings";
 import { LibrarySettings } from "./LibrarySettings";
-import { type Draft, SaveSettings } from "./SaveSettings";
+import { settingsError, useSaveSettings } from "./SaveSettings";
 
 export function Administration() {
   return (
@@ -26,9 +26,20 @@ function Settings() {
   const { tab } = useSearch({ from: "/settings" });
   const { administrator, api } = useSession();
   const [library, setLibrary] = useState<PolicyDraft>({});
-  const [connections, setConnections] = useState<Draft>({});
-  const [saving, setSaving] = useState(false);
-  const draft = useMemo(() => ({ ...library, ...connections }), [library, connections]);
+  const [error, setError] = useState("");
+  const { save, saving, disconnected } = useSaveSettings();
+  async function saveLibrary(next: PolicyDraft) {
+    setLibrary(next);
+    setError("");
+    try {
+      await save(next);
+    } catch (cause) {
+      setError(settingsError(cause));
+    } finally {
+      setLibrary({});
+    }
+  }
+
   const settings = useQuery({
     queryKey: ["settings"],
     enabled: administrator,
@@ -53,6 +64,14 @@ function Settings() {
         pending={settings.isFetching}
       />
     );
+  if (disconnected)
+    return (
+      <RequestError
+        title="Settings saved. Reconnect to Crabber to continue."
+        retry={() => location.reload()}
+        pending={false}
+      />
+    );
   const setup = data.setup;
   return (
     <>
@@ -69,7 +88,7 @@ function Settings() {
                 setup={setup}
                 managed={data.managedBy}
                 draft={library}
-                setDraft={setLibrary}
+                setDraft={saveLibrary}
                 saving={saving}
               />
             ),
@@ -81,8 +100,8 @@ function Settings() {
               <Connections
                 setup={setup}
                 settings={data}
-                draft={connections}
-                setDraft={setConnections}
+                draft={{}}
+                setDraft={save}
                 saving={saving}
               />
             ),
@@ -90,17 +109,8 @@ function Settings() {
           { value: "server", label: "Server", content: <Server settings={data} /> },
         ]}
       />
-      {Object.keys(draft).length > 0 && (
-        <SaveSettings
-          draft={draft}
-          saving={saving}
-          setSaving={setSaving}
-          discard={() => {
-            setLibrary({});
-            setConnections({});
-          }}
-        />
-      )}
+      {error && <p role="alert">{error}</p>}
+      {saving && Object.keys(library).length > 0 && <p role="status">Saving…</p>}
     </>
   );
 }

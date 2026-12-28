@@ -5,6 +5,8 @@ import { Button } from "../../components/Button/Button";
 import { Dialog, DialogClose } from "../../components/Overlay/Dialog";
 import styles from "./Connections.module.css";
 
+import { settingsError } from "./SaveSettings";
+
 export const endpoint = z.url({ protocol: /^https?$/ }).refine((value) => {
   if (!URL.canParse(value)) return false;
   const url = new URL(value);
@@ -20,10 +22,11 @@ type Props = {
   name: string;
   button: string;
   disabled: boolean;
-  children: ReactNode;
+  children?: ReactNode;
+  action?: "Save" | "Remove" | "Apply";
   description?: string;
   test?: (data: FormData, signal: AbortSignal) => Promise<string | undefined>;
-  apply: (data: FormData) => string | undefined;
+  apply: (data: FormData) => string | void | Promise<void>;
 };
 
 export function ConnectionEditor({
@@ -34,10 +37,12 @@ export function ConnectionEditor({
   description,
   test,
   apply,
+  action = "Save",
 }: Props) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const [tested, setTested] = useState<string>();
+  const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const current = useRef<AbortController | null>(null);
 
@@ -51,7 +56,7 @@ export function ConnectionEditor({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (testing) return;
+    if (testing || saving || disabled) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     for (const input of event.currentTarget.querySelectorAll<HTMLInputElement>("input[required]")) {
@@ -82,18 +87,26 @@ export function ConnectionEditor({
       return;
     }
 
-    const message = apply(data);
-    if (message) {
-      setError(message);
-      return;
+    setSaving(true);
+    try {
+      const message = await apply(data);
+      if (message) {
+        setError(message);
+        return;
+      }
+      reset();
+      setOpen(false);
+    } catch (cause) {
+      setError(settingsError(cause));
+    } finally {
+      setSaving(false);
     }
-    reset();
-    setOpen(false);
   }
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
+        if (saving) return;
         reset();
         setOpen(next);
       }}
@@ -101,7 +114,7 @@ export function ConnectionEditor({
       description={description}
       trigger={
         <Button
-          variant="secondary"
+          variant={action === "Remove" ? "ghost" : "secondary"}
           disabled={disabled}
           aria-label={button.includes(name) ? button : `${button} ${name}`}
         >
@@ -110,21 +123,33 @@ export function ConnectionEditor({
       }
     >
       <Form onChange={reset} onSubmit={submit} className={styles.form}>
-        {children}
-        {tested && (
-          <span role="status">Connection verified. Apply to add this change to your settings.</span>
+        {children && (
+          <div inert={saving} className={styles.inputs}>
+            {children}
+          </div>
         )}
+        {tested && <span role="status">Connection verified.</span>}
         {error && <span role="alert">{error}</span>}
         <div className={styles.actions}>
           <DialogClose
             render={
-              <Button type="button" variant="ghost">
+              <Button type="button" variant="ghost" disabled={saving}>
                 Cancel
               </Button>
             }
           />
-          <Button type="submit" pending={testing}>
-            {testing ? "Testing…" : test && !tested ? "Test connection" : "Apply"}
+          <Button
+            type="submit"
+            variant={action === "Remove" ? "danger" : "primary"}
+            pending={testing || saving}
+          >
+            {saving
+              ? "Saving…"
+              : testing
+                ? "Testing…"
+                : test && !tested
+                  ? "Test connection"
+                  : action}
           </Button>
         </div>
       </Form>
