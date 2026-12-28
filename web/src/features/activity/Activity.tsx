@@ -9,6 +9,7 @@ import { IconButton } from "../../components/IconButton/IconButton";
 import { Loading, RequestError } from "../../components/RequestState";
 import { Operations } from "../capacity/Capacity";
 import { CatalogArtwork } from "../media/CatalogArtwork";
+import { Cleanup } from "./Cleanup";
 import { DownloadItem } from "./DownloadItem";
 import { RecentActivity } from "./RecentActivity";
 import { ReleaseHistory } from "./ReleaseHistory";
@@ -132,8 +133,9 @@ function Queue() {
   ).filter((entry) => !dismissed[entry.key]);
   return (
     <>
-      {snapshot.clientDiskFull && (
-        <p role="alert">The download folder is full. Free up space to continue.</p>
+      {(snapshot.clientDiskFull ||
+        activity.data.units.some((unit) => unit.requiredBytes !== undefined)) && (
+        <Cleanup units={activity.data.units} full={snapshot.clientDiskFull} />
       )}
       {snapshot.unavailable && <p role="status">A download client is unavailable.</p>}
       {!rows.length && !recent.length && !snapshot.unavailable && !snapshot.clientDiskFull && (

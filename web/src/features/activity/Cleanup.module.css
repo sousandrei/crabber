@@ -1,0 +1,20 @@
+.prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-block: 16px;
+  color: var(--warning);
+}
+.list {
+  max-block-size: clamp(7rem, 100dvh - 26rem, 38dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.list > * + * {
+  margin-block-start: 8px;
+}

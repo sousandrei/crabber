@@ -4,8 +4,10 @@ import { TitleKind } from "../../api/generated/crabber/v1/discovery_pb";
 import { DownloadSchema } from "../../api/generated/crabber/v1/download_pb";
 import {
   ActivityUnitSchema,
+  CleanupDownloadSchema,
   ReplacementHistorySchema,
 } from "../../api/generated/crabber/v1/selection_pb";
+import { cleanupChoices } from "./cleanupChoices";
 import { recentDownloads } from "./recent";
 import { activityRows, canRetrySearch, groupHistory, retryableSearches } from "./rows";
 
@@ -207,4 +209,21 @@ it("keeps swarm stats and alternative searches distinct from peer retries", () =
     alternativeAt: 2000n,
   });
   expect(row(true)).toMatchObject({ alternativeAt: 5000n });
+});
+
+it("only offers early cleanup when the entire pack still belongs to the reviewed download", () => {
+  const pack = create(CleanupDownloadSchema, {
+    downloadId: "pack",
+    mediaIds: ["1", "3"],
+    estimatedBytes: 1200n,
+  });
+  const units = [episode(1), episode(3)];
+  for (const unit of units) unit.completedDownloadId = "pack";
+  const choices = cleanupChoices([pack], units);
+  expect(choices).toHaveLength(1);
+  expect(choices[0]?.label).toContain("Episode 1");
+  expect(choices[0]?.label).toContain("Episode 3");
+  expect(cleanupChoices([pack], units.slice(1))).toEqual([]);
+  const replacement = { ...episode(1), completedDownloadId: "other" };
+  expect(cleanupChoices([pack], [...units.slice(1), replacement])).toEqual([]);
 });
