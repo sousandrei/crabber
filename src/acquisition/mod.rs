@@ -299,7 +299,7 @@ impl Manager {
 
     async fn waiting(&self, media: MediaId, id: &str) -> Result<bool, Error> {
         let now = OffsetDateTime::now_utc();
-        let rows = self.db.activity_for(Some(&media.to_string())).await?;
+        let rows = self.db.activity_for(Some(&media.to_string()), None).await?;
         Ok(rows.iter().any(|row| {
             row.acquisition_id == id
                 && !row.submitted

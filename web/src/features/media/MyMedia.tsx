@@ -21,10 +21,15 @@ const filters = [
   { value: "movies", label: "Movies" },
   { value: "series", label: "Series" },
 ] as const;
-const kinds = { all: TitleKind.UNSPECIFIED, movies: TitleKind.MOVIE, series: TitleKind.SERIES };
+const kinds = {
+  all: TitleKind.UNSPECIFIED,
+  scenes: TitleKind.SCENE,
+  movies: TitleKind.MOVIE,
+  series: TitleKind.SERIES,
+};
 
 export function MyMedia() {
-  const { api } = useSession();
+  const { api, adult } = useSession();
   const [filter, setFilter] = useState<keyof typeof kinds>("all");
   const { snapshot, failed } = useContext(DownloadContext);
   const transfers = useMemo(() => {
@@ -36,10 +41,10 @@ export function MyMedia() {
   }, [snapshot]);
 
   const query = useInfiniteQuery({
-    queryKey: ["selections", "library", filter],
+    queryKey: ["selections", "library", adult, filter],
     initialPageParam: "",
     queryFn: ({ signal, pageParam }) =>
-      api.selections.listLibrary({ afterId: pageParam, kind: kinds[filter] }, { signal }),
+      api.selections.listLibrary({ adult, afterId: pageParam, kind: kinds[filter] }, { signal }),
     getNextPageParam: (page) => page.nextAfterId,
   });
   const items = query.data?.pages.flatMap((page) => page.entries) ?? [];
@@ -55,7 +60,7 @@ export function MyMedia() {
         <SegmentedControl
           label="Media type"
           value={filter}
-          options={filters}
+          options={adult ? [...filters, { value: "scenes", label: "Scenes" }] : filters}
           onValueChange={setFilter}
         />
       </header>
@@ -72,7 +77,11 @@ export function MyMedia() {
           icon={Clapperboard}
           title={filter === "all" ? "Your library is empty" : `No ${filter} yet`}
           description="Titles requested by anyone on this server appear here."
-          action={<Link to="/">Browse titles</Link>}
+          action={
+            <Link to="/" state={{ adultCatalog: adult }}>
+              Browse titles
+            </Link>
+          }
         />
       ) : (
         <>

@@ -12,7 +12,7 @@ impl Database {
             return Ok(false);
         };
         // Use the same eligibility rule as Activity, scoped to this one title.
-        let rows = self.activity_for(Some(&id.to_string())).await?;
+        let rows = self.activity_for(Some(&id.to_string()), None).await?;
         if !rows.iter().any(|row| row.jellyfin_delayed) {
             return Ok(false);
         }

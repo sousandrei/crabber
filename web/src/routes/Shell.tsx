@@ -8,6 +8,7 @@ import {
 import type { MouseEvent } from "react";
 import { SessionContext, useSession } from "../api/context";
 import { finished } from "../features/activity/status";
+import { useCatalogActivity } from "../features/activity/useActivity";
 import { DownloadContext, useDownloads } from "../features/activity/useDownloads";
 import { NavigationBar } from "../features/navigation/NavigationBar";
 import styles from "./Shell.module.css";
@@ -33,6 +34,9 @@ export function Shell() {
       !!resolvedLocation && !!location.state.adultCatalog !== !!resolvedLocation.state.adultCatalog,
   });
   const adult = adultEnabled && !!state.adultCatalog;
+  const active = downloads.snapshot?.downloads.filter((job) => !finished(job.progress)) ?? [];
+  const activity = useCatalogActivity(adult, active.length ? downloads.snapshot : undefined);
+  const visible = new Set(activity.data?.units.map((unit) => unit.mediaId));
   const catalog = { adultCatalog: adult };
   const current =
     pathname === "/media"
@@ -86,6 +90,8 @@ export function Shell() {
     event.preventDefault();
     const browsing =
       link.pathname === "/" ||
+      link.pathname === "/media" ||
+      link.pathname === "/activity" ||
       link.pathname.startsWith("/title/") ||
       link.pathname.startsWith("/collection/");
     void router.navigate({
@@ -102,15 +108,17 @@ export function Shell() {
       <NavigationBar
         current={current}
         links={links}
-        activeDownloads={
-          downloads.snapshot?.downloads.filter((d) => !finished(d.progress)).length ?? 0
-        }
+        activeDownloads={active.filter((job) => job.mediaIds.some((id) => visible.has(id))).length}
         username={username}
         query={query}
         adult={adult}
         onCatalogChange={
           adultEnabled
-            ? () => void navigate({ to: "/", state: { adultCatalog: !adult } })
+            ? () =>
+                void navigate({
+                  to: pathname === "/media" || pathname === "/activity" ? pathname : "/",
+                  state: { adultCatalog: !adult },
+                })
             : undefined
         }
         searchScope={`${pathname}:${adult}`}

@@ -1,0 +1,121 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            WITH roots AS (\n                SELECT a.title_id AS unit, coalesce(min(series.id),a.title_id) AS root\n                FROM acquisition_titles a\n                JOIN titles t ON t.id=a.title_id AND t.audience=?3\n                LEFT JOIN memberships m ON m.member_id=t.id AND t.kind IN ('episode','special')\n                LEFT JOIN titles parent ON parent.id=m.parent_id AND parent.audience=?3\n                LEFT JOIN memberships season ON season.member_id=parent.id AND parent.kind IN ('season','specials')\n                LEFT JOIN titles series ON series.id=coalesce(season.parent_id,parent.id)\n                    AND series.kind='series' AND series.audience=?3\n                GROUP BY a.title_id\n                UNION ALL\n                SELECT NULL,series_id FROM collection_selections\n            )\n            SELECT t.anime AS \"anime!: bool\",t.id AS \"id!: String\",t.kind AS \"kind!: String\",coalesce(nullif(m.original_title,''),m.title) AS \"name!: String\",\n                m.year AS \"year?: i64\",m.rating AS \"rating?: f64\",m.poster AS \"poster?: String\",\n                m.background IS NOT NULL AS \"background!: bool\",\n                max(r.unit IS NULL) AS \"following!: bool\",count(j.item_id) AS \"available!: i64\",\n                json_group_array(r.unit) FILTER (WHERE r.unit IS NOT NULL) AS \"units!: String\"\n            FROM roots r JOIN titles t ON t.id=r.root JOIN title_metadata m ON m.title_id=t.id\n            LEFT JOIN jellyfin_items j ON j.title_id=r.unit\n            WHERE t.audience=?3 AND t.id>?1 AND (?2='' OR t.kind=?2)\n            GROUP BY t.id ORDER BY t.id LIMIT 49",
+  "describe": {
+    "columns": [
+      {
+        "name": "anime!: bool",
+        "ordinal": 0,
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "titles",
+            "name": "anime"
+          }
+        }
+      },
+      {
+        "name": "id!: String",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "titles",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "kind!: String",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "titles",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "name!: String",
+        "ordinal": 3,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "year?: i64",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "year"
+          }
+        }
+      },
+      {
+        "name": "rating?: f64",
+        "ordinal": 5,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "rating"
+          }
+        }
+      },
+      {
+        "name": "poster?: String",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "title_metadata",
+            "name": "poster"
+          }
+        }
+      },
+      {
+        "name": "background!: bool",
+        "ordinal": 7,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "following!: bool",
+        "ordinal": 8,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "available!: i64",
+        "ordinal": 9,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "units!: String",
+        "ordinal": 10,
+        "type_info": "Null",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      true,
+      true,
+      true,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "0abd3a0d2f6512edb4a8e7df03e217a4177de25c95c0da2531e2b006465c11c2"
+}

@@ -176,6 +176,48 @@ pub(crate) async fn acquire(
 }
 
 #[tokio::test]
+async fn library_and_activity_isolate_catalogs_without_hiding_internal_jobs() -> anyhow::Result<()>
+{
+    use crate::media::{Audience, Item, MediaKind, Title};
+    let temp = tempfile::tempdir()?;
+    let db = Database::open(&temp.path().join("db")).await?;
+    let scene = MediaId::generate();
+    let movie = MediaId::generate();
+    for (id, kind, audience, key) in [
+        (scene, MediaKind::Scene, Audience::Adult, "scene"),
+        (movie, MediaKind::Movie, Audience::General, "movie"),
+    ] {
+        db.resolve_or_insert(&Title {
+            item: Item::Media(id, kind),
+            audience,
+            anime: false,
+            metadata: crate::media::Metadata {
+                title: "Fixture".into(),
+                ..Default::default()
+            },
+            external_ids: std::collections::BTreeSet::new(),
+        })
+        .await?;
+        assert!(db.request_media(key, "{}", &[id]).await?);
+    }
+
+    for (audience, id) in [("general", movie), ("adult", scene)] {
+        let library = db.library_page("", "", audience).await?;
+        let activity = db.activity(audience).await?;
+        assert_eq!((library.len(), activity.len()), (1, 1));
+        assert_eq!(library[0].id, id.to_string());
+        assert_eq!(activity[0].media_id, id.to_string());
+    }
+    assert!(db.library_page("", "scene", "general").await?.is_empty());
+    assert_eq!(
+        db.activity_for(Some(&scene.to_string()), None).await?[0].kind,
+        "scene"
+    );
+    db.close().await;
+    Ok(())
+}
+
+#[tokio::test]
 async fn simultaneous_reservations_cannot_overcommit_and_removal_releases_space()
 -> anyhow::Result<()> {
     use crate::media::{Audience, Item, MediaKind, Title};

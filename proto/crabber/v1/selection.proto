@@ -179,6 +179,7 @@ message ListLibraryRequest {
   string after_id = 1;
   // Unspecified includes all general titles.
   TitleKind kind = 2;
+  bool adult = 3;
 }
 
 message ListLibraryResponse {
@@ -193,7 +194,9 @@ message LibraryEntry {
   bool following = 4;
 }
 
-message ListActivityRequest {}
+message ListActivityRequest {
+  bool adult = 1;
+}
 
 message ListActivityResponse {
   repeated ActivityUnit units = 1;

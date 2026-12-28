@@ -179,10 +179,12 @@ impl SelectionService for Service {
     async fn list_activity<'a>(
         &'a self,
         ctx: RequestContext,
-        _request: ServiceRequest<'_, api::ListActivityRequest>,
+        request: ServiceRequest<'_, api::ListActivityRequest>,
     ) -> ServiceResult<impl Encodable<api::ListActivityResponse> + Send + use<'a>> {
         identity(&ctx)?;
-        let rows = database(&ctx)?.activity().await.map_err(storage)?;
+        super::discovery::discovery(&ctx)?.authorize_mode(super::discovery::mode(request.adult))?;
+        let audience = if request.adult { "adult" } else { "general" };
+        let rows = database(&ctx)?.activity(audience).await.map_err(storage)?;
 
         let mut replacements = Vec::new();
         for row in &rows {
@@ -199,11 +201,14 @@ impl SelectionService for Service {
                     kind: match row.kind.as_str() {
                         "series" => api::TitleKind::Series,
                         "movie" => api::TitleKind::Movie,
+                        "scene" => api::TitleKind::Scene,
                         "special" => api::TitleKind::Special,
                         _ => api::TitleKind::Episode,
                     }
                     .into(),
                     id: Some(row.id),
+                    adult: request.adult,
+                    anime: row.anime,
                     display_title: row.title,
                     has_poster: row.poster.is_some(),
                     has_background: row.background.is_some(),
@@ -221,7 +226,7 @@ impl SelectionService for Service {
                     free_bytes: row.free.and_then(|n| n.try_into().ok()),
                     in_jellyfin: row.jellyfin_item.is_some(),
                     jellyfin_delayed: row.jellyfin_delayed,
-                    incomplete_search: row.incomplete,
+                    incomplete_search: row.incomplete.unwrap_or_default(),
                     match_unavailable: row.unavailable_matches > 0,
                     submitted: row.submitted,
                     completed_at: row.completed_at,
@@ -246,15 +251,18 @@ impl SelectionService for Service {
     ) -> ServiceResult<impl Encodable<api::ListLibraryResponse> + Send + use<'a>> {
         use api::TitleKind;
         identity(&ctx)?;
+        super::discovery::discovery(&ctx)?.authorize_mode(super::discovery::mode(request.adult))?;
+        let audience = if request.adult { "adult" } else { "general" };
         let filter = match request.kind.as_known() {
             Some(TitleKind::Unspecified) => "",
             Some(TitleKind::Movie) => "movie",
+            Some(TitleKind::Scene) if request.adult => "scene",
             Some(TitleKind::Series) => "series",
-            _ => return Err(ConnectError::invalid_argument("Expected movies or series")),
+            _ => return Err(ConnectError::invalid_argument("Unsupported library filter")),
         };
 
         let mut rows = database(&ctx)?
-            .library_page(request.after_id, filter)
+            .library_page(request.after_id, filter, audience)
             .await
             .map_err(storage)?;
         let more = rows.len() > 48;
@@ -265,6 +273,7 @@ impl SelectionService for Service {
         for row in rows {
             let kind = match row.kind.as_str() {
                 "movie" => TitleKind::Movie,
+                "scene" => TitleKind::Scene,
                 "series" => TitleKind::Series,
                 "episode" => TitleKind::Episode,
                 "special" => TitleKind::Special,
@@ -272,11 +281,13 @@ impl SelectionService for Service {
             };
             let title = api::Title {
                 id: Some(row.id),
+                adult: request.adult,
+                anime: row.anime,
                 kind: kind.into(),
                 display_title: row.name,
                 year: row.year.and_then(|y| y.try_into().ok()),
                 rating: row.rating,
-                has_poster: row.poster,
+                has_poster: row.poster.is_some(),
                 has_background: row.background,
                 ..Default::default()
             };

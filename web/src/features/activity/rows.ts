@@ -2,6 +2,7 @@ import { TitleKind } from "../../api/generated/crabber/v1/discovery_pb";
 import type { Download } from "../../api/generated/crabber/v1/download_pb";
 import type { ActivityUnit, ReplacementHistory } from "../../api/generated/crabber/v1/selection_pb";
 import { bytes } from "../capacity/sizes";
+import { kindLabel } from "../media/MediaFacts";
 import type { DownloadItemProps } from "./DownloadItem";
 import { finished, indexingStatus, transferStatus, waitingStatus } from "./status";
 
@@ -17,7 +18,8 @@ const priority = {
 
 export function episodes(units: ActivityUnit[]) {
   const first = units[0];
-  if (!first || first.title?.kind !== TitleKind.SERIES) return;
+  if (!first || first.title?.kind !== TitleKind.SERIES)
+    return first?.title?.adult ? kindLabel(first.title) : undefined;
   const numbers = units
     .flatMap((u) => (u.episode === undefined ? [] : [u.episode]))
     .sort((a, b) => a - b);

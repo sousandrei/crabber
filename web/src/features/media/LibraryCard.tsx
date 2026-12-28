@@ -5,6 +5,7 @@ import type { LibraryEntry } from "../../api/generated/crabber/v1/selection_pb";
 import { finished, transferStatus } from "../activity/status";
 import { footprint, type Sizes, sizeLabel } from "../capacity/sizes";
 import { MediaCard } from "./MediaCard";
+import { kindLabel } from "./MediaFacts";
 import styles from "./MyMedia.module.css";
 import { poster } from "./PosterGrid";
 
@@ -64,13 +65,9 @@ export function LibraryCard({ entry, transfers, files }: Props) {
   if (!title) return null;
   const count = entry.mediaIds.length;
   const type =
-    title.kind === TitleKind.SERIES
-      ? count
-        ? `${count.toLocaleString()} ${count === 1 ? "episode" : "episodes"}`
-        : "Series"
-      : title.kind === TitleKind.MOVIE
-        ? "Movie"
-        : undefined;
+    title.kind === TitleKind.SERIES && count
+      ? `${title.anime ? "Anime · " : ""}${count.toLocaleString()} ${count === 1 ? "episode" : "episodes"}`
+      : kindLabel(title);
   const size = sizeLabel(footprint(entry.mediaIds, files, transfers));
   const { icon: Icon, text, tone } = status({ entry, transfers });
   return (
