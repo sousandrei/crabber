@@ -324,15 +324,27 @@ impl Manager {
             .is_some_and(|a| usize::try_from(a.count).ok() == Some(req.titles.len())))
     }
 
-    async fn search(&self, req: &Request) -> crate::indexers::Results {
+    async fn search(
+        &self,
+        req: &Request,
+        state: &Progress,
+        replacing: bool,
+    ) -> crate::indexers::Results {
         let protocols = self.protocols();
+        let usable = |item: &Candidate| {
+            let key = fingerprint(item);
+            (!replacing || state.current.as_ref() != Some(&key)) && !state.failed.contains(&key)
+        };
         let enough = |releases: &[Candidate]| {
-            !rank::rank(req, releases.to_vec(), &self.codecs, &self.audio).is_empty()
+            rank::rank(req, releases.to_vec(), &self.codecs, &self.audio)
+                .iter()
+                .any(|(_, item)| usable(item))
         };
         let mut results = self
             .indexers
             .search_until(req.query.clone(), &protocols, enough)
             .await;
+        results.releases.retain(usable);
         // An episode may only be listed by the provider's broader season query.
         if req.query.episode.is_some() && !rank::has_episode(req, &results.releases) {
             let mut query = req.query.clone();
@@ -340,7 +352,9 @@ impl Manager {
             let season = self.indexers.search_until(query, &protocols, enough).await;
             results.timed_out |= season.timed_out;
             results.errors.extend(season.errors);
-            results.releases.extend(season.releases);
+            results
+                .releases
+                .extend(season.releases.into_iter().filter(usable));
         }
         results
     }
@@ -407,7 +421,7 @@ impl Manager {
         observed: (bool, u64),
     ) -> Result<(), Error> {
         tracing::info!(acquisition = id, "searching indexers");
-        let results = self.search(req).await;
+        let results = self.search(req, &state, current.is_some()).await;
         state.incomplete_search = results.timed_out || !results.errors.is_empty();
         state.shortage = None;
         state.unavailable_matches = 0;
@@ -425,10 +439,7 @@ impl Manager {
         };
         for (score, candidate) in ranked {
             let fingerprint = fingerprint(&candidate);
-            if state.failed.contains(&fingerprint)
-                || (current.is_some() && state.current.as_ref() == Some(&fingerprint))
-                || ((state.target_only || observed.0) && score.quality != req.quality)
-            {
+            if (state.target_only || observed.0) && score.quality != req.quality {
                 continue;
             }
             let Some(payload) = self.prepare_match(&candidate, &wanted).await else {
@@ -531,3 +542,6 @@ impl Manager {
         self.later(id, seconds).await
     }
 }
+
+#[cfg(test)]
+mod tests;
