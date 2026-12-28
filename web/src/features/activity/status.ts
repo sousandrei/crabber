@@ -73,6 +73,18 @@ const issues = new Map([
   ["unknown", "The client can’t determine the download state"],
 ]);
 
+function swarm(p: DownloadProgress) {
+  const details = [];
+  if (p.availability !== undefined && p.availability >= 0) {
+    // qBittorrent reports thousandths with floating-point noise.
+    const percent = Math.floor(Math.round(p.availability * 1000) / 10);
+    details.push(`${Math.min(percent, 100)}% available`);
+  }
+  if (p.seeds !== undefined) details.push(`${p.seeds} ${p.seeds === 1 ? "seeder" : "seeders"}`);
+  if (p.peers !== undefined) details.push(`${p.peers} ${p.peers === 1 ? "peer" : "peers"}`);
+  return details.join(" · ");
+}
+
 export function transferStatus(p: DownloadProgress | undefined, offline: boolean): TransferState {
   if (!p)
     return offline
@@ -82,6 +94,16 @@ export function transferStatus(p: DownloadProgress | undefined, offline: boolean
   const percent = Math.floor(p.fraction * 100);
   const size = p.sizeBytes ? `${bytes(p.remainingBytes)} left of ${bytes(p.sizeBytes)}` : undefined;
 
+  if (state === "stalleddl") {
+    return {
+      state: "stalled",
+      percent,
+      size,
+      message: swarm(p) || "Waiting for peers",
+      alternativeAt: p.replacementAt,
+      recovering: p.needsReplacement,
+    };
+  }
   if (p.needsReplacement)
     return {
       state: "stalled",

@@ -1,5 +1,5 @@
 import { ArrowDown, CircleAlert, CirclePause, Clock3, PackageOpen, Unplug, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Artwork } from "../../components/Artwork/Artwork";
 import { Badge } from "../../components/Badge/Badge";
 import { IconButton } from "../../components/IconButton/IconButton";
@@ -32,9 +32,33 @@ export type DownloadItemProps = {
 
 export type TransferState =
   | { state: "downloading"; percent: number; size?: string; speed?: string; eta?: string }
-  | { state: "stalled"; percent: number; size?: string; message: string }
+  | {
+      state: "stalled";
+      percent: number;
+      size?: string;
+      message: string;
+      alternativeAt?: bigint;
+      recovering?: boolean;
+    }
   | { state: "processing"; message: string; stage?: string }
   | { state: "unavailable" | "waiting" | "attention"; message: string };
+
+function AlternativeSearch({ at }: { at: bigint }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+  const minutes = Math.ceil((Number(at) * 1000 - now) / 60000);
+  if (minutes <= 0) return <span>Checking for alternatives…</span>;
+  const delay = [
+    minutes >= 60 && `${Math.floor(minutes / 60)} hr`,
+    minutes % 60 && `${minutes % 60} min`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return <span>Checking for alternatives in {delay}</span>;
+}
 
 function Transfer({ item }: { item: DownloadItemProps }) {
   return (
@@ -54,6 +78,12 @@ function Transfer({ item }: { item: DownloadItemProps }) {
           </span>
         )}
       </div>
+      {item.state === "stalled" && item.alternativeAt !== undefined && (
+        <AlternativeSearch at={item.alternativeAt} />
+      )}
+      {item.state === "stalled" && item.recovering && item.alternativeAt === undefined && (
+        <span>Looking for another copy</span>
+      )}
       {item.recovery}
       {item.history}
     </div>

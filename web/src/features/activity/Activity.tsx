@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Download as DownloadIcon, RefreshCw } from "lucide-react";
-import { useContext } from "react";
+import { Check, Download as DownloadIcon, RefreshCw } from "lucide-react";
+import { useContext, useEffect } from "react";
 import { useSession } from "../../api/context";
 import type { ActivityUnit } from "../../api/generated/crabber/v1/selection_pb";
 import { Button } from "../../components/Button/Button";
@@ -46,6 +46,30 @@ function RetryIndexing({ ids }: { ids: string[] }) {
         <p role="alert">Couldn’t request an update. Check your Jellyfin connection.</p>
       )}
     </div>
+  );
+}
+
+function RetryStalled({ id, title }: { id: string; title: string }) {
+  const { api } = useSession();
+  const { mutate, reset, isPending, isSuccess, isError } = useMutation({
+    mutationFn: () => api.downloads.retryStalled({ downloadId: id }),
+  });
+  useEffect(() => {
+    if (!isSuccess) return;
+    const timer = setTimeout(reset, 5000);
+    return () => clearTimeout(timer);
+  }, [isSuccess, reset]);
+  return (
+    <>
+      {isError && <span role="alert">Couldn’t retry</span>}
+      <IconButton
+        icon={isSuccess ? Check : RefreshCw}
+        label={`${isSuccess ? "Recovery requested" : "Find peers now"} · ${title}`}
+        variant="ghost"
+        disabled={isPending || isSuccess}
+        onClick={() => mutate()}
+      />
+    </>
   );
 }
 
@@ -137,6 +161,9 @@ function Queue() {
         {rows.map((row) => {
           const title = row.units[0]?.title;
           const pending = row.units[0];
+          const stalled =
+            row.item.state === "stalled" &&
+            (row.item.alternativeAt !== undefined || row.item.recovering);
           const delayed = row.units
             .filter((unit) => unit.jellyfinDelayed)
             .map((unit) => unit.mediaId);
@@ -145,15 +172,19 @@ function Queue() {
               key={row.key}
               {...row.item}
               action={
-                pending &&
-                waiting.get(pending.acquisitionId) === pending && (
-                  <IconButton
-                    label={`Retry now · ${row.item.title}`}
-                    icon={RefreshCw}
-                    variant="ghost"
-                    disabled={search.isPending}
-                    onClick={() => search.mutate([pending])}
-                  />
+                stalled && !snapshot.clientDiskFull ? (
+                  <RetryStalled id={row.key} title={row.item.title} />
+                ) : (
+                  pending &&
+                  waiting.get(pending.acquisitionId) === pending && (
+                    <IconButton
+                      label={`Retry now · ${row.item.title}`}
+                      icon={RefreshCw}
+                      variant="ghost"
+                      disabled={search.isPending}
+                      onClick={() => search.mutate([pending])}
+                    />
+                  )
                 )
               }
               recovery={delayed.length > 0 && <RetryIndexing ids={delayed} />}

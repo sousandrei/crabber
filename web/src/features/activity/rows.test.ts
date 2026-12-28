@@ -181,3 +181,30 @@ it("distinguishes an unusable match from an empty search and clears stale feedba
     message: "Searching for a download…",
   });
 });
+
+it("keeps swarm stats and alternative searches distinct from peer retries", () => {
+  const unit = { ...episode(1), submitted: true, nextAttempt: 5000n };
+  const progress = {
+    state: "stalledDL",
+    fraction: 0.891,
+    availability: 0.89099997,
+    seeds: 0,
+    peers: 1,
+    replacementAt: 2000n,
+    nextRetryAt: 3000n,
+  };
+  function row(replacing: boolean) {
+    const job = create(DownloadSchema, {
+      id: "job",
+      mediaIds: ["1"],
+      progress: { ...progress, needsReplacement: replacing },
+    });
+    return activityRows([unit], [job], false)[0]?.item;
+  }
+  expect(row(false)).toMatchObject({
+    state: "stalled",
+    message: "89% available · 0 seeders · 1 peer",
+    alternativeAt: 2000n,
+  });
+  expect(row(true)).toMatchObject({ alternativeAt: 5000n });
+});

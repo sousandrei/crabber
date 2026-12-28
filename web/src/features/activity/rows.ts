@@ -85,6 +85,10 @@ export function activityRows(units: ActivityUnit[], downloads: Download[], offli
     if (!group.length) continue;
     for (const u of group) owned.add(u.mediaId);
     const state = transferStatus(job.progress, offline);
+    if (state.state === "stalled" && state.recovering) {
+      // The scheduled acquisition tracks replacement searches independently of peer retries.
+      state.alternativeAt = group[0]?.nextAttempt;
+    }
     if (finished(job.progress) && group.every((u) => u.inJellyfin)) continue;
     append(
       job.id,
