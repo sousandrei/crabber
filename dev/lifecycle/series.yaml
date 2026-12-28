@@ -1,0 +1,42 @@
+# Both processes share only loopback and a disposable volume.
+x-fixture: &fixture
+  SAB_TEST_PORT: "18081"
+  SAB_TEST_KEY: "local-fixture"
+
+services:
+  news:
+    build:
+      context: ../../tests
+      dockerfile_inline: |
+        FROM lscr.io/linuxserver/sabnzbd@sha256:361b58afad0cd626c467b70ee96380e8d06b7770146d5013271245fa3cc9590a
+        COPY sabnzbd.py /test.py
+    entrypoint: ["/lsiopy/bin/python3", "/test.py", "/lsiopy/bin/python3", "/app/sabnzbd/SABnzbd.py"]
+    network_mode: none
+    environment:
+      <<: *fixture
+      SAB_TEST_CONTAINER: "1"
+    volumes:
+      - files:/fixture
+    healthcheck:
+      test: ["CMD", "test", "-f", "/fixture/ready"]
+      interval: 1s
+      retries: 45
+
+  tests:
+    build:
+      context: ../..
+      dockerfile: dev/api.Dockerfile
+      target: series-tests
+    network_mode: service:news
+    depends_on:
+      news:
+        condition: service_healthy
+    volumes:
+      - files:/fixture
+    environment:
+      <<: *fixture
+      SAB_TEST_COMPLETE: /fixture/complete
+      SAB_TEST_NZB: /fixture/fixture.nzb
+
+volumes:
+  files:

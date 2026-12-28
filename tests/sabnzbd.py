@@ -78,7 +78,7 @@ class Peer(socketserver.StreamRequestHandler):
 
 
 def exercise(root, port, peer):
-    key = secrets.token_hex(16)
+    key = os.environ.get("SAB_TEST_KEY") or secrets.token_hex(16)
     complete = root / "complete"
     complete.mkdir()
     config = root / "sabnzbd.ini"
@@ -112,7 +112,7 @@ ssl = 0
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api", form.encode(), timeout=3) as reply:
             return reply.read()
 
-    client = subprocess.Popen([sys.argv[1], "-f", str(config), "-b", "0", "-s", f"127.0.0.1:{port}"])
+    client = subprocess.Popen([*sys.argv[1:], "-f", str(config), "-b", "0", "-s", f"127.0.0.1:{port}"])
     ready = False
     try:
         for _ in range(60):
@@ -127,6 +127,11 @@ ssl = 0
             time.sleep(0.5)
         if not ready:
             raise RuntimeError("fixture did not start")
+
+        if os.environ.get("SAB_TEST_CONTAINER"):
+            (root / "ready").touch()
+            client.wait(timeout=300)
+            raise RuntimeError("SABnzbd exited during the Docker test")
 
         env = dict(os.environ, SAB_TEST_PORT=str(port), SAB_TEST_COMPLETE=str(complete),
                    SAB_TEST_KEY=key, SAB_TEST_NZB=str(nzb))
@@ -146,7 +151,11 @@ if __name__ == "__main__":
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    with tempfile.TemporaryDirectory() as root, socketserver.ThreadingTCPServer(("127.0.0.1", 0), Peer) as server:
+    with tempfile.TemporaryDirectory() as temporary, socketserver.ThreadingTCPServer(("127.0.0.1", 0), Peer) as server:
+        root = temporary
+        if os.environ.get("SAB_TEST_CONTAINER"):
+            root = "/fixture"
+            port = int(os.environ["SAB_TEST_PORT"])
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:

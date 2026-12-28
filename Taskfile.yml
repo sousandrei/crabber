@@ -80,6 +80,14 @@ tasks:
     cmds:
       - cargo test --locked docker_solver_search -- --ignored --nocapture
 
+  test:series:
+    desc: Exercise recurring episode selection and whole-pack deletion with isolated SABnzbd and qBittorrent
+    cmds:
+      - buf generate
+      - cargo test --locked --bin crabber discovery::tests::ongoing
+      - task: test:torrent
+      - bun dev/lifecycle/series.mjs
+
   test:torrent:
     desc: Exercise the torrent lifecycle in Docker (set QBIT_TEST_VERSION to override the image tag)
     cmds:
