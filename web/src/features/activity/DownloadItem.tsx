@@ -66,24 +66,22 @@ export function DownloadItem(item: DownloadItemProps) {
   return (
     <article className={styles.row} aria-label={[title, item.subtitle].filter(Boolean).join(" · ")}>
       <div className={styles.image}>{item.artwork ?? <Artwork src={src} alt="" />}</div>
-      <div className={styles.heading}>
-        <div className={styles.identity}>
-          {item.titleId ? (
-            <a className={styles.link} href={`/title/${item.titleId}`}>
-              {title}
-            </a>
-          ) : (
-            <strong>{title}</strong>
-          )}
-          {item.subtitle && <span>{item.subtitle}</span>}
-        </div>
+      <div className={styles.identity}>
+        {item.titleId ? (
+          <a className={styles.link} href={`/title/${item.titleId}`}>
+            {title}
+          </a>
+        ) : (
+          <strong>{title}</strong>
+        )}
+        {item.subtitle && <span>{item.subtitle}</span>}
+      </div>
+      <div className={styles.action}>
         <Badge tone={status.tone} icon={status.icon}>
           {item.state === "processing" ? (item.stage ?? status.label) : status.label}
         </Badge>
-      </div>
-      {item.action && <div className={styles.action}>{item.action}</div>}
-      {onRemove && (
-        <div className={styles.action}>
+        {item.action}
+        {onRemove && (
           <AlertDialog
             title="Remove download?"
             description="This stops the download and removes its files for everyone."
@@ -100,8 +98,8 @@ export function DownloadItem(item: DownloadItemProps) {
               </ul>
             ) : null}
           </AlertDialog>
-        </div>
-      )}
+        )}
+      </div>
       <Transfer item={item} />
     </article>
   );
