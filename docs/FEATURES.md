@@ -2,7 +2,7 @@
 
 These features describe the intended experience. See the [plan](PLAN.md) for architectural decisions and the [roadmap](ROADMAP.md) for implementation order.
 
-The API supports [Jellyfin sign-in](../proto/crabber/v1/access.proto), discovery, Watch links and [live download progress](../proto/crabber/v1/download.proto) for both clients. Search, release selection, acquisition and whole-download removal work internally. The web interface, setup wizard and RPCs for Download, Cancel and Delete are still ahead.
+The web interface connects [setup](../proto/crabber/v1/setup.proto), [Jellyfin sign-in](../proto/crabber/v1/access.proto), discovery and [shared selections](../proto/crabber/v1/selection.proto). Follow [live progress](../proto/crabber/v1/download.proto) for both clients, open Watch in Jellyfin, cancel a search or delete a managed download.
 
 ## What the user can do
 

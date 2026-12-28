@@ -2,7 +2,7 @@
 
 Crabber is a self-hosted companion for Jellyfin. It aims to bring the everyday tasks of Seerr, Radarr, Sonarr, Prowlarr and Cleanuparr into a single application.
 
-**Early development.** Crabber starts an HTTP server on `0.0.0.0:2722` by default. Set `CRABBER_SERVER_HOST=127.0.0.1` for local-only access. The [discovery API](proto/crabber/v1/discovery.proto) and [live download progress](proto/crabber/v1/download.proto) are available. Sign-in, the web interface and end-to-end acquisition are still in development.
+**Early development.** Crabber starts an HTTP server on `0.0.0.0:2722` by default. Set `CRABBER_SERVER_HOST=127.0.0.1` for local-only access. The [discovery API](proto/crabber/v1/discovery.proto) and [live download progress](proto/crabber/v1/download.proto) are available. The web interface runs separately during development. See [Contributing](CONTRIBUTING.md) to start the local stack.
 
 Use `GET /health/live` to check that the server responds and `GET /health/ready` to check that it can accept work. The probes return an empty response with HTTP 200 on success or 503 when unavailable.
 
@@ -22,13 +22,13 @@ Crabber creates `crabber/crabber.db` in your operating system's local applicatio
 
 Daily backups run on startup and at midnight UTC, keeping one snapshot per day for seven days. Run `crabber backup` with the same configuration to create a separate manual snapshot and print its location. See [manual restoration](docs/guides/restore.md) for recovery.
 
-## How it will work
+## Using Crabber
 
-1. Connect your Jellyfin server, choose a media folder and add a download client and compatible indexer.
+1. Connect Jellyfin and confirm the media folder. For downloads, add qBittorrent or SABnzbd and a compatible indexer. You can add them later in Administration.
 2. Browse or search for a movie or series, choose a quality preset and select **Download**.
 3. Follow progress in Crabber and select **Watch** to open Jellyfin.
 4. Remove downloads yourself or set a retention policy to recover space automatically.
 
-Crabber will run as a single executable or Docker container. You will need Jellyfin and either qBittorrent for torrents or SABnzbd for Usenet. Existing Jellyfin media stays outside Crabber's cleanup rules.
+Existing Jellyfin media stays outside Crabber's cleanup rules.
 
 Explore the [project plan](docs/PLAN.md), [features](docs/FEATURES.md) and [roadmap](docs/ROADMAP.md). For local development, see [Contributing](CONTRIBUTING.md).

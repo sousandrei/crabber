@@ -6,7 +6,7 @@ Crabber connects directly to enabled indexers and sends candidates to [release s
 
 Administrators select a preset, enter the required credentials and test the connection. Discover supported searches and categories where the source exposes them. Store settings in SQLite. Protect credentials at rest and keep secrets, including keys embedded in result URLs, out of logs and UI responses.
 
-Make the preset usable with credentials alone where possible. Support API keys, simple username/password sign-in and cookies. Reuse sessions where supported. Keep endpoint overrides, priorities, rate limits, timeouts and [seeding overrides](qbittorrent.md#seeding) in advanced settings.
+Make the preset usable with credentials alone where possible. Support API keys, simple username/password sign-in and cookies. Reuse sessions where supported. Keep endpoint overrides, priorities, rate limits and timeouts in advanced settings.
 
 ## FlareSolverr
 

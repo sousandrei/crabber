@@ -20,7 +20,7 @@ Start with [configuration](features/configuration.md) and [logging](features/log
 
 Run one Tokio application with an [Axum and Tower HTTP server](features/http-server.md), [health probes and graceful shutdown](architecture/resilience.md), and [Prometheus metrics](features/metrics.md). Use embedded SQLite with SQLx and Atlas-generated [migrations](features/database.md#schema-changes). Generate the Connect RPC API from Protobuf with Buf and serve the OpenAPI reference through Scalar.
 
-Complete [setup](features/setup.md) before normal use. Connect Jellyfin, confirm storage, configure at least one download client and a compatible indexer, and confirm retention. Preconfigured deployments skip questions already answered and validated.
+Complete [setup](features/setup.md) before normal use. Connect Jellyfin, confirm storage and choose retention. Downloads are optional. Each enabled client needs a compatible indexer. Preconfigured deployments skip questions already answered and validated.
 
 ## What the user wants
 

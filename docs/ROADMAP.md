@@ -22,7 +22,7 @@ The [discovery API](../proto/crabber/v1/discovery.proto) supports search, title 
 | --- | --- | --- |
 | 2.1–2.4 | Connection, metadata inspection, file selection, stopped submission and durable ownership | Implemented |
 | 2.5–2.6 | Shared incremental polling and [live progress](../proto/crabber/v1/download.proto) | Implemented |
-| 2.7 | Inherited seeding limits and per-transfer overrides | Implemented, including per-indexer overrides. |
+| 2.7 | Seeding policy | qBittorrent controls seeding. |
 | 2.8 | Active-time stall detection, peer recovery and replacement eligibility | Connected to release selection for managed transfers. |
 | 2.9 | [Whole-download removal and external changes](features/qbittorrent.md#removal-and-external-changes) | Backend implemented, including Jellyfin notifications and reacquisition of wanted media. |
 | 2.10 | Exercise the full torrent flow in Docker | Passed with a local test torrent and web seed. |
@@ -53,12 +53,18 @@ Exclude site-specific Rust clients, complex multi-step authentication, interacti
 
 [Sign-in and library discovery](../proto/crabber/v1/access.proto) and [Watch links](../proto/crabber/v1/discovery.proto) are available. The [service account](features/jellyfin.md#connection-and-sign-in) handles background work after logout and restart. Verified library changes after a headless restart against Jellyfin 12.4.0 in Docker. Tests cover session renewal, scoped polling and skipping existing episodes without claiming ownership.
 
-The [download API](../proto/crabber/v1/download.proto) currently streams progress. Download, Cancel and Delete still need to connect the signed-in user and shared selection to the internal acquisition and removal flows.
+## 5. Web interface
+
+The [React frontend](architecture/frontend.md) includes Storybook components, Discover, search, [title details](features/metadata.md#title-details-and-actions), My Media, Activity and administration. The separate adult catalog uses Whisparr and AniList. Trending and upcoming adult anime come from AniList.
+
+## 6. Setup and the download lifecycle
+
+[Setup](features/setup.md) supports interactive configuration and deployment settings. Jellyfin and storage are required. Download clients are optional. The [selection API](../proto/crabber/v1/selection.proto) connects Download, Cancel and Delete to the signed-in user and shared selection. Activity combines [client progress](../proto/crabber/v1/download.proto) with Jellyfin indexing and recent completions.
+
+Run `task dev:lifecycle` to verify both setup paths, HTTP-only session persistence across restart, duplicate request handling, a private qBittorrent transfer, peak media storage, the exact Jellyfin Watch target and removal from all three services. The [SABnzbd tests](../src/usenet/tests.rs) exercise Usenet separately with local fixtures.
 
 ## Remaining milestones
 
-5. Set up the [frontend](architecture/frontend.md) in `web/`. Review Base UI components in Storybook and build the homepage, live search and compact [title details](features/metadata.md#title-details-and-actions).
-6. Connect [first-run setup](features/setup.md), Download, Watch and Delete end to end. Check interactive and preconfigured installations. Compare peak disk usage with the size of the media. Open the correct item from Watch and check that removal is reflected in Jellyfin.
 7. Select an ongoing season and remove one separately downloaded episode. Verify the next wanted episode downloads when released and the removed one is no longer wanted. Check whole-pack removal for torrents and NZBs.
 8. Refine stalled download recovery and [retention](features/retention.md). Check concurrent space reservations, early cleanup and recovery after missed notifications.
 9. Verify installation and [updates](features/updates.md) on all [release targets](architecture/distribution.md#release-targets). Check native restart, Docker image replacement, persistent data, shared media paths and access to Jellyfin from other devices.

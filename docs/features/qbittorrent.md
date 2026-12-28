@@ -38,7 +38,7 @@ Use [scoped reconciliation](../architecture/reconciliation.md) to act on changes
 
 Publish [organized hard links](file-storage.md#delivering-media-to-jellyfin) without moving, renaming or editing the files qBittorrent seeds. A client rename updates the manifest independently of the library name.
 
-Inherit qBittorrent settings by default. Apply explicit Crabber overrides per torrent. Advanced indexer or tracker overrides take highest priority for the fields they specify. Leave global qBittorrent settings untouched.
+qBittorrent controls seeding. Crabber leaves global settings and per-torrent seeding limits untouched.
 
 Finishing seeding does not change the selection. Flag a client policy that deletes wanted files automatically, since repeated deletion would trigger repeated acquisition.
 
