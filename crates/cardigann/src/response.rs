@@ -129,7 +129,8 @@ impl Field {
             v["selector"].as_str()?
         };
         let css = if matches!(rows, Rows::Html(_)) && constant.is_none() {
-            Some(Selector::parse(key).ok()?)
+            let selector = template::render(key, vars, false)?;
+            Some(Selector::parse(&selector).ok()?)
         } else {
             None
         };

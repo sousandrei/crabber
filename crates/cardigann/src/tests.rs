@@ -172,3 +172,31 @@ fields:
             .is_err()
     );
 }
+
+#[test]
+fn detail_selectors_expand_settings_before_matching_and_still_check_origins() {
+    let rules: Value = serde_yaml_ng::from_str(
+        r#"
+settings:
+  - {name: primary, type: select, default: 'magnet:'}
+  - {name: backup, type: select, default: '/file/'}
+download:
+  selectors:
+    - {selector: 'a.download[href*="{{ .Config.primary }}"]', attribute: href}
+    - {selector: 'a.download[href*="{{ .Config.backup }}"]', attribute: href}
+"#,
+    )
+    .unwrap();
+    let download = response::Download::parse(&rules["download"], &rules["settings"]).unwrap();
+    let site = Url::parse("https://example.test/").unwrap();
+    let resolve = |body| download.resolve(&site, "https://example.test/details", body);
+    let links = r#"<a class="download" href="https://other.test/file/1"></a>
+        <a class="download" href="magnet:?xt=example"></a>"#;
+    assert_eq!(resolve(links).unwrap(), "magnet:?xt=example");
+    assert_eq!(
+        resolve(r#"<a class="download" href="/file/2"></a>"#).unwrap(),
+        "https://example.test/file/2"
+    );
+    assert!(resolve(r#"<a class="download" href="https://other.test/file/3"></a>"#).is_err());
+    assert!(response::Download::parse(&rules["download"], &Value::Null).is_err());
+}
