@@ -15,6 +15,8 @@ service SelectionService {
   rpc ListLibrary(ListLibraryRequest) returns (ListLibraryResponse);
   // Resolve pending requests and client transfers to their catalog titles.
   rpc ListActivity(ListActivityRequest) returns (ListActivityResponse);
+  // Bring a pending release search forward. Never restart a submitted download.
+  rpc RetrySearch(RetrySearchRequest) returns (RetrySearchResponse);
   // Ask Jellyfin to index a published download again, without downloading it again.
   rpc RetryLibraryUpdate(RetryLibraryUpdateRequest) returns (RetryLibraryUpdateResponse);
   // Select a title or the known members of a collection. Safe to repeat.
@@ -204,6 +206,13 @@ message ReplacedRelease {
   optional uint64 size_bytes = 3;
   optional string reason = 4;
 }
+
+message RetrySearchRequest {
+  string media_id = 1;
+  string acquisition_id = 2;
+}
+
+message RetrySearchResponse {}
 
 message RetryLibraryUpdateRequest {
   string media_id = 1;

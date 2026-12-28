@@ -61,7 +61,12 @@ impl Provider {
                         crabber_http::Client::with_budget(
                             "flaresolverr",
                             &format!("{}/", base.trim_end_matches('/')),
-                            limits,
+                            Limits {
+                                timeout: config
+                                    .timeout
+                                    .map_or(super::search::SOLVER_TIMEOUT, Duration::from_secs),
+                                ..limits
+                            },
                             metrics,
                             Some(budget.clone()),
                         )
@@ -181,6 +186,19 @@ impl Provider {
                     })
                     .collect())
             }
+        }
+    }
+
+    pub(super) fn uses_solver(&self) -> bool {
+        self.config.kind == Kind::Cardigann
+            && (self.config.flaresolverr || self.config.solver.is_some())
+    }
+
+    pub(super) async fn invalidate(&self, query: &Query) {
+        // Never evict an in-flight search shared with another request.
+        let mut cache = self.cache.lock().await;
+        if cache.get(query).is_some_and(|entry| entry.get().is_some()) {
+            cache.remove(query);
         }
     }
 

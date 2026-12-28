@@ -68,6 +68,28 @@ impl SelectionService for Service {
         })
     }
 
+    async fn retry_search<'a>(
+        &'a self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, api::RetrySearchRequest>,
+    ) -> ServiceResult<impl Encodable<api::RetrySearchResponse> + Send + use<'a>> {
+        let service = manager(&ctx)?;
+        let media = request
+            .media_id
+            .parse::<MediaId>()
+            .map_err(|_| ConnectError::invalid_argument("Invalid media ID"))?;
+        if !service
+            .retry_search_now(media, request.acquisition_id)
+            .await
+            .map_err(storage)?
+        {
+            return Err(ConnectError::failed_precondition(
+                "This search is no longer waiting",
+            ));
+        }
+        Response::ok(api::RetrySearchResponse::default())
+    }
+
     async fn retry_library_update<'a>(
         &'a self,
         ctx: RequestContext,

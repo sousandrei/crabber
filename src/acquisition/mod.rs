@@ -284,6 +284,31 @@ impl Manager {
         self.group_status(state).await
     }
 
+    pub(crate) async fn retry_search_now(&self, media: MediaId, id: &str) -> Result<bool, Error> {
+        let _guard = self.dispatch.lock().await;
+        let now = OffsetDateTime::now_utc();
+        let rows = self.db.activity_for(Some(&media.to_string())).await?;
+        if !rows.iter().any(|row| {
+            row.acquisition_id == id
+                && !row.submitted
+                && row.jellyfin_item.is_none()
+                && row.completed_at.is_none()
+                && row.next_attempt.is_some_and(|at| at > now.unix_timestamp())
+        }) || self.db.has_unaired(id).await?
+            || self.db.current_transfer(id).await?.is_some()
+        {
+            return Ok(false);
+        }
+
+        let Some(record) = self.db.acquisition(id).await? else {
+            return Ok(false);
+        };
+        let request: Request = serde_json::from_str(&record.request)?;
+        self.indexers.refresh_query(request.query).await;
+        self.jobs.schedule(id, now, None).await?;
+        Ok(true)
+    }
+
     fn protocols(&self) -> Vec<Protocol> {
         let mut protocols = vec![];
         if self.torrents.is_some() && self.media.is_some() {

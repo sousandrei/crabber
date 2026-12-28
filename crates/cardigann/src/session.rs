@@ -189,7 +189,7 @@ impl Session {
         let reply: serde_json::Value = solver
             .post_json(
                 "v1",
-                &json!({"cmd":"request.get","url":url,"cookies":input}),
+                &json!({"cmd":"request.get","url":url,"cookies":input,"maxTimeout":70_000}),
             )
             .await
             .map_err(|error| map_http(&error))?;

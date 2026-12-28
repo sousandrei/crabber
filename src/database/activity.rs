@@ -31,7 +31,7 @@ impl Database {
         self.activity_for(None).await
     }
 
-    pub(super) async fn activity_for(
+    pub(crate) async fn activity_for(
         &self,
         media: Option<&str>,
     ) -> sqlx::Result<Vec<ActivityUnit>> {

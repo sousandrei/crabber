@@ -271,12 +271,18 @@ impl Manager {
 
     async fn search(&self, req: &Request) -> crate::indexers::Results {
         let protocols = self.protocols();
-        let mut results = self.indexers.search(req.query.clone(), &protocols).await;
+        let enough = |releases: &[Candidate]| {
+            !rank::rank(req, releases.to_vec(), &self.codecs, &self.audio).is_empty()
+        };
+        let mut results = self
+            .indexers
+            .search_until(req.query.clone(), &protocols, enough)
+            .await;
         // An episode may only be listed by the provider's broader season query.
         if req.query.episode.is_some() && !rank::has_episode(req, &results.releases) {
             let mut query = req.query.clone();
             query.episode = None;
-            let season = self.indexers.search(query, &protocols).await;
+            let season = self.indexers.search_until(query, &protocols, enough).await;
             results.timed_out |= season.timed_out;
             results.errors.extend(season.errors);
             results.releases.extend(season.releases);

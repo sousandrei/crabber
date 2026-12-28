@@ -1,5 +1,6 @@
 mod docker;
 use super::*;
+use znab::Query;
 
 #[test]
 fn encrypted_settings_are_bound_to_the_source() -> anyhow::Result<()> {

@@ -1,5 +1,6 @@
 //! Source registry and shared searches for interactive and scheduled requests.
 use crate::secret;
+mod search;
 mod source;
 #[cfg(test)]
 mod tests;
@@ -14,11 +15,8 @@ use std::{
     sync::Arc,
     time::Duration,
 };
-use tokio::{
-    sync::{Mutex, RwLock},
-    task::JoinSet,
-};
-use znab::{Protocol, Query, Release};
+use tokio::sync::{Mutex, RwLock};
+use znab::{Protocol, Release};
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -366,54 +364,6 @@ impl Indexers {
         registry.configs.insert(id.into(), config);
         registry.active.insert(id.into(), Arc::new(provider));
         Ok(categories)
-    }
-
-    pub async fn search(&self, mut query: Query, enabled: &[Protocol]) -> Results {
-        query.title = query
-            .title
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ")
-            .to_lowercase();
-        let mut tasks = JoinSet::new();
-        for provider in self
-            .registry
-            .read()
-            .await
-            .active
-            .values()
-            .filter(|p| enabled.contains(&p.protocol))
-        {
-            let source = provider.clone();
-            let query = query.clone();
-            tasks.spawn(async move {
-                let result = source.search(query).await;
-                (source, result)
-            });
-        }
-        let mut results = Results::default();
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
-        while !tasks.is_empty() {
-            match tokio::time::timeout_at(deadline, tasks.join_next()).await {
-                Ok(Some(Ok((provider, Ok(list))))) => {
-                    results
-                        .releases
-                        .extend(list.iter().cloned().map(|release| Candidate {
-                            provider: provider.clone(),
-                            release,
-                        }));
-                }
-                Ok(Some(Ok((p, Err(error))))) => {
-                    results.errors.insert(p.id.clone(), error);
-                }
-                _ => {
-                    results.timed_out = true;
-                    tasks.detach_all();
-                    break;
-                }
-            }
-        }
-        results
     }
 }
 

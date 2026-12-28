@@ -97,6 +97,16 @@ async fn viewers_share_one_normalized_search_and_credentials_survive_restart() -
     assert_eq!(a.releases.len(), b.releases.len());
     assert_eq!(rank::rank(&req, a.releases, &[], &[]).len(), 1);
 
+    let mut season = req.query.clone();
+    season.episode = None;
+    indexers.search(season.clone(), &[Protocol::Usenet]).await;
+    indexers.refresh_query(req.query.clone()).await;
+    indexers
+        .search(req.query.clone(), &[Protocol::Usenet])
+        .await;
+    indexers.search(season, &[Protocol::Usenet]).await;
+    assert_eq!(calls.load(Ordering::SeqCst), 4);
+
     let mut scheduler = Scheduler::new(
         db.clone(),
         crate::scheduler::SchedulerMetrics::register(&mut crate::metrics::registry()),
@@ -116,7 +126,7 @@ async fn viewers_share_one_normalized_search_and_credentials_survive_restart() -
             .len(),
         2
     );
-    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    assert_eq!(calls.load(Ordering::SeqCst), 5);
     db.close().await;
     Ok(())
 }
