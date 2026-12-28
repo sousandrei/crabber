@@ -12,6 +12,7 @@ import { CatalogArtwork } from "../media/CatalogArtwork";
 import { DownloadItem } from "./DownloadItem";
 import { RecentActivity } from "./RecentActivity";
 import { ReleaseHistory } from "./ReleaseHistory";
+import { ReleasePicker } from "./ReleasePicker";
 import { recentDownloads } from "./recent";
 import { activityRows, groupHistory, retryableSearches } from "./rows";
 import { useActivity } from "./useActivity";
@@ -164,6 +165,12 @@ function Queue() {
           const stalled =
             row.item.state === "stalled" &&
             (row.item.alternativeAt !== undefined || row.item.recovering);
+          const retryable = pending && waiting.get(pending.acquisitionId) === pending;
+          const replaceable =
+            row.item.state === "stalled" &&
+            !snapshot.clientDiskFull &&
+            !snapshot.unavailable &&
+            row.units.every((unit) => unit.acquisitionId === pending?.acquisitionId);
           const delayed = row.units
             .filter((unit) => unit.jellyfinDelayed)
             .map((unit) => unit.mediaId);
@@ -172,19 +179,32 @@ function Queue() {
               key={row.key}
               {...row.item}
               action={
-                stalled && !snapshot.clientDiskFull ? (
-                  <RetryStalled id={row.key} title={row.item.title} />
-                ) : (
-                  pending &&
-                  waiting.get(pending.acquisitionId) === pending && (
-                    <IconButton
-                      label={`Retry now · ${row.item.title}`}
-                      icon={RefreshCw}
-                      variant="ghost"
-                      disabled={search.isPending}
-                      onClick={() => search.mutate([pending])}
-                    />
-                  )
+                ((stalled && !snapshot.clientDiskFull) || retryable || replaceable) && (
+                  <>
+                    {stalled && !snapshot.clientDiskFull ? (
+                      <RetryStalled id={row.key} title={row.item.title} />
+                    ) : (
+                      pending &&
+                      retryable && (
+                        <IconButton
+                          label={`Retry now · ${row.item.title}`}
+                          icon={RefreshCw}
+                          variant="ghost"
+                          disabled={search.isPending}
+                          onClick={() => search.mutate([pending])}
+                        />
+                      )
+                    )}
+                    {pending && (replaceable || retryable) && (
+                      <ReleasePicker
+                        key={pending.acquisitionId}
+                        acquisitionId={pending.acquisitionId}
+                        downloadId={replaceable ? row.key : ""}
+                        title={[row.item.title, row.item.subtitle].filter(Boolean).join(" · ")}
+                        percent={row.item.state === "stalled" ? row.item.percent : undefined}
+                      />
+                    )}
+                  </>
                 )
               }
               recovery={delayed.length > 0 && <RetryIndexing ids={delayed} />}

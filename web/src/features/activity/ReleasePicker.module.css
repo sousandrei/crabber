@@ -1,0 +1,49 @@
+.option,
+.summary {
+  display: grid;
+  gap: 5px;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  line-height: 1.45;
+}
+.option {
+  width: 100%;
+  padding: 14px 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 12px;
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+.option strong,
+.summary strong {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.option span,
+.summary span {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.option:disabled {
+  cursor: default;
+  color: var(--muted);
+}
+.option:where(:enabled):hover,
+.option:focus-visible {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.option:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.summary p {
+  margin: 10px 0 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .option {
+    transition: none;
+  }
+}

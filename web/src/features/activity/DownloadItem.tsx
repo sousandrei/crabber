@@ -110,7 +110,7 @@ export function DownloadItem(item: DownloadItemProps) {
         <Badge tone={status.tone} icon={status.icon}>
           {item.state === "processing" ? (item.stage ?? status.label) : status.label}
         </Badge>
-        {item.action}
+        {item.action && <div className={styles.controls}>{item.action}</div>}
         {onRemove && (
           <AlertDialog
             title="Remove download?"
