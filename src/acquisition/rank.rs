@@ -83,7 +83,7 @@ pub(super) struct Score {
     pub quality: Quality,
     pub(super) coverage: u8,
     language: bool,
-    available: bool,
+    availability: u8,
     source: u8,
     codec: usize,
     audio: usize,
@@ -186,7 +186,13 @@ fn score(
             .language
             .as_deref()
             .map_or_else(|| !has("dubbed"), |lang| has(lang) || has("multi")),
-        available: release.seeders.is_none_or(|n| n > 1),
+        // Prefer a healthy swarm over a fragile one, without letting large
+        // reported counts outweigh quality, coverage or language.
+        availability: match (protocol, release.seeders) {
+            (Protocol::Torrent, Some(0..=1)) => 0,
+            (Protocol::Torrent, Some(2..=4)) => 1,
+            _ => 2,
+        },
         source,
         codec: preference(codecs),
         audio: preference(audio),
@@ -272,5 +278,14 @@ mod tests {
         let lower = grade(&req, &release, Protocol::Usenet);
         release.title = "Fixture.S01E01.1080p.BluRay".into();
         assert!(grade(&req, &release, Protocol::Torrent) > lower);
+
+        release.seeders = Some(2);
+        let fragile = grade(&req, &release, Protocol::Torrent);
+        release.title = "Fixture.S01E01.1080p.WEBRip".into();
+        release.seeders = Some(8);
+        assert!(grade(&req, &release, Protocol::Torrent) > fragile);
+        release.title = "Fixture.S01E01.720p.WEBRip".into();
+        req.availability = Availability::AcceptLower;
+        assert!(grade(&req, &release, Protocol::Torrent) < fragile);
     }
 }
