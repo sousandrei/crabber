@@ -226,6 +226,7 @@ message ReleaseOption {
   optional uint32 seeders = 6;
   bool current = 7;
   string quality = 8;
+  bool outside_preset = 9;
 }
 
 message ListReleasesResponse {

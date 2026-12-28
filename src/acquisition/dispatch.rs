@@ -428,7 +428,12 @@ impl Manager {
         let group = req.query.season.is_some() && req.query.episode.is_none();
         let partial = (group || req.allow_pack) && self.db.partial_season(id).await?;
         let fallback = !manual && group && !replacing && !state.target_only;
-        let mut ranked = rank::rank(req, releases.to_vec(), &self.codecs, &self.audio);
+        let mode = if manual {
+            rank::Mode::Manual
+        } else {
+            rank::Mode::Automatic
+        };
+        let mut ranked = rank::ranked(req, releases.to_vec(), &self.codecs, &self.audio, mode);
         if fallback
             && partial
             && self
@@ -447,7 +452,7 @@ impl Manager {
                 let mut pack = req.clone();
                 pack.query.episode = None;
                 ranked.extend(
-                    rank::rank(&pack, releases.to_vec(), &self.codecs, &self.audio)
+                    rank::ranked(&pack, releases.to_vec(), &self.codecs, &self.audio, mode)
                         .into_iter()
                         .filter(|(s, c)| s.coverage == 3 && c.protocol() == Protocol::Usenet),
                 );
@@ -501,7 +506,7 @@ impl Manager {
             return Ok(());
         };
         for (score, candidate) in ranked {
-            if (state.target_only || observed.0) && score.quality != req.quality {
+            if !manual && (state.target_only || observed.0) && score.quality != req.quality {
                 continue;
             }
             let Some(payload) = self.prepare_match(&candidate, &wanted).await else {

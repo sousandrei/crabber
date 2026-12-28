@@ -78,8 +78,21 @@ fn identity(request: &Request, release: &Release, normalized: &str) -> bool {
     true
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Mode {
+    Automatic,
+    Manual,
+}
+
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct Eligibility {
+    available: bool,
+    pub within_preset: bool,
+}
+
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct Score {
+    pub eligibility: Eligibility,
     pub quality: Quality,
     pub(super) coverage: u8,
     language: bool,
@@ -92,6 +105,41 @@ pub(super) struct Score {
     seeds: u32,
 }
 
+fn quality_and_availability(
+    req: &Request,
+    release: &Release,
+    mode: Mode,
+    has: impl Fn(&str) -> bool,
+) -> Option<(Quality, Eligibility)> {
+    let quality = if has("2160p") || has("4k") {
+        if has("remux") {
+            Quality::Max
+        } else {
+            Quality::Uhd
+        }
+    } else if has("1080p") {
+        Quality::FullHd
+    } else if has("720p") {
+        Quality::Hd
+    } else {
+        return None;
+    };
+    let available = release.seeders != Some(0);
+    let within_preset = quality <= req.quality
+        && (quality == req.quality || req.availability != Availability::Strict)
+        && (!has("remux") || req.quality == Quality::Max);
+    if mode == Mode::Automatic && (!available || !within_preset) {
+        return None;
+    }
+    Some((
+        quality,
+        Eligibility {
+            available,
+            within_preset,
+        },
+    ))
+}
+
 fn score(
     req: &Request,
     release: &Release,
@@ -99,6 +147,7 @@ fn score(
     priority: i32,
     codecs: &[String],
     audio: &[String],
+    mode: Mode,
 ) -> Option<Score> {
     let tokens = words(&release.title);
     let normalized = tokens.join(" ");
@@ -119,7 +168,6 @@ fn score(
         ]
         .iter()
         .any(|s| has(s))
-        || release.seeders == Some(0)
     {
         return None;
     }
@@ -147,25 +195,8 @@ fn score(
         (Some(_), None) if protocol == Protocol::Torrent && has("complete") => 0,
         _ => return None,
     };
-    let quality = if has("2160p") || has("4k") {
-        if has("remux") {
-            Quality::Max
-        } else {
-            Quality::Uhd
-        }
-    } else if has("1080p") {
-        Quality::FullHd
-    } else if has("720p") {
-        Quality::Hd
-    } else {
-        return None;
-    };
-    if quality > req.quality
-        || (quality < req.quality && req.availability == Availability::Strict)
-        || (has("remux") && req.quality != Quality::Max)
-    {
-        return None;
-    }
+    let (quality, eligibility) = quality_and_availability(req, release, mode, has)?;
+
     let source = if has("bluray")
         || normalized.contains("blu ray")
         || normalized.contains("web dl")
@@ -180,6 +211,7 @@ fn score(
     let preference =
         |prefs: &[String]| prefs.iter().rev().position(|v| has(v)).map_or(0, |i| i + 1);
     Some(Score {
+        eligibility,
         quality,
         coverage,
         language: req
@@ -204,7 +236,16 @@ fn score(
 
 pub(super) fn has_episode(req: &Request, releases: &[Candidate]) -> bool {
     releases.iter().any(|item| {
-        score(req, item.details(), item.protocol(), 0, &[], &[]).is_some_and(|s| s.coverage == 2)
+        score(
+            req,
+            item.details(),
+            item.protocol(),
+            0,
+            &[],
+            &[],
+            Mode::Automatic,
+        )
+        .is_some_and(|s| s.coverage == 2)
     })
 }
 
@@ -213,6 +254,16 @@ pub(super) fn rank(
     releases: Vec<Candidate>,
     codecs: &[String],
     audio: &[String],
+) -> Vec<(Score, Candidate)> {
+    ranked(req, releases, codecs, audio, Mode::Automatic)
+}
+
+pub(super) fn ranked(
+    req: &Request,
+    releases: Vec<Candidate>,
+    codecs: &[String],
+    audio: &[String],
+    mode: Mode,
 ) -> Vec<(Score, Candidate)> {
     let mut list: Vec<_> = releases
         .into_iter()
@@ -224,6 +275,7 @@ pub(super) fn rank(
                 item.settings().priority.unwrap_or_default(),
                 codecs,
                 audio,
+                mode,
             )?;
             Some((score, item))
         })
@@ -242,6 +294,40 @@ mod tests {
     use crate::media::MediaId;
 
     #[test]
+    fn manual_choices_relax_only_quality_and_availability() {
+        let mut req = crate::acquisition::tests::request(&[MediaId::generate()]);
+        req.availability = Availability::Strict;
+        let grade = |title: &str, seeders, mode| {
+            let item = Release {
+                title: title.into(),
+                link: String::new(),
+                size: 1,
+                seeders: Some(seeders),
+                ids: vec![],
+            };
+            score(&req, &item, Protocol::Torrent, 0, &[], &[], mode)
+        };
+        let preferred = grade("Fixture.S01E01.1080p", 4, Mode::Manual).unwrap();
+        for (title, seeds) in [
+            ("Fixture.S01E01.720p", 4),
+            ("Fixture.S01E01.2160p", 4),
+            ("Fixture.S01E01.1080p", 0),
+        ] {
+            assert!(grade(title, seeds, Mode::Automatic).is_none());
+            let alternative = grade(title, seeds, Mode::Manual).unwrap();
+            assert!(alternative < preferred);
+            assert_eq!(alternative.eligibility.within_preset, seeds == 0);
+        }
+        for title in [
+            "Fixture.S01E02.720p",
+            "Fixture.S01E01.720p.CAM",
+            "Other.S01E01.1080p",
+        ] {
+            assert!(grade(title, 0, Mode::Manual).is_none());
+        }
+    }
+
+    #[test]
     fn conflicting_ids_and_wrong_episodes_never_beat_a_valid_fallback() {
         let mut req = crate::acquisition::tests::request(&[MediaId::generate()]);
         req.query.tvdb = Some(42);
@@ -253,7 +339,7 @@ mod tests {
             ids: vec![("tvdbid".into(), "21".into())],
         };
         let grade = |request: &Request, release: &Release, protocol| {
-            score(request, release, protocol, 0, &[], &[])
+            score(request, release, protocol, 0, &[], &[], Mode::Automatic)
         };
         assert!(grade(&req, &release, Protocol::Usenet).is_none());
         release.ids.clear();

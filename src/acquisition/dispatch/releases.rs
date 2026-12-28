@@ -10,6 +10,7 @@ pub(crate) struct Release {
     pub key: String,
     pub candidate: Candidate,
     pub quality: Quality,
+    pub outside_preset: bool,
     pub current: bool,
 }
 
@@ -146,12 +147,13 @@ impl Manager {
             .ok_or(Error::Invalid)?;
         let options = ranked
             .into_iter()
-            .filter(|(score, _)| !state.target_only || score.quality == req.quality)
             .map(|(score, candidate)| Release {
                 key: key(id, &candidate),
                 current: !download.is_empty()
                     && state.current.as_ref() == Some(&fingerprint(&candidate)),
                 quality: score.quality,
+                outside_preset: !score.eligibility.within_preset
+                    || (state.target_only && score.quality != req.quality),
                 candidate,
             })
             .collect();

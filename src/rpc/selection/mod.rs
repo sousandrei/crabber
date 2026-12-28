@@ -74,6 +74,7 @@ impl SelectionService for Service {
                     size_bytes: source.size(),
                     seeders: source.details().seeders,
                     current: item.current,
+                    outside_preset: item.outside_preset,
                     quality: match item.quality {
                         Quality::Hd => "720p",
                         Quality::FullHd => "1080p",
