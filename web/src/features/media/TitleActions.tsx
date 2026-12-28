@@ -2,7 +2,6 @@ import { Download, Play } from "lucide-react";
 import { useContext } from "react";
 import { TitleKind } from "../../api/generated/crabber/v1/discovery_pb";
 import { Button } from "../../components/Button/Button";
-import { AlertDialog } from "../../components/Overlay/AlertDialog";
 import { finished } from "../activity/status";
 import { DownloadContext } from "../activity/useDownloads";
 import { FreeSpace } from "../capacity/Capacity";
@@ -11,6 +10,7 @@ import { DownloadOptions } from "./options/DownloadOptions";
 import { audioChoices } from "./options/preferences";
 import { useTitleRequests } from "./options/Requests";
 import { Removal } from "./seasons/Removal";
+import { StopFutureEpisodes } from "./seasons/StopFutureEpisodes";
 import styles from "./TitleActions.module.css";
 import { usePlayback } from "./usePlayback";
 
@@ -161,19 +161,7 @@ export function TitleActions(props: Props) {
       {downloadsConfigured && <FreeSpace ids={selection?.selected.map((row) => row.mediaId)} />}
       {removal && <Removal cancelling={cancelling} {...removal} id={id} name={name} />}
       {selection?.futureRequestedBy && !choosing && (
-        <AlertDialog
-          title="Stop future episodes?"
-          description="Existing requests and downloads will stay in the shared library."
-          trigger={
-            <Button variant="secondary" disabled={!ready}>
-              Stop future episodes
-            </Button>
-          }
-          confirmLabel="Stop future episodes"
-          onConfirm={() => change({ kind: "stop", id })}
-        >
-          {name}
-        </AlertDialog>
+        <StopFutureEpisodes scope="series" id={id} name={name} />
       )}
       {retention && retentionChanged && (
         <Button

@@ -11,6 +11,7 @@ import { DraftBar } from "./DraftBar";
 import { EpisodeChoices } from "./EpisodeChoices";
 import { expandSeries, type Picks, targets, toggleEpisode, toggleGroup } from "./picks";
 import styles from "./SeasonList.module.css";
+import { StopFutureEpisodes } from "./StopFutureEpisodes";
 import {
   coverage,
   dropped,
@@ -150,6 +151,7 @@ export function Series({ id }: { id: string }) {
       {first ? (
         <Accordion
           items={seasons.map(({ title, id }) => {
+            const following = !choosing && selection?.futureSeasonIds.includes(id);
             const picked = expanded.get(id);
             const episodeIds = groups.get(id) ?? [];
             const state = coverage(episodeIds, kept, picked);
@@ -172,6 +174,7 @@ export function Series({ id }: { id: string }) {
               label: (
                 <span className={styles.summary}>
                   {title.displayTitle}
+                  {following && <small>Includes new episodes</small>}
                   {choosing && state.count > 0 && (
                     <small>
                       {state.count} of {episodeIds.length} selected
@@ -179,7 +182,17 @@ export function Series({ id }: { id: string }) {
                   )}
                 </span>
               ),
-              content: episodes(id),
+              content: (
+                <>
+                  {following && (
+                    <div className={styles.tools}>
+                      <span className={styles.detail}>New episodes download automatically.</span>
+                      <StopFutureEpisodes scope="season" id={id} name={title.displayTitle} />
+                    </div>
+                  )}
+                  {episodes(id)}
+                </>
+              ),
             };
           })}
         />
