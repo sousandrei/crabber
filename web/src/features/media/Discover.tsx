@@ -22,10 +22,10 @@ function slug(feed: HomepageFeed) {
 }
 
 export function Discover({ collection }: { collection?: string }) {
-  const { api } = useSession();
+  const { api, adult } = useSession();
   const home = useQuery({
-    queryKey: ["home"],
-    queryFn: ({ signal }) => api.discovery.getHomepage({}, { signal }),
+    queryKey: ["home", adult],
+    queryFn: ({ signal }) => api.discovery.getHomepage({ adult }, { signal }),
   });
   if (home.isPending) return <Loading />;
   const rows = home.data?.rows
@@ -35,6 +35,14 @@ export function Discover({ collection }: { collection?: string }) {
   if (!rows || (!rows.length && failed))
     return (
       <RequestError title="Can’t load Discover" pending={home.isFetching} retry={home.refetch} />
+    );
+  if (adult && !rows.length)
+    return (
+      <ContentState
+        icon={Clapperboard}
+        title="Adult catalog"
+        description="Use Search to find adult movies, scenes and anime. Select 18+ again to return to Discover."
+      />
     );
   if (!rows.length)
     return (

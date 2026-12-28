@@ -26,12 +26,12 @@ type Props = {
 };
 
 export function EpisodeChoices({ id, picked, removed, onRemove, disabled, onPick }: Props) {
-  const { api } = useSession();
+  const { api, adult } = useSession();
   const { selection, choosing } = useTitleRequests();
   const files = useFileSizes(selection?.selected.map((row) => row.mediaId) ?? []);
   const result = useQuery({
-    queryKey: ["episodes", id],
-    queryFn: ({ signal }) => api.discovery.listEpisodes({ parentId: id }, { signal }),
+    queryKey: ["episodes", id, adult],
+    queryFn: ({ signal }) => api.discovery.listEpisodes({ adult, parentId: id }, { signal }),
   });
   if (result.isPending) return <Skeleton height="5rem" />;
   if (!result.data)

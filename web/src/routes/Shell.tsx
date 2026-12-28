@@ -1,19 +1,39 @@
-import { Outlet, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import {
+  Outlet,
+  useLocation,
+  useNavigate,
+  useRouter,
+  useRouterState,
+} from "@tanstack/react-router";
 import type { MouseEvent } from "react";
-import { useSession } from "../api/context";
+import { SessionContext, useSession } from "../api/context";
 import { finished } from "../features/activity/status";
 import { DownloadContext, useDownloads } from "../features/activity/useDownloads";
 import { NavigationBar } from "../features/navigation/NavigationBar";
 import styles from "./Shell.module.css";
 
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    adultCatalog?: boolean;
+  }
+}
+
 const links = { discover: "/", media: "/media", activity: "/activity" } as const;
 
 export function Shell() {
-  const { username, signOut, administrator } = useSession();
+  const session = useSession();
+  const { username, signOut, administrator, adultEnabled } = session;
   const downloads = useDownloads();
   const navigate = useNavigate();
   const router = useRouter();
-  const { pathname, search } = useLocation();
+  const { pathname, search, state } = useLocation();
+  // A new location can arrive before the previous search or title unmounts.
+  const switching = useRouterState({
+    select: ({ location, resolvedLocation }) =>
+      !!resolvedLocation && !!location.state.adultCatalog !== !!resolvedLocation.state.adultCatalog,
+  });
+  const adult = adultEnabled && !!state.adultCatalog;
+  const catalog = { adultCatalog: adult };
   const current =
     pathname === "/media"
       ? "media"
@@ -35,8 +55,14 @@ export function Shell() {
 
   function find(q: string) {
     if (q === query) return;
-    if (q) void navigate({ to: "/search", search: { q }, replace: pathname === "/search" });
-    else void navigate({ to: "/", replace: true });
+    if (q)
+      void navigate({
+        to: "/search",
+        search: { q },
+        state: catalog,
+        replace: pathname === "/search",
+      });
+    else void navigate({ to: "/", state: catalog, replace: true });
   }
 
   function follow(event: MouseEvent) {
@@ -58,7 +84,14 @@ export function Shell() {
     )
       return;
     event.preventDefault();
-    void router.navigate({ href: link.pathname + link.search + link.hash });
+    const browsing =
+      link.pathname === "/" ||
+      link.pathname.startsWith("/title/") ||
+      link.pathname.startsWith("/collection/");
+    void router.navigate({
+      href: link.pathname + link.search + link.hash,
+      state: browsing ? catalog : {},
+    });
   }
 
   return (
@@ -74,7 +107,13 @@ export function Shell() {
         }
         username={username}
         query={query}
-        searchScope={pathname}
+        adult={adult}
+        onCatalogChange={
+          adultEnabled
+            ? () => void navigate({ to: "/", state: { adultCatalog: !adult } })
+            : undefined
+        }
+        searchScope={`${pathname}:${adult}`}
         onSearch={find}
         onSettings={administrator ? () => void navigate({ to: "/settings" }) : undefined}
         onSignOut={signOut}
@@ -89,7 +128,13 @@ export function Shell() {
           </>
         )}
         <DownloadContext.Provider value={downloads}>
-          <Outlet />
+          <SessionContext.Provider value={{ ...session, adult }}>
+            {state.adultCatalog && !adultEnabled ? (
+              <a href="/">Adult mode is off. Return to Discover</a>
+            ) : (
+              !switching && <Outlet key={adult ? "adult" : "general"} />
+            )}
+          </SessionContext.Provider>
         </DownloadContext.Provider>
       </main>
     </div>

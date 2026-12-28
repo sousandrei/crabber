@@ -6,7 +6,7 @@ import { Artwork } from "../../components/Artwork/Artwork";
 import { Skeleton } from "../../components/Skeleton/Skeleton";
 
 export function useImage(title?: Title, visible = true, poster = false) {
-  const { api } = useSession();
+  const { api, adult } = useSession();
   const id = title?.id;
   const kind =
     title?.hasBackground && !(poster && title.hasPoster)
@@ -14,11 +14,11 @@ export function useImage(title?: Title, visible = true, poster = false) {
       : ArtworkKind.POSTER;
   const enabled = Boolean(id && (title?.hasBackground || title?.hasPoster));
   const { data, isPending } = useQuery({
-    queryKey: ["artwork", id, kind],
+    queryKey: ["artwork", id, kind, adult],
     enabled: enabled && visible,
     staleTime: Infinity,
     queryFn: async ({ signal }) => {
-      const image = await api.discovery.getArtwork({ id, kind }, { signal });
+      const image = await api.discovery.getArtwork({ id, kind, adult }, { signal });
       return new Blob([new Uint8Array(image.data)], { type: image.contentType });
     },
   });

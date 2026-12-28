@@ -61,7 +61,7 @@ export function useValidation(draft: Draft) {
 }
 
 export function useSaveSettings() {
-  const { api } = useSession();
+  const { api, updateSetup } = useSession();
   const cache = useQueryClient();
   const [saving, setSaving] = useState(false);
   const [disconnected, setDisconnected] = useState(false);
@@ -80,7 +80,7 @@ export function useSaveSettings() {
         try {
           const fresh = await api.setup.getSettings({}, { timeoutMs: 2000 });
           cache.setQueryData(["settings"], fresh);
-          if (fresh.setup) cache.setQueryData(["setup"], fresh.setup);
+          if (fresh.setup) updateSetup(fresh.setup);
           void cache.invalidateQueries({
             predicate: (query) =>
               !["identity", "settings", "setup"].includes(String(query.queryKey[0])),

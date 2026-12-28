@@ -7,10 +7,10 @@ import { PendingPosters, PosterGrid } from "./PosterGrid";
 import styles from "./Results.module.css";
 
 export function Results({ query }: { query: string }) {
-  const { api } = useSession();
+  const { api, adult } = useSession();
   const results = useQuery({
-    queryKey: ["search", query],
-    queryFn: ({ signal }) => api.discovery.search({ query }, { signal }),
+    queryKey: ["search", query, adult],
+    queryFn: ({ signal }) => api.discovery.search({ query, adult }, { signal }),
   });
   const titles = results.data?.titles;
   const partial = Boolean(results.data?.status?.unavailable.length);

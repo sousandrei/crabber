@@ -26,16 +26,17 @@ type Props = {
 
 function useLabels(id: string, name: string, ids: string[]) {
   const cache = useQueryClient();
-  const { api } = useSession();
+  const { api, adult } = useSession();
 
   return useQuery({
-    queryKey: ["removal-labels", id, ids],
+    queryKey: ["removal-labels", id, ids, adult],
     retry: false,
     queryFn: async ({ signal }) => {
       const missing = new Set(ids);
       if (missing.has(id) && missing.size === 1) return [{ id, label: name }];
 
-      const seasons = cache.getQueryData<ListSeasonsResponse>(["seasons", id])?.seasons ?? [];
+      const seasons =
+        cache.getQueryData<ListSeasonsResponse>(["seasons", id, adult])?.seasons ?? [];
       const parents = seasons.flatMap(({ title, position }) =>
         title?.id ? [{ key: title.id, season: position }] : [],
       );
@@ -44,14 +45,15 @@ function useLabels(id: string, name: string, ids: string[]) {
       const labels: { id: string; label: string; season: number; episode: number }[] = [];
       // Read open seasons first. Only a pack spanning unloaded episodes needs more data.
       const sources = parents.map(({ key, season }) => {
-        const queryKey = ["episodes", key];
+        const queryKey = ["episodes", key, adult];
         return { season, queryKey, key, known: cache.getQueryData<ListEpisodesResponse>(queryKey) };
       });
       sources.sort((a, b) => Number(!!b.known) - Number(!!a.known));
 
       for (const { key, season, queryKey, known } of sources) {
         if (!missing.size) break;
-        const data = known ?? (await api.discovery.listEpisodes({ parentId: key }, { signal }));
+        const data =
+          known ?? (await api.discovery.listEpisodes({ adult, parentId: key }, { signal }));
         if (!known) cache.setQueryData(queryKey, data);
 
         for (const { title, position } of data.episodes) {
@@ -98,13 +100,14 @@ export function Removal({
   onConfirm,
   onDismiss,
 }: Props) {
+  const { adult } = useSession();
   const { review, change, ready, selection } = useTitleRequests();
   const ids = items.flatMap((item) => item.affectedMediaIds);
   const files = useFileSizes(ids);
   const sizes = new Map([...files].map(([key, file]) => [key, bytes(file.bytes)]));
   const labels = useLabels(id, name, ids);
   const cache = useQueryClient();
-  const seasons = cache.getQueryData<ListSeasonsResponse>(["seasons", id])?.seasons ?? [];
+  const seasons = cache.getQueryData<ListSeasonsResponse>(["seasons", id, adult])?.seasons ?? [];
   const names = new Map(seasons.map(({ title }) => [title?.id, title?.displayTitle]));
   const extra = useLabels(
     id,

@@ -16,6 +16,8 @@ type NavigationBarProps = {
   links: Record<Destination, string>;
   activeDownloads: number;
   username: string;
+  adult?: boolean;
+  onCatalogChange?: () => void;
   query?: string;
   searchScope?: string;
   onSearch: (query: string) => void;
@@ -28,6 +30,8 @@ export function NavigationBar({
   links,
   activeDownloads,
   username,
+  adult = false,
+  onCatalogChange,
   query,
   searchScope,
   onSearch,
@@ -44,8 +48,9 @@ export function NavigationBar({
       <div className={styles.bar}>
         <div className={styles.search}>
           <SearchInput
-            label="Search movies and series"
-            placeholder="Search"
+            key={adult ? "adult" : "general"}
+            label={adult ? "Search adult catalog" : "Search movies and series"}
+            placeholder={adult ? "Search 18+" : "Search"}
             shortcut
             initialQuery={query}
             scope={searchScope}
@@ -87,7 +92,20 @@ export function NavigationBar({
         </NavigationMenu.Root>
       </div>
 
-      <AccountMenu username={username} onSettings={onSettings} onSignOut={onSignOut} />
+      <div className={styles.account}>
+        {onCatalogChange && (
+          <Button
+            aria-label="Adult catalog"
+            title={adult ? "Return to regular catalog" : "Open adult catalog"}
+            aria-pressed={adult}
+            className={styles.catalog}
+            onClick={onCatalogChange}
+          >
+            18+
+          </Button>
+        )}
+        <AccountMenu username={username} onSettings={onSettings} onSignOut={onSignOut} />
+      </div>
     </header>
   );
 }

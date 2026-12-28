@@ -125,7 +125,7 @@ export function LibrarySettings({
           <div className={styles.toggle}>
             <Switch
               label="Allow adult mode"
-              description="Everyone can open the separate adult catalog."
+              description="Adds an 18+ button next to the account menu for everyone."
               checked={current.adultEnabled}
               disabled={saving || !!managed.adult}
               onCheckedChange={(adultEnabled) => update({ adultEnabled })}

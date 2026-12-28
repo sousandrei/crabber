@@ -27,7 +27,7 @@ function ordered(members: TitleMember[]) {
 }
 
 export function Series({ id }: { id: string }) {
-  const { api } = useSession();
+  const { api, adult } = useSession();
   const { choosing, ready, selection } = useTitleRequests();
   const [removals, setRemovals] = useState<RemovalJob[]>([]);
   const [picks, setPicks] = useState<Picks>(new Map());
@@ -42,17 +42,17 @@ export function Series({ id }: { id: string }) {
     }
   }, [choosing]);
   const result = useQuery({
-    queryKey: ["seasons", id],
-    queryFn: ({ signal }) => api.discovery.listSeasons({ seriesId: id }, { signal }),
+    queryKey: ["seasons", id, adult],
+    queryFn: ({ signal }) => api.discovery.listSeasons({ adult, seriesId: id }, { signal }),
   });
   const seasons = ordered(result.data?.seasons ?? []);
   const managing = !!selection?.selected.length;
   const parents = seasons.length ? seasons.map((s) => s.id) : [id];
   const members = useQueries({
     queries: parents.map((parentId) => ({
-      queryKey: ["episodes", parentId],
+      queryKey: ["episodes", parentId, adult],
       enabled: result.isSuccess && choosing && (managing || picks.get(parentId) instanceof Set),
-      queryFn: ({ signal }) => api.discovery.listEpisodes({ parentId }, { signal }),
+      queryFn: ({ signal }) => api.discovery.listEpisodes({ adult, parentId }, { signal }),
     })),
   });
   const groups = new Map(

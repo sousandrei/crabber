@@ -1,5 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Database, HardDrive } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { access, authenticated, setup } from "../../api/client";
@@ -20,14 +20,17 @@ function notifyTabs() {
 function SignedIn({
   children,
   downloadsConfigured,
+  adultEnabled,
   username,
   administrator,
 }: {
   children: ReactNode;
   downloadsConfigured: boolean;
+  adultEnabled: boolean;
   username: string;
   administrator: boolean;
 }) {
+  const gate = useQueryClient();
   const [failed, setFailed] = useState(false);
   const [client] = useState(
     () =>
@@ -53,7 +56,16 @@ function SignedIn({
   return (
     <QueryClientProvider client={client}>
       <SessionContext.Provider
-        value={{ api, username, administrator, downloadsConfigured, signOut }}
+        value={{
+          api,
+          username,
+          administrator,
+          downloadsConfigured,
+          adultEnabled,
+          adult: false,
+          updateSetup: (value) => gate.setQueryData(["setup"], value),
+          signOut,
+        }}
       >
         {children}
       </SessionContext.Provider>
@@ -64,10 +76,12 @@ function SignedIn({
 function Account({
   incomplete,
   downloadsConfigured,
+  adultEnabled,
   children,
 }: {
   incomplete: boolean;
   downloadsConfigured: boolean;
+  adultEnabled: boolean;
   children: ReactNode;
 }) {
   const identity = useQuery({
@@ -116,6 +130,7 @@ function Account({
       key={identity.data.userId}
       username={identity.data.username}
       administrator={identity.data.administrator}
+      adultEnabled={adultEnabled}
       downloadsConfigured={downloadsConfigured}
     >
       {incomplete ? <Wizard /> : children}
@@ -162,6 +177,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
   return (
     <Account
       incomplete={!complete}
+      adultEnabled={status.data.adultEnabled}
       downloadsConfigured={status.data.torrents || status.data.usenet}
     >
       {children}

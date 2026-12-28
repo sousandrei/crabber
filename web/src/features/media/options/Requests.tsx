@@ -16,7 +16,7 @@ type Change =
     };
 
 function useRequests(id: string) {
-  const { api, downloadsConfigured, administrator } = useSession();
+  const { api, adult, downloadsConfigured, administrator } = useSession();
   const [choosing, setChoosing] = useState(false);
   const [removal, review] = useState<{ items: RemovalJob[] }>();
   const cache = useQueryClient();
@@ -26,9 +26,9 @@ function useRequests(id: string) {
     queryFn: ({ signal }) => api.selections.getRequestDefaults({}, { signal }),
   });
   const selection = useQuery({
-    queryKey: ["selection", id],
+    queryKey: ["selection", id, adult],
     enabled: downloadsConfigured,
-    queryFn: ({ signal }) => api.selections.getSelection({ id }, { signal }),
+    queryFn: ({ signal }) => api.selections.getSelection({ id, adult }, { signal }),
   });
   const [draft, setDraft] = useState<DownloadPreferences>();
   const initial = preferences(saved.data, selection.data?.retentionOverride);
@@ -39,7 +39,7 @@ function useRequests(id: string) {
         case "batch":
           // Submit additions first so a rejected request never triggers deletion.
           for (const target of change.ids) {
-            await api.selections.download(request(target, value));
+            await api.selections.download({ ...request(target, value), adult });
             change.onAccepted?.(target);
           }
 
@@ -59,10 +59,11 @@ function useRequests(id: string) {
             else await api.selections.cancel({ acquisitionId: item.acquisitionId });
             change.onRemoved?.(item);
           }
-          if (change.items.length) await cache.invalidateQueries({ queryKey: ["title", id] });
+          if (change.items.length)
+            await cache.invalidateQueries({ queryKey: ["title", id, adult] });
           break;
         case "download":
-          await api.selections.download(request(change.id, value));
+          await api.selections.download({ ...request(change.id, value), adult });
           break;
         case "stop":
           await api.selections.cancel({ collectionId: change.id });
@@ -71,7 +72,7 @@ function useRequests(id: string) {
           await api.selections.cancel({ acquisitionId: change.id });
           break;
         case "retention":
-          await api.selections.setRetention({ id, policy: policies[value.retention] });
+          await api.selections.setRetention({ id, adult, policy: policies[value.retention] });
           break;
       }
     },

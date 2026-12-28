@@ -10,15 +10,15 @@ import { TitleActions } from "./TitleActions";
 import { TitleDetails } from "./TitleDetails";
 
 export function Details({ id }: { id: string }) {
-  const { api } = useSession();
+  const { api, adult } = useSession();
   const details = useQuery({
-    queryKey: ["title", id],
-    queryFn: ({ signal }) => api.discovery.getTitle({ id }, { signal }),
+    queryKey: ["title", id, adult],
+    queryFn: ({ signal }) => api.discovery.getTitle({ id, adult }, { signal }),
   });
   const title = details.data?.title;
   const { url, loading } = useImage(title);
   const extras = useQuery({
-    queryKey: ["title-extras", id],
+    queryKey: ["title-extras", id, adult],
     enabled: !!title && !title.adult && [TitleKind.MOVIE, TitleKind.SERIES].includes(title.kind),
     queryFn: ({ signal }) => api.discovery.getTitleExtras({ id }, { signal }),
     staleTime: 30 * 60 * 1000,
