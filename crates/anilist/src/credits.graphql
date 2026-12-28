@@ -1,0 +1,14 @@
+query Credits($id: Int!) {
+  media: Media(id: $id, type: ANIME, isAdult: true) {
+    id
+    isAdult
+    averageScore
+    genres
+    tags { name isMediaSpoiler }
+    studios(isMain: true) { nodes { name } }
+    staff(perPage: 25) { edges { role node { name { full } } } }
+    characters(perPage: 10, sort: ROLE) {
+      edges { voiceActors(language: JAPANESE) { name { full } } }
+    }
+  }
+}

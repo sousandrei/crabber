@@ -82,3 +82,20 @@ async fn rejects_partial_results_and_wrong_ids() {
         Err(Error::MismatchedId)
     ));
 }
+
+#[test]
+fn missing_voice_actors_preserve_other_credits_and_hide_spoilers() {
+    let details: Credits = serde_json::from_value(json!({
+        "id":1, "isAdult":true, "genres":[],
+        "studios":{"nodes":[{"name":"Example"}]}, "staff":{"edges":[]},
+        "tags":[{"name":"Hidden","isMediaSpoiler":true},{"name":"Visible"}],
+        "characters":{"edges":[
+            {"voiceActors":null},
+            {"voiceActors":[{"name":{"full":"Casey"}}]}
+        ]}
+    }))
+    .unwrap();
+    assert_eq!(details.studios().next(), Some("Example"));
+    assert_eq!(details.cast().collect::<Vec<_>>(), ["Casey"]);
+    assert_eq!(details.tags().collect::<Vec<_>>(), ["Visible"]);
+}

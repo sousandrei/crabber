@@ -35,7 +35,7 @@ pub enum Error {
 }
 
 pub struct AniList {
-    client: Client,
+    pub(crate) client: Client,
     database: Arc<Database>,
     pub(crate) adult_enabled: Arc<AtomicBool>,
 }
@@ -73,6 +73,23 @@ impl AniList {
     ) -> Result<Vec<ProviderResult<Title>>, Error> {
         let adult = self.adult_filter(mode)?;
         let anime = self.client.search(term, adult).await?;
+        self.import_list(anime, mode).await
+    }
+
+    pub(crate) async fn adult_feed(
+        &self,
+        upcoming: bool,
+    ) -> Result<Vec<ProviderResult<Title>>, Error> {
+        self.adult_filter(Mode::Adult)?;
+        let anime = self.client.adult_feed(upcoming).await?;
+        self.import_list(anime, Mode::Adult).await
+    }
+
+    async fn import_list(
+        &self,
+        anime: Vec<Anime>,
+        mode: Mode,
+    ) -> Result<Vec<ProviderResult<Title>>, Error> {
         let mut results = Vec::with_capacity(anime.len());
 
         for entry in anime {

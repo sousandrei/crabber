@@ -1,0 +1,7 @@
+query Feed($sort: [MediaSort], $status: MediaStatus) {
+  page: Page(page: 1, perPage: 20) {
+    media(type: ANIME, isAdult: true, status: $status, sort: $sort) {
+      ...AnimeFields
+    }
+  }
+}

@@ -1,4 +1,6 @@
 //! Anonymous, audience-scoped anime queries against `AniList`.
+mod credits;
+pub use credits::Credits;
 mod media;
 #[cfg(test)]
 mod tests;
@@ -81,6 +83,40 @@ impl Client {
             return Err(Error::GraphQl);
         }
         response.data.ok_or(Error::GraphQl)
+    }
+
+    /// # Errors
+    /// Returns transport or GraphQL errors for the requested adult feed.
+    pub async fn adult_feed(&self, upcoming: bool) -> Result<Vec<Anime>, Error> {
+        #[derive(Serialize)]
+        struct Variables {
+            sort: [&'static str; 1],
+            #[serde(skip_serializing_if = "Option::is_none")]
+            status: Option<&'static str>,
+        }
+        let variables = Variables {
+            sort: [if upcoming {
+                "POPULARITY_DESC"
+            } else {
+                "TRENDING_DESC"
+            }],
+            status: upcoming.then_some("NOT_YET_RELEASED"),
+        };
+        let mut result: Search = self
+            .execute(
+                concat!(
+                    include_str!("feed.graphql"),
+                    "\n",
+                    include_str!("anime.graphql")
+                ),
+                variables,
+            )
+            .await?;
+        result
+            .page
+            .media
+            .retain(|anime| anime.is_adult == Some(true));
+        Ok(result.page.media)
     }
 
     /// # Errors
