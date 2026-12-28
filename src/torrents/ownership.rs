@@ -67,15 +67,29 @@ impl Manager {
             .map(|file| std::path::Path::new(&local.completed).join(file.path)))
     }
 
-    pub(crate) async fn confirms(&self, hash: &str, id: &str, status: (bool, u64)) -> bool {
+    pub(crate) async fn stalled_remaining(&self, hash: &str) -> Option<u64> {
+        self.progress.stalled_remaining(hash).await
+    }
+
+    pub(crate) async fn confirms(
+        &self,
+        hash: &str,
+        id: &str,
+        status: (bool, u64),
+        manual: bool,
+    ) -> bool {
         let Ok(Some(job)) = self.db.torrent(hash).await else {
             return false;
         };
         job.id == id
-            && self.replaceable(hash).await == Some(status)
+            && (if manual {
+                self.stalled_remaining(hash).await == Some(status.1)
+            } else {
+                self.replaceable(hash).await == Some(status)
+            })
             && self
                 .client
-                .unchanged(hash, destination(&job), status.0, status.1)
+                .unchanged(hash, destination(&job), status.0, status.1, manual)
                 .await
                 .unwrap_or(false)
     }

@@ -1,3 +1,4 @@
+mod releases;
 use super::{Availability, Error, Manager, Progress, Request, Wanted, rank};
 use crate::database::nzb::Swap;
 use crate::{database::acquisition::Transfer, indexers::Candidate, torrents::Plan};
@@ -7,6 +8,17 @@ use znab::Protocol;
 enum Payload {
     Torrent(Plan),
     Nzb(Vec<u8>),
+}
+
+impl Payload {
+    fn reservation(&self, candidate: &Candidate, swap: bool) -> Option<(u64, i64)> {
+        let size = match self {
+            Self::Torrent(plan) => plan.selected_bytes(),
+            Self::Nzb(_) if swap && candidate.size() == 0 => return None,
+            Self::Nzb(_) => candidate.size(),
+        };
+        Some((size, i64::try_from(size).ok()?))
+    }
 }
 
 fn fingerprint(candidate: &Candidate) -> String {
@@ -21,6 +33,16 @@ fn fingerprint(candidate: &Candidate) -> String {
 impl Progress {
     fn selected(&self, reason: Option<&str>, fingerprint: String, quality: super::Quality) -> Self {
         let mut next = self.clone();
+        // Keep the choice across retirement, then consume it on submission.
+        next.choice = self
+            .choice
+            .clone()
+            .filter(|_| reason.is_some())
+            .map(|choice| super::Choice {
+                transfer: None,
+                remaining: 0,
+                ..choice
+            });
         next.shortage = None;
         next.unavailable_matches = 0;
         next.retries = 0;
@@ -146,13 +168,16 @@ impl Manager {
         &self,
         current: &Transfer,
         observed: (bool, u64),
+        manual: bool,
     ) -> Result<&'static str, Error> {
         if let Some(hash) = &current.hash {
             let manager = self.torrents.as_ref().ok_or(Error::Client)?;
-            if !manager.confirms(hash, &current.id, observed).await {
+            if !manager.confirms(hash, &current.id, observed, manual).await {
                 return Err(Error::Pending);
             }
-            return Ok(if observed.0 {
+            return Ok(if manual {
+                "Manually replaced"
+            } else if observed.0 {
                 "Quality upgrade"
             } else {
                 "Torrent stalled"
@@ -164,7 +189,8 @@ impl Manager {
         if job.state != current.state {
             return Err(Error::Pending);
         }
-        manager.confirm_reason(&job).await.ok_or(Error::Pending)
+        let reason = manager.confirm_reason(&job).await.ok_or(Error::Pending)?;
+        Ok(if manual { "Manually replaced" } else { reason })
     }
 
     async fn retire(&self, current: &Transfer) -> Result<(), Error> {
@@ -224,6 +250,7 @@ impl Manager {
     }
 
     pub(crate) async fn reconcile(&self, id: &str) -> Result<(), Error> {
+        let _work = self.enter(id)?;
         let Some(record) = self.db.acquisition(id).await? else {
             return Ok(());
         };
@@ -236,9 +263,32 @@ impl Manager {
         if usize::try_from(record.count).ok() != Some(req.titles.len()) {
             return Err(Error::Invalid);
         }
-        let state: Progress = serde_json::from_str(&record.progress)?;
+        let mut state: Progress = serde_json::from_str(&record.progress)?;
         let current = self.db.current_transfer(id).await?;
-        let observed = if let Some(job) = &current {
+        let observed = if let Some(choice) = &state.choice {
+            if current.as_ref().is_some_and(|job| job.state == "Removing") {
+                return Ok(());
+            }
+            let valid = match (&current, &choice.transfer) {
+                (Some(job), Some(expected)) if job.id == *expected => {
+                    match self.manual_status(&req, job).await {
+                        Ok(left) => left == choice.remaining,
+                        Err(Error::Invalid) => false,
+                        Err(e) => return Err(e),
+                    }
+                }
+                (None, None) => true,
+                _ => false,
+            };
+            if !valid {
+                state.choice = None;
+                self.db
+                    .save_progress(id, &serde_json::to_string(&state)?)
+                    .await?;
+                return self.later(id, 60).await;
+            }
+            (false, choice.remaining)
+        } else if let Some(job) = &current {
             let Some(status) = self.eligible(job).await else {
                 return Ok(());
             };
@@ -373,10 +423,11 @@ impl Manager {
         releases: &[Candidate],
         state: &Progress,
         replacing: bool,
+        manual: bool,
     ) -> Result<Option<(Vec<(rank::Score, Candidate)>, Option<Swap>)>, Error> {
         let group = req.query.season.is_some() && req.query.episode.is_none();
         let partial = (group || req.allow_pack) && self.db.partial_season(id).await?;
-        let fallback = group && !replacing && !state.target_only;
+        let fallback = !manual && group && !replacing && !state.target_only;
         let mut ranked = rank::rank(req, releases.to_vec(), &self.codecs, &self.audio);
         if fallback
             && partial
@@ -421,7 +472,12 @@ impl Manager {
         observed: (bool, u64),
     ) -> Result<(), Error> {
         tracing::info!(acquisition = id, "searching indexers");
-        let results = self.search(req, &state, current.is_some()).await;
+        let results = if state.choice.is_some() {
+            self.manual_results(id, req, &state).await
+        } else {
+            self.search(req, &state, current.is_some()).await
+        };
+        let manual = state.choice.is_some();
         state.incomplete_search = results.timed_out || !results.errors.is_empty();
         state.shortage = None;
         state.unavailable_matches = 0;
@@ -432,13 +488,19 @@ impl Manager {
             Wanted::Episodes(&episodes)
         };
         let Some((ranked, swap)) = self
-            .candidates(id, req, &results.releases, &state, current.is_some())
+            .candidates(
+                id,
+                req,
+                &results.releases,
+                &state,
+                current.is_some(),
+                manual,
+            )
             .await?
         else {
             return Ok(());
         };
         for (score, candidate) in ranked {
-            let fingerprint = fingerprint(&candidate);
             if (state.target_only || observed.0) && score.quality != req.quality {
                 continue;
             }
@@ -446,14 +508,7 @@ impl Manager {
                 state.unavailable_matches += 1;
                 continue;
             };
-            let size = match &payload {
-                Payload::Torrent(plan) => plan.selected_bytes(),
-                Payload::Nzb(_) => candidate.size(),
-            };
-            if swap.is_some() && matches!(payload, Payload::Nzb(_)) && size == 0 {
-                continue;
-            }
-            let Ok(bytes) = i64::try_from(size) else {
+            let Some((size, bytes)) = payload.reservation(&candidate, swap.is_some()) else {
                 continue;
             };
 
@@ -469,12 +524,11 @@ impl Manager {
                 continue;
             }
             let reason = match current {
-                Some(job) => Some(self.confirm(job, observed).await?),
+                Some(job) => Some(self.confirm(job, observed, manual).await?),
                 None => None,
             };
-            let mut next = state.selected(reason, fingerprint, score.quality);
+            let mut next = state.selected(reason, fingerprint(&candidate), score.quality);
             next.target_only = observed.0;
-
             let available = self
                 .db
                 .reserve_space(
@@ -507,18 +561,34 @@ impl Manager {
             state.unavailable_matches += 1;
         }
 
-        if current.is_none()
+        if state.choice.take().is_some() {
+            state.unavailable_matches = usize::from(state.shortage.is_none());
+            return self.retry_search(id, state, current.is_some()).await;
+        }
+        self.fallback(id, req, state, current.is_some(), &results.releases)
+            .await
+    }
+
+    async fn fallback(
+        &self,
+        id: &str,
+        req: &Request,
+        state: Progress,
+        replacing: bool,
+        releases: &[Candidate],
+    ) -> Result<(), Error> {
+        if !replacing
             && req.query.season.is_some()
             && req.query.episode.is_none()
             && !state.target_only
             && !self.db.partial_season(id).await?
             && self
-                .split_available(id, req, &results.releases, state.retries)
+                .split_available(id, req, releases, state.retries)
                 .await?
         {
             return Ok(());
         }
-        self.retry_search(id, state, current.is_some()).await
+        self.retry_search(id, state, replacing).await
     }
 
     async fn retry_search(

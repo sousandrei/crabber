@@ -92,12 +92,22 @@ pub struct Progress {
     pub shortage: Option<(u64, u64)>,
     pub incomplete_search: bool,
     pub unavailable_matches: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    choice: Option<Choice>,
     current: Option<String>,
     failed: Vec<String>,
     // Indexed by position in failed. Older acquisitions have no recorded reasons.
     replacement_reasons: BTreeMap<usize, String>,
     target_only: bool,
     retries: u8,
+}
+
+// No indexer links or credentials in persisted progress.
+#[derive(Clone, Serialize, Deserialize)]
+struct Choice {
+    key: String,
+    transfer: Option<String>,
+    remaining: u64,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -130,6 +140,7 @@ pub struct Manager {
     media: Option<String>,
     codecs: Vec<String>,
     audio: Vec<String>,
+    busy: std::sync::Mutex<std::collections::BTreeSet<String>>,
     dispatch: tokio::sync::Mutex<()>,
 }
 
@@ -162,6 +173,7 @@ impl Manager {
             audio,
             jobs: scheduler.jobs("acquisition"),
             expiry: scheduler.jobs("retention"),
+            busy: std::sync::Mutex::default(),
             dispatch: tokio::sync::Mutex::new(()),
         });
         let worker = manager.clone();
@@ -285,17 +297,23 @@ impl Manager {
         self.group_status(state).await
     }
 
-    pub(crate) async fn retry_search_now(&self, media: MediaId, id: &str) -> Result<bool, Error> {
-        let _guard = self.dispatch.lock().await;
+    async fn waiting(&self, media: MediaId, id: &str) -> Result<bool, Error> {
         let now = OffsetDateTime::now_utc();
         let rows = self.db.activity_for(Some(&media.to_string())).await?;
-        if !rows.iter().any(|row| {
+        Ok(rows.iter().any(|row| {
             row.acquisition_id == id
                 && !row.submitted
                 && row.jellyfin_item.is_none()
                 && row.completed_at.is_none()
                 && row.next_attempt.is_some_and(|at| at > now.unix_timestamp())
-        }) || self.db.has_unaired(id).await?
+        }))
+    }
+
+    pub(crate) async fn retry_search_now(&self, media: MediaId, id: &str) -> Result<bool, Error> {
+        let _guard = self.dispatch.lock().await;
+        let now = OffsetDateTime::now_utc();
+        if !self.waiting(media, id).await?
+            || self.db.has_unaired(id).await?
             || self.db.current_transfer(id).await?.is_some()
         {
             return Ok(false);

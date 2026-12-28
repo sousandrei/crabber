@@ -42,7 +42,72 @@ impl From<Retention> for api::RetentionPolicy {
     }
 }
 
+fn release_error(error: Error) -> ConnectError {
+    match error {
+        Error::Invalid | Error::Pending => {
+            ConnectError::failed_precondition("Download or release changed. Refresh and try again")
+        }
+        _ => storage(error),
+    }
+}
+
 impl SelectionService for Service {
+    async fn list_releases<'a>(
+        &'a self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, api::ListReleasesRequest>,
+    ) -> ServiceResult<impl Encodable<api::ListReleasesResponse> + Send + use<'a>> {
+        let (options, incomplete) = manager(&ctx)?
+            .list_releases(request.acquisition_id, request.download_id)
+            .await
+            .map_err(release_error)?;
+        let releases = options
+            .into_iter()
+            .map(|item| {
+                use crate::acquisition::Quality;
+                let source = item.candidate;
+                api::ReleaseOption {
+                    id: item.key,
+                    title: source.title().to_owned(),
+                    indexer: source.source().to_owned(),
+                    protocol: format!("{:?}", source.protocol()),
+                    size_bytes: source.size(),
+                    seeders: source.details().seeders,
+                    current: item.current,
+                    quality: match item.quality {
+                        Quality::Hd => "720p",
+                        Quality::FullHd => "1080p",
+                        Quality::Uhd => "4K",
+                        Quality::Max => "Max",
+                    }
+                    .to_owned(),
+                    ..Default::default()
+                }
+            })
+            .collect();
+        Response::ok(api::ListReleasesResponse {
+            releases,
+            incomplete,
+            ..Default::default()
+        })
+    }
+
+    async fn choose_release<'a>(
+        &'a self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, api::ChooseReleaseRequest>,
+    ) -> ServiceResult<impl Encodable<api::ChooseReleaseResponse> + Send + use<'a>> {
+        manager(&ctx)?
+            .choose_release(
+                request.acquisition_id,
+                request.download_id,
+                request.release_id,
+            )
+            .await
+            .map_err(release_error)?;
+        Response::ok(api::ChooseReleaseResponse::default())
+    }
+
     async fn get_request_defaults<'a>(
         &'a self,
         ctx: RequestContext,

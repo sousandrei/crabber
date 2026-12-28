@@ -35,6 +35,7 @@ impl Client {
         destination: Destination<'_>,
         complete: bool,
         left: u64,
+        require_stall: bool,
     ) -> Result<bool, Error> {
         let Some(current) = self.lookup_one::<Current>(hash).await? else {
             return Ok(false);
@@ -43,6 +44,7 @@ impl Client {
         Ok(t.hash == hash
             && t.matches_destination(&destination)
             && current.amount_left == left
+            && (!require_stall || t.state == "stalledDL")
             && if complete {
                 t.state.ends_with("UP")
             } else {

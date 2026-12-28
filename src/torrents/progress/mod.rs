@@ -33,6 +33,16 @@ pub(super) struct Tracker {
 }
 
 impl Tracker {
+    pub async fn stalled_remaining(&self, hash: &str) -> Option<u64> {
+        let state = self.state.lock().await;
+        let p = state.transfers.get(hash)?.progress.as_ref()?;
+        (!state.unavailable
+            && !state.disk_full
+            && p.torrent.state == "stalledDL"
+            && p.amount_left > 0)
+            .then_some(p.amount_left)
+    }
+
     pub async fn selection_status(&self, hash: &str) -> Option<(bool, u64)> {
         let state = self.state.lock().await;
         if state.unavailable || state.disk_full {
