@@ -76,11 +76,18 @@ impl Tracker {
                 continue;
             };
             let stalled = transfer.clock.status(p).0;
-            transfer.clock.observe(p, now);
+            if state.disk_full {
+                // Storage pressure is not evidence that the torrent has lost its peers.
+                transfer.clock.suspend();
+            } else {
+                transfer.clock.observe(p, now);
+            }
+
             let completed = p.torrent.state.ends_with("UP");
             let changed = transfer.last_space != Some((p.amount_left, completed));
             let ready = (!stalled && transfer.clock.status(p).0) || (completed && changed);
-            if changed {
+            // Magnet metadata can report zero remaining before the size is known.
+            if changed && !p.torrent.fetching_metadata() {
                 self.db
                     .progress_bytes(
                         &transfer.job.id,
@@ -127,6 +134,7 @@ impl Tracker {
             return Ok(());
         };
         if state.unavailable
+            || state.disk_full
             || job.stage != Stage::Managed
             || job.id != transfer.job.id
             || !transfer.clock.due(p)

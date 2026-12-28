@@ -123,3 +123,44 @@ fn sustained_missing_pieces_accelerate_recovery_until_availability_returns() {
     clock.observe(&p, 1920);
     assert!(clock.checkpoint().is_none());
 }
+
+#[tokio::test]
+async fn full_disk_suspends_recovery_until_active_samples_resume() -> anyhow::Result<()> {
+    use super::{
+        Arc, Database, MediaId, Scheduler, SchedulerMetrics, Tracker, state_with_transfer,
+    };
+
+    let dir = tempfile::tempdir()?;
+    let db = Arc::new(Database::open(&dir.path().join("db")).await?);
+    let mut scheduler = Scheduler::new(
+        db.clone(),
+        SchedulerMetrics::register(&mut crate::metrics::registry()),
+    );
+    let ownership = scheduler.jobs("test");
+    let tracker = Tracker::register(db, &mut scheduler, None, ownership);
+    let mut state = state_with_transfer(MediaId::generate());
+    let mut metadata = progress();
+    metadata.torrent.state = "metaDL".into();
+    metadata.amount_left = 0;
+    state.transfers.get_mut("a").unwrap().progress = Some(metadata);
+    tracker.observe_progress(&mut state, 0).await?;
+    assert_eq!(state.transfers["a"].last_space, None);
+
+    let mut p = progress();
+    p.torrent.state = "stalledDL".into();
+    let transfer = state.transfers.get_mut("a").unwrap();
+    transfer.progress = Some(p.clone());
+    for minute in 0..120 {
+        transfer.clock.observe(&p, minute * 60);
+    }
+
+    state.disk_full = true;
+    tracker.observe_progress(&mut state, 7200).await?;
+    assert!(!state.transfers["a"].clock.due(&p));
+    state.disk_full = false;
+    tracker.observe_progress(&mut state, 7260).await?;
+    assert!(!state.transfers["a"].clock.due(&p));
+    tracker.observe_progress(&mut state, 7320).await?;
+    assert!(state.transfers["a"].clock.due(&p));
+    Ok(())
+}
