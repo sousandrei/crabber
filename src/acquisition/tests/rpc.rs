@@ -128,7 +128,7 @@ pub(super) async fn download(
     assert_eq!(entry.title.kind.as_known(), Some(api::TitleKind::Series));
     assert_ne!(entry.title.id.as_ref(), Some(&id));
 
-    verify_activity(&rpc, entry, ids.len()).await?;
+    verify_series(&rpc, entry, &id, ids.len()).await?;
 
     let duplicate = rpc.download(request.clone()).await?;
     assert_eq!(duplicate.view().acquisition_ids.len(), 0);
@@ -157,6 +157,38 @@ pub(super) async fn download(
     .await?;
     let new = rpc.download(request).await?.view().to_owned_message()?;
     Ok((new.acquisition_ids[0].clone(), rpc))
+}
+
+pub(crate) async fn stop_empty_season(
+    client: &Client,
+    series: CollectionId,
+    season: CollectionId,
+) -> anyhow::Result<()> {
+    let request = api::GetSelectionRequest {
+        id: series.to_string(),
+        ..Default::default()
+    };
+    let before = client
+        .get_selection(request.clone())
+        .await?
+        .view()
+        .to_owned_message()?;
+    assert_eq!(before.selected, []);
+    assert_eq!(before.future_season_ids, [season.to_string()]);
+
+    client
+        .cancel(api::CancelRequest {
+            collection_id: Some(season.to_string()),
+            ..Default::default()
+        })
+        .await?;
+    let after = client
+        .get_selection(request)
+        .await?
+        .view()
+        .to_owned_message()?;
+    assert_eq!(after.future_season_ids, Vec::<String>::new());
+    Ok(())
 }
 
 pub(crate) async fn remove(rpc: &Client, job: &str, ids: &[MediaId]) -> anyhow::Result<()> {
@@ -461,11 +493,23 @@ async fn narrowing_a_pack_keeps_the_chosen_episode_requested_through_cleanup() -
     Ok(())
 }
 
-async fn verify_activity(
+async fn verify_series(
     rpc: &Client,
     entry: &api::LibraryEntry,
+    season: &str,
     count: usize,
 ) -> anyhow::Result<()> {
+    let parent = rpc
+        .get_selection(api::GetSelectionRequest {
+            id: entry.title.id.clone().unwrap(),
+            ..Default::default()
+        })
+        .await?
+        .view()
+        .to_owned_message()?;
+    assert_eq!(parent.future_season_ids, [season]);
+    assert!(parent.future_requested_by.is_none());
+
     let activity = rpc
         .list_activity(api::ListActivityRequest::default())
         .await?

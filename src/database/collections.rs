@@ -36,6 +36,17 @@ impl Database {
         .await
     }
 
+    pub(crate) async fn followed_seasons(&self, series: CollectionId) -> sqlx::Result<Vec<String>> {
+        let key = series.to_string();
+        sqlx::query_scalar!(
+            "SELECT collection_id FROM collection_selections
+             WHERE series_id=? AND collection_id<>series_id ORDER BY collection_id",
+            key
+        )
+        .fetch_all(&self.pool)
+        .await
+    }
+
     pub(crate) async fn stop_additions(&self, id: &str) -> sqlx::Result<bool> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let Some(series) = sqlx::query_scalar!(

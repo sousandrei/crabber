@@ -92,6 +92,7 @@ pub(super) async fn next_episode(
     rpc::remove(client, &job, &[next]).await?;
     removed(db, &job).await?;
     assert!(!file.exists());
+    rpc::stop_empty_season(client, series, group).await?;
     Ok(())
 }
 

@@ -8,7 +8,7 @@ use super::{
 use crate::{
     acquisition::{Availability, Error, Manager},
     configuration::Retention,
-    media::MediaId,
+    media::{CollectionKind, Item, MediaId},
 };
 use connectrpc::{
     ConnectError, Encodable, RequestContext, Response, ServiceRequest, ServiceResult,
@@ -459,6 +459,12 @@ impl SelectionService for Service {
         Response::ok(api::GetSelectionResponse {
             selected,
             future_requested_by,
+            future_season_ids: match root {
+                Item::Collection(series, CollectionKind::Series) => {
+                    db.followed_seasons(series).await.map_err(storage)?
+                }
+                _ => Vec::new(),
+            },
             retention_override: db
                 .retention_override(&root.id().to_string())
                 .await

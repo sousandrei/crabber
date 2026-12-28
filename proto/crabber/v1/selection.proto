@@ -80,6 +80,8 @@ message GetSelectionResponse {
   // Set when this series or season selects future episodes, even if none are out yet.
   optional string future_requested_by = 2;
   RetentionPolicy retention_override = 3;
+  // Seasons explicitly requested in this series, independent of the series request.
+  repeated string future_season_ids = 4;
 }
 
 message SelectedMedia {
