@@ -24,6 +24,13 @@ tasks:
       - docker compose run --rm --no-deps configure check.mjs network
       - cargo test --locked -p qbittorrent --test compose -- --ignored
 
+  dev:lifecycle:
+    desc: Check setup, restart, a private test transfer, Jellyfin playback links and deletion in disposable volumes
+    cmds:
+      - buf generate
+      - docker compose build crabber
+      - bun dev/lifecycle/run.mjs
+
   dev:down:
     desc: Stop the integration stack and retain its data
     cmds:

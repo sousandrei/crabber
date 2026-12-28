@@ -30,8 +30,8 @@ function prepareMedia() {
   }
 }
 
-function prepareTorrent(password) {
-  const config = "/torrent/qBittorrent/qBittorrent.conf";
+function prepareTorrent(password, root) {
+  const config = `${root}/qBittorrent/qBittorrent.conf`;
   if (existsSync(config)) return;
 
   // qBittorrent's Web UI reads a base64 salt and PBKDF2 digest on first boot.
@@ -39,7 +39,7 @@ function prepareTorrent(password) {
   const digest = pbkdf2Sync(password, salt, 100000, 64, "sha512");
   const credentials = `${salt.toString("base64")}:${digest.toString("base64")}`;
 
-  mkdirSync("/torrent/qBittorrent", { recursive: true });
+  mkdirSync(`${root}/qBittorrent`, { recursive: true });
   const settings = String.raw`[BitTorrent]
 Session\DefaultSavePath=/media/movies
 Session\DHTEnabled=false
@@ -62,4 +62,5 @@ const accounts = loadAccounts() ?? {
   qbittorrent: { username: "admin", password: "crabber123" },
 };
 saveAccounts(accounts);
-prepareTorrent(accounts.qbittorrent.password);
+prepareTorrent(accounts.qbittorrent.password, "/torrent");
+if (process.argv[2] === "seed") prepareTorrent(accounts.qbittorrent.password, "/seed-config");

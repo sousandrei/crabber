@@ -1,10 +1,9 @@
 import { readFileSync } from "node:fs";
 import { ready, request } from "./docker.mjs";
 
-const torrent = "http://qbittorrent:18080";
 const usenet = "http://sabnzbd:8080";
 
-export async function configureTorrent(credentials) {
+export async function configureTorrent(credentials, torrent = "http://qbittorrent:18080") {
   await ready("qBittorrent", () => request(torrent));
   const { username, password } = credentials;
 

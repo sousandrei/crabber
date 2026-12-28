@@ -1,0 +1,85 @@
+# Overlay for the disposable integration project only. No host paths or exposed ports.
+services:
+  flaresolverr:
+    profiles: ["unused"]
+    ports: !reset []
+  prepare:
+    volumes: !override
+      - accounts:/state
+      - crabber:/data
+      - media:/media
+      - qbittorrent:/torrent
+      - seed-config:/seed-config
+    command: ["prepare.mjs", "seed"]
+  crabber:
+    image: crabber-dev-crabber:latest
+    environment: !override
+      CRABBER_DATABASE_PATH: /data/crabber.db
+      CRABBER_SERVER_HOST: 0.0.0.0
+      CRABBER_SERVER_PORT: "2722"
+    ports: !reset []
+    volumes: !override
+      - crabber:/data
+      - media:/media
+  preset:
+    image: crabber-dev-crabber:latest
+    depends_on:
+      configure:
+        condition: service_completed_successfully
+    environment:
+      CRABBER_SERVER_HOST: 0.0.0.0
+      CRABBER_SERVER_PORT: "2722"
+      CRABBER_DATABASE_PATH: /data/preset.db
+      CRABBER_JELLYFIN_URL: http://jellyfin:8096
+      CRABBER_INDEXERS_MEDIA: /media
+    volumes:
+      - preset:/data
+      - media:/media
+  jellyfin:
+    ports: !reset []
+    volumes: !override
+      - jellyfin:/config
+      - jellyfin-cache:/cache
+      - media:/media:ro
+      - seed:/seed
+  qbittorrent:
+    ports: !reset []
+    volumes: !override
+      - qbittorrent:/config
+      - media:/media
+  sabnzbd:
+    ports: !reset []
+    volumes: !override
+      - sabnzbd:/config
+      - media:/media
+  seed:
+    extends:
+      file: compose.yaml
+      service: qbittorrent
+    ports: !reset []
+    volumes: !override
+      - seed-config:/config
+      - seed:/media
+  fixture:
+    build: ./dev
+    command: ["lifecycle/source.mjs"]
+    volumes:
+      - accounts:/state:ro
+      - media:/media:ro
+      - seed:/seed:ro
+      - crabber:/data
+    depends_on:
+      crabber:
+        condition: service_healthy
+      seed:
+        condition: service_started
+      preset:
+        condition: service_started
+networks:
+  default:
+    internal: true
+volumes:
+  preset:
+  media:
+  seed:
+  seed-config:
