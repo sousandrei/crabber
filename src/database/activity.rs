@@ -17,6 +17,7 @@ pub(crate) struct ActivityUnit {
     pub jellyfin_item: Option<String>,
     pub jellyfin_delayed: bool,
     pub incomplete: bool,
+    pub unavailable_matches: i64,
     pub submitted: bool,
     pub history: Option<String>,
     pub completed_at: Option<i64>,
@@ -66,6 +67,7 @@ impl Database {
                 json_extract(a.progress,'$.shortage[1]') AS "free?: i64",
                 u.item_id AS "jellyfin_item?: String",
                 coalesce(json_extract(a.progress,'$.incomplete_search'),0) AS "incomplete!: bool",
+                coalesce(json_extract(a.progress,'$.unavailable_matches'),0) AS "unavailable_matches!: i64",
                 u.submitted AS "submitted!: bool",
                 (u.item_id IS NULL AND coalesce(checking.scheduled_at,r.completed_at) <= unixepoch()-?2
                     AND EXISTS(SELECT 1 FROM library_links WHERE title_id=u.title_id))

@@ -91,6 +91,7 @@ pub struct Progress {
     pub episodes: BTreeMap<u32, String>,
     pub shortage: Option<(u64, u64)>,
     pub incomplete_search: bool,
+    pub unavailable_matches: usize,
     current: Option<String>,
     failed: Vec<String>,
     // Indexed by position in failed. Older acquisitions have no recorded reasons.

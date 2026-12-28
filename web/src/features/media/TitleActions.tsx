@@ -65,9 +65,11 @@ function Primary({ id, kind }: Props) {
         <span role="status">
           {item.requiredBytes != null
             ? `Not enough space · ${bytes(item.requiredBytes)} needed${item.availableBytes !== undefined ? `, ${bytes(item.availableBytes)} available` : ""}`
-            : item.incompleteSearch
-              ? "Search incomplete"
-              : "Requested"}
+            : item.matchUnavailable
+              ? "Found a match, but couldn’t start the download"
+              : item.incompleteSearch
+                ? "Search incomplete"
+                : "Requested"}
         </span>
         {item.affectedMediaIds.length <= 1 && (
           <Button

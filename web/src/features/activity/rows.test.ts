@@ -168,3 +168,16 @@ it("retries each acquisition once across split season rows", () => {
   );
   expect([...retryableSearches(rows, now).keys()]).toEqual(["season", "other"]);
 });
+
+it("distinguishes an unusable match from an empty search and clears stale feedback during retry", () => {
+  const waiting = { ...episode(1), nextAttempt: BigInt(Math.floor(Date.now() / 1000) + 300) };
+  const status = (unit: typeof waiting) => activityRows([unit], [], false)[0]?.item;
+  expect(status(waiting)).toMatchObject({
+    message: expect.stringContaining("No matching download"),
+  });
+  const found = { ...waiting, matchUnavailable: true, incompleteSearch: true };
+  expect(status(found)).toMatchObject({ message: expect.stringContaining("Found a match") });
+  expect(status({ ...found, nextAttempt: 1n })).toMatchObject({
+    message: "Searching for a download…",
+  });
+});

@@ -40,13 +40,15 @@ export function waitingStatus(unit: ActivityUnit): TransferState {
         message: `Releases ${date.toLocaleDateString(undefined, { dateStyle: "long", timeZone: "UTC" })}`,
       };
   }
-  return {
-    state: "waiting",
-    message: retry(
-      unit.incompleteSearch ? "Some indexers didn’t respond" : "Looking for a download",
-      unit.nextAttempt,
-    ),
-  };
+  if (!unit.nextAttempt || Number(unit.nextAttempt) * 1000 <= Date.now())
+    return { state: "waiting", message: "Searching for a download…" };
+
+  const message = unit.matchUnavailable
+    ? "Found a match, but couldn’t start the download"
+    : unit.incompleteSearch
+      ? "Some indexers didn’t respond"
+      : "No matching download found";
+  return { state: "waiting", message: retry(message, unit.nextAttempt) };
 }
 
 // qBittorrent keeps reporting upload states long after the download finishes.

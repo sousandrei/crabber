@@ -91,6 +91,7 @@ message SelectedMedia {
   // Unix seconds. Automatic removal requires a new playback and whole-pack check.
   optional int64 expires_at = 9;
   bool incomplete_search = 10;
+  bool match_unavailable = 11;
 }
 
 message CancelRequest {
@@ -239,4 +240,5 @@ message ActivityUnit {
   optional string completed_download_id = 14;
   optional string completed_client = 15;
   bool jellyfin_delayed = 16;
+  bool match_unavailable = 17;
 }

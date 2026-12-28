@@ -9,10 +9,20 @@ enum Payload {
     Nzb(Vec<u8>),
 }
 
+fn fingerprint(candidate: &Candidate) -> String {
+    format!(
+        "{:?}:{}:{}",
+        candidate.protocol(),
+        candidate.title().to_lowercase(),
+        candidate.size()
+    )
+}
+
 impl Progress {
     fn selected(&self, reason: Option<&str>, fingerprint: String, quality: super::Quality) -> Self {
         let mut next = self.clone();
         next.shortage = None;
+        next.unavailable_matches = 0;
         next.retries = 0;
         if let Some(reason) = reason {
             if let Some(old) = next.current.take() {
@@ -348,6 +358,7 @@ impl Manager {
         let results = self.search(req).await;
         state.incomplete_search = results.timed_out || !results.errors.is_empty();
         state.shortage = None;
+        state.unavailable_matches = 0;
         let episodes = req.episodes();
         let wanted = if episodes.is_empty() {
             Wanted::Movie(req.titles[0].0)
@@ -361,12 +372,7 @@ impl Manager {
             return Ok(());
         };
         for (score, candidate) in ranked {
-            let fingerprint = format!(
-                "{:?}:{}:{}",
-                candidate.protocol(),
-                candidate.title().to_lowercase(),
-                candidate.size()
-            );
+            let fingerprint = fingerprint(&candidate);
             if state.failed.contains(&fingerprint)
                 || (current.is_some() && state.current.as_ref() == Some(&fingerprint))
                 || ((state.target_only || observed.0) && score.quality != req.quality)
@@ -374,6 +380,7 @@ impl Manager {
                 continue;
             }
             let Some(payload) = self.prepare(&candidate, &wanted).await else {
+                state.unavailable_matches += 1;
                 continue;
             };
             let size = match &payload {
@@ -433,6 +440,7 @@ impl Manager {
             if submitted || self.db.current_transfer(id).await?.is_some() {
                 return Ok(());
             }
+            state.unavailable_matches += 1;
         }
 
         if current.is_none()
