@@ -94,3 +94,32 @@ fn unknown_payload_size_during_metadata_fetch_is_not_completion() {
     clock.observe(&p, 310);
     assert!(!clock.due(&p));
 }
+
+#[test]
+fn sustained_missing_pieces_accelerate_recovery_until_availability_returns() {
+    let mut p = progress();
+    p.progress = 0.99;
+    p.torrent.state = "stalledDL".into();
+    p.availability = Some(0.99);
+    p.seeds = Some(0);
+    let mut clock = Clock::default();
+    for minute in 0..=30 {
+        clock.observe(&p, minute * 60);
+        if minute == 10 {
+            clock = Clock::restore(clock.checkpoint());
+            clock.observe(&p, minute * 60);
+        }
+        assert_eq!(clock.due(&p), minute == 15);
+        if minute == 15 {
+            clock.recovered(&p);
+        }
+        assert_eq!(clock.status(&p).0, minute == 30);
+    }
+    p.availability = Some(1.0);
+    clock.observe(&p, 1860);
+    assert!(!clock.status(&p).0);
+    assert_eq!(clock.replacement_at(&p), Some(86400));
+    p.amount_left -= 1;
+    clock.observe(&p, 1920);
+    assert!(clock.checkpoint().is_none());
+}

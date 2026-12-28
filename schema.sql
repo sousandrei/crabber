@@ -104,7 +104,8 @@ CREATE TABLE torrent_recovery (
     idle_seconds INTEGER NOT NULL CHECK (idle_seconds >= 0),
     recovered_at INTEGER CHECK (recovered_at >= 0),
     retry_at INTEGER CHECK (retry_at >= 0),
-    attempts INTEGER NOT NULL CHECK (attempts >= 0)
+    attempts INTEGER NOT NULL CHECK (attempts >= 0),
+    scarce_since INTEGER
 );
 
 CREATE TABLE nzb_jobs (

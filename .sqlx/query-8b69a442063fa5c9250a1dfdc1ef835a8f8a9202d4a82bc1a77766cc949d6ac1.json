@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT remaining, idle_seconds, recovered_at, retry_at, attempts\n             FROM torrent_recovery WHERE job_id = ?",
+  "query": "SELECT remaining, idle_seconds, scarce_since, recovered_at, retry_at, attempts\n             FROM torrent_recovery WHERE job_id = ?",
   "describe": {
     "columns": [
       {
@@ -26,8 +26,19 @@
         }
       },
       {
-        "name": "recovered_at",
+        "name": "scarce_since",
         "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "torrent_recovery",
+            "name": "scarce_since"
+          }
+        }
+      },
+      {
+        "name": "recovered_at",
+        "ordinal": 3,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -38,7 +49,7 @@
       },
       {
         "name": "retry_at",
-        "ordinal": 3,
+        "ordinal": 4,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -49,7 +60,7 @@
       },
       {
         "name": "attempts",
-        "ordinal": 4,
+        "ordinal": 5,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -67,8 +78,9 @@
       false,
       true,
       true,
+      true,
       false
     ]
   },
-  "hash": "5f65c190981e50b5e775833abad4baecf47282f5d4718469ca2eb1d47bbcf4db"
+  "hash": "8b69a442063fa5c9250a1dfdc1ef835a8f8a9202d4a82bc1a77766cc949d6ac1"
 }

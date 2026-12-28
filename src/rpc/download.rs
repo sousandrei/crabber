@@ -12,6 +12,28 @@ pub(super) struct Service {
 }
 
 impl DownloadService for Service {
+    async fn retry_stalled<'a>(
+        &'a self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, api::RetryStalledRequest>,
+    ) -> ServiceResult<impl Encodable<api::RetryStalledResponse> + Send + use<'a>> {
+        super::access::identity(&ctx)?;
+        let manager = ctx
+            .extensions()
+            .get::<Manager>()
+            .ok_or_else(|| ConnectError::unavailable("Torrent client unavailable"))?;
+        if !manager
+            .retry_stalled(request.download_id)
+            .await
+            .map_err(|e| unavailable(&e))?
+        {
+            return Err(ConnectError::failed_precondition(
+                "Download changed or recovery is already in progress",
+            ));
+        }
+        Response::ok(api::RetryStalledResponse::default())
+    }
+
     async fn watch_downloads(
         &self,
         ctx: RequestContext,
@@ -69,7 +91,7 @@ impl DownloadService for Service {
     }
 }
 
-fn unavailable(error: &sqlx::Error) -> ConnectError {
+fn unavailable(error: &impl std::fmt::Display) -> ConnectError {
     tracing::error!(%error,"cannot schedule download progress");
     ConnectError::unavailable("Cannot refresh download progress")
 }
@@ -117,6 +139,10 @@ fn response(snapshot: &Snapshot) -> api::WatchDownloadsResponse {
                 eta_seconds: p.eta,
                 needs_replacement: p.needs_replacement,
                 next_retry_at: p.next_retry_at,
+                availability: p.availability,
+                seeds: p.seeds,
+                peers: p.peers,
+                replacement_at: p.replacement_at,
                 ..Default::default()
             });
 

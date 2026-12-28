@@ -35,6 +35,10 @@ pub struct Progress {
     pub eta: u64,
     pub needs_replacement: bool,
     pub next_retry_at: Option<i64>,
+    pub availability: Option<f64>,
+    pub seeds: Option<u32>,
+    pub peers: Option<u32>,
+    pub replacement_at: Option<i64>,
 }
 
 /// Dropping the last handle for a view releases its faster polling interval.
@@ -89,6 +93,10 @@ impl State {
                     Progress {
                         needs_replacement,
                         next_retry_at,
+                        availability: p.availability,
+                        seeds: p.seeds,
+                        peers: p.peers,
+                        replacement_at: transfer.clock.replacement_at(p),
                         state: p.torrent.state.clone(),
                         fraction: p.progress,
                         size: p.size,

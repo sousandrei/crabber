@@ -12,6 +12,9 @@ pub struct Progress {
     pub amount_left: u64,
     pub dlspeed: u64,
     pub eta: u64,
+    pub availability: Option<f64>,
+    pub seeds: Option<u32>,
+    pub peers: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -46,6 +49,9 @@ struct Patch {
     amount_left: Option<u64>,
     dlspeed: Option<u64>,
     eta: Option<u64>,
+    availability: Option<f64>,
+    num_seeds: Option<u32>,
+    num_leechs: Option<u32>,
 }
 
 impl Client {
@@ -130,6 +136,12 @@ impl Changes {
                     .unwrap_or_default(),
             },
             progress,
+            availability: patch
+                .availability
+                .or_else(|| old?.availability)
+                .filter(|v| *v >= 0.0),
+            seeds: patch.num_seeds.or_else(|| old?.seeds),
+            peers: patch.num_leechs.or_else(|| old?.peers),
             size: field(patch.size.as_ref(), old.map(|p| &p.size))?,
             amount_left: field(patch.amount_left.as_ref(), old.map(|p| &p.amount_left))?,
             dlspeed: field(patch.dlspeed.as_ref(), old.map(|p| &p.dlspeed))?,

@@ -24,14 +24,33 @@ impl Transfer {
 impl Tracker {
     pub(in crate::torrents) async fn retry(&self, id: &str) -> sqlx::Result<bool> {
         let mut state = self.state.lock().await;
+        if state.unavailable || state.disk_full {
+            return Ok(false);
+        }
         let Some(transfer) = state.transfers.values_mut().find(|t| t.job.id == id) else {
             return Ok(false);
         };
+        let Some(p) = transfer
+            .progress
+            .as_ref()
+            .filter(|p| p.torrent.state == "stalledDL")
+        else {
+            return Ok(false);
+        };
+        let eligible = transfer.clock.status(p).0;
         if !transfer.clock.expedite() {
             return Ok(false);
         }
         transfer.persist(&self.db).await?;
         self.recovery.enqueue(&transfer.job.hash).await?;
+        if eligible
+            && let Some(title) = transfer.titles.first()
+            && let Some(id) = self.db.request_for(*title).await?
+        {
+            self.acquisitions
+                .schedule(&id, time::OffsetDateTime::now_utc(), None)
+                .await?;
+        }
         self.changes.send_replace(());
         Ok(true)
     }

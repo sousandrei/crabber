@@ -128,5 +128,9 @@ pub(super) fn status(state: &str, slot: Option<&sabnzbd::Slot>) -> Progress {
         eta,
         needs_replacement: state == "Needs replacement",
         next_retry_at: None,
+        availability: None,
+        seeds: None,
+        peers: None,
+        replacement_at: None,
     }
 }

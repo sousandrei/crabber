@@ -3,10 +3,18 @@ syntax = "proto3";
 package crabber.v1;
 
 service DownloadService {
+  // Ask the client for fresh peers for an existing stalled download.
+  rpc RetryStalled(RetryStalledRequest) returns (RetryStalledResponse);
   // Receive a snapshot immediately and whenever the selected view changes.
   // Reconnect with the same request to recover the latest state.
   rpc WatchDownloads(WatchDownloadsRequest) returns (stream WatchDownloadsResponse);
 }
+
+message RetryStalledRequest {
+  string download_id = 1;
+}
+
+message RetryStalledResponse {}
 
 message WatchDownloadsRequest {
   // Omit for all downloads, or supply a Crabber movie or episode UUIDv7.
@@ -43,4 +51,10 @@ message DownloadProgress {
   bool needs_replacement = 7;
   // Unix seconds. Absent before recovery or when the client has paused work.
   optional int64 next_retry_at = 8;
+  // Copies available in the swarm. Missing when unknown.
+  optional double availability = 9;
+  optional uint32 seeds = 10;
+  optional uint32 peers = 11;
+  // Estimated first alternative search if the current stall continues.
+  optional int64 replacement_at = 12;
 }

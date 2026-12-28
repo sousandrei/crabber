@@ -18,7 +18,7 @@ impl Clock {
         Self {
             current: saved.unwrap_or_default(),
             saved,
-            last_active: None,
+            ..Self::default()
         }
     }
 
@@ -41,28 +41,75 @@ impl Clock {
             return;
         }
 
+        let scarce = p.torrent.state == "stalledDL"
+            && p.availability
+                .is_some_and(|copies| (0.0..1.0).contains(&copies))
+            && p.seeds.unwrap_or(0) == 0;
+        if !scarce {
+            self.current.scarce_since = None;
+        }
+
         if let Some(last) = self.last_active.replace(now) {
             // A missed poll or wall-clock jump cannot prove inactivity.
             let elapsed = now.saturating_sub(last);
             if (0..=65).contains(&elapsed) {
                 self.current.idle_seconds = self.current.idle_seconds.saturating_add(elapsed);
+            } else {
+                self.current.scarce_since = None;
             }
+        }
+        if scarce {
+            self.current
+                .scarce_since
+                .get_or_insert(self.current.idle_seconds);
         }
     }
 
+    fn first_attempt(&self, p: &Progress) -> i64 {
+        if p.torrent.fetching_metadata() {
+            return 300;
+        }
+        self.current
+            .scarce_since
+            .map_or(2 * HOUR, |start| (start + GRACE).min(2 * HOUR))
+    }
+
+    fn threshold(&self, p: &Progress) -> i64 {
+        let first = self
+            .current
+            .recovered_at
+            .unwrap_or_else(|| self.first_attempt(p));
+        let normal = replacement_time(
+            if p.torrent.fetching_metadata() {
+                first
+            } else {
+                first.max(2 * HOUR)
+            },
+            p,
+        );
+        self.current.scarce_since.map_or(normal, |start| {
+            normal.min((start + 2 * GRACE).max(first + GRACE))
+        })
+    }
+
+    pub fn replacement_at(&self, p: &Progress) -> Option<i64> {
+        let last = self.last_active?;
+        (p.torrent.state == "stalledDL" && !self.status(p).0)
+            .then(|| last.saturating_add(self.threshold(p) - self.current.idle_seconds))
+    }
+
     pub fn due(&self, p: &Progress) -> bool {
-        let first = if p.torrent.fetching_metadata() {
-            300
-        } else {
-            2 * HOUR
-        };
         self.last_active.is_some()
-            && self.current.idle_seconds >= self.current.retry_at.unwrap_or(first)
+            && self.current.idle_seconds
+                >= self
+                    .current
+                    .retry_at
+                    .unwrap_or_else(|| self.first_attempt(p))
     }
 
     pub fn expedite(&mut self) -> bool {
         let c = &mut self.current;
-        if self.last_active.is_none() || c.retry_at.is_none_or(|retry| retry <= c.idle_seconds) {
+        if self.last_active.is_none() || c.retry_at.is_some_and(|retry| retry <= c.idle_seconds) {
             return false;
         }
         c.retry_at = Some(c.idle_seconds);
@@ -70,9 +117,11 @@ impl Clock {
     }
 
     pub fn recovered(&mut self, p: &Progress) {
+        self.current
+            .recovered_at
+            .get_or_insert(self.current.idle_seconds);
+        let threshold = self.threshold(p);
         let c = &mut self.current;
-        let first = c.recovered_at.get_or_insert(c.idle_seconds);
-        let threshold = replacement_time(*first, p);
         let delay = ((2 * HOUR) << c.attempts.min(4)).min(DAY);
         c.retry_at = Some(threshold.max(c.idle_seconds).saturating_add(delay));
         c.attempts = (c.attempts + 1).min(4);
@@ -80,11 +129,11 @@ impl Clock {
 
     pub fn status(&self, p: &Progress) -> (bool, Option<i64>) {
         let c = &self.current;
-        let (Some(last), Some(first), Some(retry)) = (self.last_active, c.recovered_at, c.retry_at)
+        let (Some(last), Some(_), Some(retry)) = (self.last_active, c.recovered_at, c.retry_at)
         else {
             return (false, None);
         };
-        let needs_replacement = c.idle_seconds >= replacement_time(first, p);
+        let needs_replacement = c.idle_seconds >= self.threshold(p);
         (
             needs_replacement,
             Some(last.saturating_add(retry - c.idle_seconds)),
@@ -105,6 +154,7 @@ impl Clock {
         match (self.saved, self.checkpoint()) {
             (Some(old), Some(new)) => {
                 old.remaining != new.remaining
+                    || old.scarce_since != new.scarce_since
                     || old.retry_at != new.retry_at
                     || new.idle_seconds - old.idle_seconds >= 60
             }

@@ -1,4 +1,4 @@
-h1:7qWv3wfZztShCQiYz2BBJPuyV5vrSDJgG5rzbDcEugA=
+h1:jr/UuudWoAxSnwxhYPj8Nw1DJHweFt9cFFiDGm0Fr90=
 20261225205347_create_shared_settings.sql h1:gexUR1ArT0y1qFEXA4cTcMFQdHOh0yawq3/aRiJOrP4=
 20261225210510_create_scheduled_jobs.sql h1:H6HbrM9d5vB/j9o+F5g0PziRM/jxgeD2wOaKLK/8ucM=
 20261225224409_create_media_catalog.sql h1:oxt9Cv+K3qG05aUjyTbeB8hguGWqo3BoNKO3+uds9+I=
@@ -22,3 +22,4 @@ h1:7qWv3wfZztShCQiYz2BBJPuyV5vrSDJgG5rzbDcEugA=
 20261227152627_verified_season_swap.sql h1:yqNF/1qQIoHs1a3Fdno/dUIJFTplvPHJftxPk9xbMo4=
 20261227181906_access_sessions.sql h1:A3+Z0lDAQBzyUcCeLDCQT4N8Zw2rORV1FNmmX2U0N0Y=
 20261227215735_library_links.sql h1:CsmvNyt3pTZIaZQ4/FvFc+fSbVPIblNMhNZdFL4HQTc=
+20261228005010_torrent_availability.sql h1:QSizPNF98U6Yer8M1f5rnDQQt2dF4a4oj2lDE0MAMZY=
