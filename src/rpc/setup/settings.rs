@@ -18,6 +18,17 @@ fn set(deploy: &Deployment, data: &mut Value, key: &str, value: Value) -> Result
     Ok(())
 }
 
+// Default to full validation for new fields and mixed edits.
+pub(super) fn policy_only(input: &SetupSettings) -> bool {
+    let patch = SetupSettings {
+        adult_enabled: input.adult_enabled,
+        requester_only: input.requester_only,
+        retention: input.retention,
+        ..Default::default()
+    };
+    patch != SetupSettings::default() && input == &patch
+}
+
 pub(super) fn merge(
     deploy: &Deployment,
     mut data: Value,
@@ -177,4 +188,24 @@ fn indexers(
         set(deploy, data, &format!("indexers.sources.{id}"), value)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SetupSettings, policy_only};
+
+    #[test]
+    fn only_explicit_local_changes_skip_connection_checks() {
+        let mut input = SetupSettings::default();
+        assert!(!policy_only(&input));
+        input.adult_enabled = Some(false);
+        assert!(policy_only(&input));
+        input.requester_only = Some(true);
+        assert!(policy_only(&input));
+        input.remove_sources.push("source".into());
+        assert!(!policy_only(&input));
+        input.remove_sources.clear();
+        input.tmdb_key = Some(String::new());
+        assert!(!policy_only(&input));
+    }
 }

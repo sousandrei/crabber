@@ -74,6 +74,18 @@ impl State {
         Ok((Arc::new(state), settings))
     }
 
+    pub(crate) fn log_configuration(&self, reload: bool, sources: usize) {
+        tracing::info!(
+            reload,
+            configured = self.complete(),
+            jellyfin = self.status.jellyfin_configured,
+            qbittorrent = self.status.torrents,
+            sabnzbd = self.status.usenet,
+            sources,
+            "service configuration loaded"
+        );
+    }
+
     pub(crate) fn complete(&self) -> bool {
         self.complete.load(Ordering::Acquire)
     }
@@ -109,6 +121,13 @@ async fn check(
     }
     let state = state(ctx)?;
     let _change = state.change()?;
+    let local = state.complete() && settings::policy_only(&input);
+    let live = local
+        && input.adult_enabled.is_some()
+        && input.requester_only.is_none()
+        && input.retention.as_known() == Some(api::RetentionPolicy::Unspecified);
+    let started = std::time::Instant::now();
+    tracing::info!(save, local, "checking settings");
     let db = database(ctx)?;
     let active = ctx
         .extensions()
@@ -144,8 +163,13 @@ async fn check(
     if let Some(key) = input.tmdb_key.as_deref().filter(|key| !key.is_empty()) {
         connections::check_tmdb(key, &state.metrics).await?;
     }
-    let (torrents, usenet) =
-        validate::validate(db, login, effective, &active.indexers, &state.metrics).await?;
+    let discovery = live.then(|| super::discovery::discovery(ctx)).transpose()?;
+    let adult = effective.adult;
+    let (torrents, usenet) = if local {
+        (effective.qbittorrent.is_some(), effective.sabnzbd.is_some())
+    } else {
+        validate::validate(db, login, effective, &active.indexers, &state.metrics).await?
+    };
 
     if input.remove_sabnzbd && !db.nzb_ids().await.map_err(storage)?.is_empty() {
         return Err(ConnectError::failed_precondition(
@@ -156,7 +180,9 @@ async fn check(
         db.save_installation(&state.key, &proposed)
             .await
             .map_err(storage)?;
-        if !state.complete()
+        if let Some(discovery) = discovery {
+            discovery.set_adult_enabled(adult);
+        } else if !state.complete()
             && proposed == serde_json::json!({})
             && state.status.jellyfin_configured
         {
@@ -166,6 +192,13 @@ async fn check(
             state.reload.notify_one();
         }
     }
+    tracing::info!(
+        save,
+        local,
+        reloading = state.reloading.load(Ordering::Acquire),
+        elapsed_ms = started.elapsed().as_millis(),
+        "settings processed"
+    );
     Ok(api::ValidateSetupResponse {
         torrents,
         usenet,
@@ -190,6 +223,9 @@ async fn status(ctx: &RequestContext) -> Result<api::GetSetupResponse, ConnectEr
     let state = state(ctx)?;
     let mut status = state.status.clone();
     status.complete = state.complete();
+    if let Some(discovery) = ctx.extensions().get::<crate::discovery::Discovery>() {
+        status.adult_enabled = discovery.adult_enabled();
+    }
     let db = database(ctx)?;
     status.jellyfin_configured = db.library.get().is_some();
     let (database, storage_ready) = db.health().await;
@@ -378,7 +414,11 @@ impl SetupService for Service {
             .settings
             .to_owned_message()
             .map_err(|_| ConnectError::invalid_argument("Invalid settings"))?;
-        check(&ctx, administrator(&ctx)?, input, true).await?;
+        check(&ctx, administrator(&ctx)?, input, true)
+            .await
+            .inspect_err(|error| {
+                tracing::warn!(code=?error.code,"settings save failed");
+            })?;
         Response::ok(api::CompleteSetupResponse {
             reloading: state(&ctx)?.reloading.load(Ordering::Acquire),
             ..Default::default()

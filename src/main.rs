@@ -85,6 +85,7 @@ async fn serve(deployment: Deployment, first: bool) -> Result<bool> {
     if first {
         logging::init(settings.logging)?;
     }
+    setup.log_configuration(!first, settings.indexers.sources.len());
     let http_metrics = server::HttpMetrics::register(registry.sub_registry_with_prefix("http"));
     let job_metrics =
         scheduler::SchedulerMetrics::register(registry.sub_registry_with_prefix("scheduler"));

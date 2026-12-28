@@ -98,6 +98,10 @@ impl Discovery {
         Ok(service)
     }
 
+    pub(crate) fn adult_enabled(&self) -> bool {
+        self.cache.adult.load(Ordering::Relaxed)
+    }
+
     /// Apply the administrator's global setting to foreground and queued work.
     pub fn set_adult_enabled(&self, enabled: bool) {
         self.cache.adult.store(enabled, Ordering::Relaxed);
