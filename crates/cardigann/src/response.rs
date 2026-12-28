@@ -1,3 +1,5 @@
+mod json;
+
 use super::{Blocker, Error, Hit, Url, Value, filters::Filter, template};
 use scraper::{ElementRef, Html, Selector};
 use serde_json::Value as Json;
@@ -5,7 +7,7 @@ use serde_json::Value as Json;
 #[derive(Clone)]
 enum Rows {
     Html(Selector),
-    Json(String, Option<String>),
+    Json(json::JsonRows),
     Xml(Vec<String>),
 }
 
@@ -21,23 +23,8 @@ pub(super) struct Fields {
 #[derive(Clone, Copy)]
 enum Row<'a> {
     Html(ElementRef<'a>),
-    Json(&'a Json),
+    Json(&'a Json, Option<&'a Json>),
     Xml(roxmltree::Node<'a, 'a>),
-}
-
-fn json_path<'a>(mut data: &'a Json, path: &str) -> Option<&'a Json> {
-    for part in path
-        .trim_start_matches('$')
-        .split(['.', '[', ']'])
-        .filter(|s| !s.is_empty())
-    {
-        data = if data.is_array() {
-            data.get(part.parse::<usize>().ok()?)?
-        } else {
-            data.get(part)?
-        };
-    }
-    Some(data)
 }
 
 #[derive(Clone)]
@@ -48,6 +35,8 @@ struct Field {
     constant: Option<String>,
     expression: Option<Box<Expression>>,
     filters: Vec<Filter>,
+    suffix: Option<Box<Expression>>,
+    fallback: Option<Box<Field>>,
 }
 
 #[derive(Clone)]
@@ -94,15 +83,42 @@ impl Expression {
 
 impl Field {
     fn bind(name: &str, fields: &Value, rows: &Rows, vars: &template::Vars) -> Option<Self> {
-        let mut spec = fields[name].clone();
-        if let Some(text) = spec["text"].as_str().filter(|s| s.contains(".Result.")) {
-            let expression = Expression::compile(text, fields, rows, vars)?;
-            spec["text"] = Value::String(String::new());
-            let mut field = Self::parse(&spec, rows, vars)?;
-            field.expression = Some(Box::new(expression));
-            return Some(field);
+        let mut field = Self::formatted(name, fields, rows, vars)?;
+        // One named fallback only. Never follow recursive default chains.
+        if let Some(other) = fields[name]["default"]
+            .as_str()
+            .and_then(|s| s.strip_prefix("{{ .Result."))
+            .and_then(|s| s.strip_suffix(" }}"))
+        {
+            field.fallback = Some(Box::new(Self::formatted(other, fields, rows, vars)?));
         }
-        Self::parse(&spec, rows, vars)
+        Some(field)
+    }
+
+    fn formatted(name: &str, fields: &Value, rows: &Rows, vars: &template::Vars) -> Option<Self> {
+        let mut spec = fields[name].clone();
+        let mut suffix = None;
+        if let Some(steps) = spec.get_mut("filters").and_then(Value::as_sequence_mut)
+            && let Some(last) = steps.last()
+            && last["name"] == "append"
+            && let Some(text) = last["args"].as_str().filter(|s| s.contains(".Result."))
+        {
+            suffix = Some(Box::new(Expression::compile(text, fields, rows, vars)?));
+            if steps.len() > 32 {
+                return None;
+            }
+            steps.pop();
+        }
+        let mut expression = None;
+        if let Some(text) = spec["text"].as_str().filter(|s| s.contains(".Result.")) {
+            expression = Some(Box::new(Expression::compile(text, fields, rows, vars)?));
+            spec["text"] = Value::String(String::new());
+        }
+
+        let mut field = Self::parse(&spec, rows, vars)?;
+        field.expression = expression;
+        field.suffix = suffix;
+        Some(field)
     }
 
     fn parse(v: &Value, rows: &Rows, vars: &template::Vars) -> Option<Self> {
@@ -142,12 +158,29 @@ impl Field {
             attribute: v["attribute"].as_str().map(str::to_owned),
             constant,
             expression: None,
+            suffix: None,
+            fallback: None,
             filters,
         })
     }
 
     fn read(&self, row: Row<'_>) -> Option<String> {
-        let text = if let Some(expr) = &self.expression {
+        let text = self
+            .value(row)
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| self.fallback.as_ref()?.read(row))?;
+        let mut result = self
+            .filters
+            .iter()
+            .try_fold(text, |value, filter| filter.apply(value))?;
+        if let Some(suffix) = &self.suffix {
+            result.push_str(&suffix.evaluate(row)?);
+        }
+        Some(result)
+    }
+
+    fn value(&self, row: Row<'_>) -> Option<String> {
+        Some(if let Some(expr) = &self.expression {
             expr.evaluate(row)?
         } else if let Some(value) = &self.constant {
             value.clone()
@@ -161,11 +194,7 @@ impl Field {
                         node.text().collect::<String>().trim().to_owned()
                     }
                 }
-                Row::Json(row) => match json_path(row, &self.key)? {
-                    Json::String(v) => v.clone(),
-                    Json::Number(v) => v.to_string(),
-                    _ => return None,
-                },
+                Row::Json(row, parent) => json::field(row, parent, &self.key)?,
                 Row::Xml(row) => {
                     let node = row
                         .descendants()
@@ -177,10 +206,7 @@ impl Field {
                     }
                 }
             }
-        };
-        self.filters
-            .iter()
-            .try_fold(text, |value, filter| filter.apply(value))
+        })
     }
 }
 
@@ -190,14 +216,14 @@ impl Fields {
         let kind = v["paths"][0]["response"]["type"].as_str().unwrap_or("html");
         let rows = match kind.to_ascii_lowercase().as_str() {
             "html" => Rows::Html(Selector::parse(rows).map_err(|_| Blocker::Rows)?),
-            "json" => Rows::Json(
-                rows.to_owned(),
-                v["rows"]["attribute"].as_str().map(str::to_owned),
-            ),
+            "json" => Rows::Json(json::JsonRows::new(rows, &v["rows"])),
             "xml" => Rows::Xml(rows.split('>').map(|v| v.trim().to_owned()).collect()),
             _ => return Err(Blocker::Response),
         };
-        let field = |name: &str| Field::bind(name, &v["fields"], &rows, vars);
+        let mut vars = vars.clone();
+        // Keep site-relative rewrites subject to safe_link at extraction time.
+        vars.insert(".Config.sitelink".into(), "./".into());
+        let field = |name: &str| Field::bind(name, &v["fields"], &rows, &vars);
         let links: Vec<_> = ["download", "magnet"]
             .into_iter()
             .filter_map(field)
@@ -246,20 +272,7 @@ impl Fields {
                     visit(Row::Html(row));
                 }
             }
-            Rows::Json(path, attribute) => {
-                let data = serde_json::from_str(page).map_err(|_| Error::Invalid)?;
-                let rows = json_path(&data, path)
-                    .and_then(Json::as_array)
-                    .ok_or(Error::Invalid)?;
-                for row in rows {
-                    if let Some(attr) = attribute {
-                        let fields = json_path(row, attr).ok_or(Error::Invalid)?;
-                        visit(Row::Json(fields));
-                    } else {
-                        visit(Row::Json(row));
-                    }
-                }
-            }
+            Rows::Json(rows) => rows.visit(page, &mut visit)?,
             Rows::Xml(path) => {
                 let doc = roxmltree::Document::parse(page).map_err(|_| Error::Invalid)?;
                 for node in doc.descendants().filter(roxmltree::Node::is_element) {

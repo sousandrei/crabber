@@ -110,3 +110,65 @@ fields:
         assert!(fields.extract("broken", &base).is_err());
     }
 }
+
+#[test]
+fn nested_releases_inherit_movie_fields_and_keep_links_on_site() {
+    let rules: Value = serde_yaml_ng::from_str(r#"
+paths: [{response: {type: json}}]
+rows:
+  selector: data.movies
+  attribute: torrents
+  multiple: true
+  missingAttributeEqualsNoResults: true
+  count: {selector: data.count}
+fields:
+  year: {selector: ..year}
+  quality: {selector: quality}
+  source: {selector: type}
+  short:
+    selector: ..name
+    filters: [{name: append, args: ' ({{ .Result.year }})'}]
+  title:
+    selector: ..long
+    default: '{{ .Result.short }}'
+    filters:
+      - {name: replace, args: [":", ""]}
+      - {name: append, args: ' {{ .Result.quality }} {{ if eq .Result.source "web" }}WEBRip{{ else }}BRRip{{ end }}'}
+  size: {selector: bytes}
+  download:
+    selector: url
+    filters:
+      - {name: re_replace, args: ['^https://old\.test/', '{{ .Config.sitelink }}']}
+"#).unwrap();
+    let fields = response::Fields::compile(&rules, &template::Vars::new()).unwrap();
+    let site = Url::parse("https://example.test/").unwrap();
+    let page = r#"{"data":{"movies":[
+        {"name":"Missing"},
+        {"name":"Example","year":2024,"torrents":[
+            {"quality":"720p","type":"web","bytes":42,"url":"https://old.test/a"},
+            {"quality":"1080p","type":"bluray","bytes":84,"url":"/b"},
+            {"quality":"2160p","bytes":99,"url":"https://other.test/c"}
+        ]},
+        {"long":"Second: Film","torrents":[{"quality":"720p","bytes":10,"url":"/d"}]}
+    ]}}"#;
+    let hits = fields.extract(page, &site).unwrap();
+    assert_eq!(hits.len(), 3);
+    assert_eq!(hits[0].title, "Example (2024) 720p WEBRip");
+    assert_eq!(hits[0].link, "https://example.test/a");
+    assert_eq!(hits[1].title, "Example (2024) 1080p BRRip");
+    assert_eq!(hits[1].size, 84);
+    assert_eq!(hits[2].title, "Second Film 720p BRRip");
+
+    assert!(
+        fields
+            .extract(r#"{"data":{"count":0}}"#, &site)
+            .unwrap()
+            .is_empty()
+    );
+    assert!(fields.extract(r#"{"data":{"count":1}}"#, &site).is_err());
+    assert!(
+        fields
+            .extract(r#"{"data":{"movies":[{"torrents":{}}]}}"#, &site)
+            .is_err()
+    );
+}
