@@ -25,6 +25,7 @@ export type DownloadItemProps = {
   artwork?: ReactNode;
   history?: ReactNode;
   recovery?: ReactNode;
+  action?: ReactNode;
   episodes?: readonly string[];
   onRemove?: () => void;
 } & TransferState;
@@ -80,6 +81,7 @@ export function DownloadItem(item: DownloadItemProps) {
           {item.state === "processing" ? (item.stage ?? status.label) : status.label}
         </Badge>
       </div>
+      {item.action && <div className={styles.action}>{item.action}</div>}
       {onRemove && (
         <div className={styles.action}>
           <AlertDialog

@@ -7,7 +7,7 @@ import {
   ReplacementHistorySchema,
 } from "../../api/generated/crabber/v1/selection_pb";
 import { recentDownloads } from "./recent";
-import { activityRows, groupHistory } from "./rows";
+import { activityRows, canRetrySearch, groupHistory, retryableSearches } from "./rows";
 
 function episode(n: number) {
   return create(ActivityUnitSchema, {
@@ -136,4 +136,35 @@ it("shows first-try packs once, until six hours after completion, without hiding
       until - 1,
     ),
   ).toHaveLength(0);
+});
+
+it("only retries a scheduled search for released, unsubmitted media", () => {
+  const now = Date.parse("2026-03-02T18:00:00Z");
+  const pending = { ...episode(1), nextAttempt: BigInt(now / 1000 + 300) };
+  expect(canRetrySearch(pending, now)).toBe(true);
+  for (const change of [
+    { submitted: true },
+    { inJellyfin: true },
+    { completedAt: 1n },
+    { releaseDate: "2026-03-03" },
+    { nextAttempt: BigInt(now / 1000) },
+  ]) {
+    expect(canRetrySearch({ ...pending, ...change }, now)).toBe(false);
+  }
+});
+
+it("retries each acquisition once across split season rows", () => {
+  const now = Date.parse("2026-03-02T18:00:00Z");
+  const pending = { ...episode(1), nextAttempt: BigInt(now / 1000 + 300) };
+  const rows = activityRows(
+    [
+      pending,
+      { ...pending, mediaId: "2", season: 2 },
+      { ...pending, mediaId: "3", acquisitionId: "other" },
+      { ...pending, mediaId: "4", acquisitionId: "active", submitted: true },
+    ],
+    [],
+    false,
+  );
+  expect([...retryableSearches(rows, now).keys()]).toEqual(["season", "other"]);
 });

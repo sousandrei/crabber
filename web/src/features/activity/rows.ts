@@ -39,6 +39,26 @@ export function episodes(units: ActivityUnit[]) {
   return [season, range].filter(Boolean).join(" · ");
 }
 
+export function canRetrySearch(unit: ActivityUnit, now = Date.now()) {
+  return (
+    !unit.submitted &&
+    !unit.inJellyfin &&
+    unit.completedAt === undefined &&
+    unit.nextAttempt !== undefined &&
+    Number(unit.nextAttempt) * 1000 > now &&
+    (!unit.releaseDate || unit.releaseDate <= new Date(now).toISOString().slice(0, 10))
+  );
+}
+
+export function retryableSearches(rows: Row[], now = Date.now()) {
+  const waiting = new Map<string, ActivityUnit>();
+  for (const row of rows) {
+    const unit = row.units[0];
+    if (unit && canRetrySearch(unit, now)) waiting.set(unit.acquisitionId, unit);
+  }
+  return waiting;
+}
+
 export function activityRows(units: ActivityUnit[], downloads: Download[], offline: boolean) {
   const index = new Map(units.map((u) => [u.mediaId, u]));
   const rows: Row[] = [];

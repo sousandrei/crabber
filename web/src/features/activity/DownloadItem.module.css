@@ -62,6 +62,10 @@
 .link:hover {
   color: var(--accent);
 }
+.action,
+.transfer :where(button, a) {
+  position: relative;
+}
 .action {
   grid-column: 3;
   grid-row: 1 / 3;

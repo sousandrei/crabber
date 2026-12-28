@@ -1,9 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Download as DownloadIcon } from "lucide-react";
+import { Download as DownloadIcon, RefreshCw } from "lucide-react";
 import { useContext } from "react";
 import { useSession } from "../../api/context";
+import type { ActivityUnit } from "../../api/generated/crabber/v1/selection_pb";
 import { Button } from "../../components/Button/Button";
 import { ContentState } from "../../components/ContentState/ContentState";
+import { IconButton } from "../../components/IconButton/IconButton";
 import { Loading, RequestError } from "../../components/RequestState";
 import { Operations } from "../capacity/Capacity";
 import { CatalogArtwork } from "../media/CatalogArtwork";
@@ -11,7 +13,7 @@ import { DownloadItem } from "./DownloadItem";
 import { RecentActivity } from "./RecentActivity";
 import { ReleaseHistory } from "./ReleaseHistory";
 import { recentDownloads } from "./recent";
-import { activityRows, groupHistory } from "./rows";
+import { activityRows, groupHistory, retryableSearches } from "./rows";
 import { useActivity } from "./useActivity";
 import { DownloadContext } from "./useDownloads";
 import { useRecent } from "./useRecent";
@@ -47,7 +49,27 @@ function RetryIndexing({ ids }: { ids: string[] }) {
   );
 }
 
+function useRetrySearch() {
+  const { api } = useSession();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (units: ActivityUnit[]) => {
+      let failed = false;
+      for (const { mediaId, acquisitionId } of units) {
+        try {
+          await api.selections.retrySearch({ mediaId, acquisitionId });
+        } catch {
+          failed = true;
+        }
+      }
+      if (failed) throw new Error("Some searches could not be restarted");
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: ["selections", "activity"] }),
+  });
+}
+
 function Queue() {
+  const search = useRetrySearch();
   const { downloadsConfigured } = useSession();
   const { snapshot, failed, retry } = useContext(DownloadContext);
   const activity = useActivity();
@@ -74,6 +96,7 @@ function Queue() {
     );
 
   const rows = activityRows(activity.data.units, snapshot.downloads, snapshot.unavailable);
+  const waiting = retryableSearches(rows);
   const { active, completed } = groupHistory(activity.data.units, activity.data.replacements, rows);
   const recent = recentDownloads(
     activity.data.units,
@@ -95,9 +118,25 @@ function Queue() {
           description="Requests and downloads will appear here as soon as they start."
         />
       )}
+      {waiting.size > 1 && (
+        <div style={{ textAlign: "end" }}>
+          <Button
+            variant="ghost"
+            pending={search.isPending && search.variables.length > 1}
+            disabled={search.isPending}
+            onClick={() => search.mutate([...waiting.values()])}
+          >
+            <RefreshCw size={16} aria-hidden /> Retry all
+          </Button>
+        </div>
+      )}
+      {search.isError && (
+        <p role="alert">Couldn’t restart every search. Check the waiting requests and try again.</p>
+      )}
       <div>
         {rows.map((row) => {
           const title = row.units[0]?.title;
+          const pending = row.units[0];
           const delayed = row.units
             .filter((unit) => unit.jellyfinDelayed)
             .map((unit) => unit.mediaId);
@@ -105,6 +144,18 @@ function Queue() {
             <DownloadItem
               key={row.key}
               {...row.item}
+              action={
+                pending &&
+                waiting.get(pending.acquisitionId) === pending && (
+                  <IconButton
+                    label={`Retry now · ${row.item.title}`}
+                    icon={RefreshCw}
+                    variant="ghost"
+                    disabled={search.isPending}
+                    onClick={() => search.mutate([pending])}
+                  />
+                )
+              }
               recovery={delayed.length > 0 && <RetryIndexing ids={delayed} />}
               artwork={title && <CatalogArtwork title={title} />}
               history={active

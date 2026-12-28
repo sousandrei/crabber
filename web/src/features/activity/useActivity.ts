@@ -18,6 +18,15 @@ export function useActivity() {
     queryFn: ({ signal }) => api.selections.listActivity({}, { signal }),
     placeholderData: (previous) => previous,
     refetchInterval: ({ state }) => {
+      // A due search can finish without a client event when no release matches.
+      const searching = state.data?.units.some(
+        (unit) =>
+          !unit.submitted &&
+          !unit.inJellyfin &&
+          unit.nextAttempt !== undefined &&
+          Number(unit.nextAttempt) * 1000 <= Date.now(),
+      );
+      if (searching) return 3000;
       const indexing = state.data?.units.some(
         (unit) => complete.has(unit.mediaId) && !unit.inJellyfin,
       );

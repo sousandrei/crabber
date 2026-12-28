@@ -10,6 +10,11 @@
   border-radius: 50%;
   cursor: pointer;
 }
+.button[data-variant="ghost"] {
+  color: var(--muted);
+  background: transparent;
+  border-color: transparent;
+}
 .button[data-disabled] {
   opacity: 0.42;
   cursor: not-allowed;
