@@ -1,4 +1,4 @@
-import { request } from "./docker.mjs";
+import { ready, request } from "./docker.mjs";
 
 const server = "http://jellyfin:8096";
 const identity =
@@ -33,12 +33,15 @@ async function setup(api, account) {
   const info = await api.get("/System/Info/Public");
   if (info.StartupWizardCompleted) return;
 
-  await api.post("/Startup/Configuration", {
-    ServerName: "Crabber development",
-    UICulture: "en-US",
-    MetadataCountryCode: "US",
-    PreferredMetadataLanguage: "en",
-  });
+  // Public server info can respond while the startup API still returns 503.
+  await ready("Jellyfin startup API", () =>
+    api.post("/Startup/Configuration", {
+      ServerName: "Crabber development",
+      UICulture: "en-US",
+      MetadataCountryCode: "US",
+      PreferredMetadataLanguage: "en",
+    }),
+  );
   await api.get("/Startup/User");
   await api.post("/Startup/User", { Name: account.username, Password: account.password });
   await api.post("/Startup/RemoteAccess", { EnableRemoteAccess: true });
@@ -107,16 +110,18 @@ async function ensureLibraries(api) {
   }
 }
 
-export async function configureJellyfin(account) {
-  const api = client();
-  await setup(api, account);
-
-  const response = await api.post("/Users/AuthenticateByName", {
+export async function signInJellyfin(account) {
+  const response = await client().post("/Users/AuthenticateByName", {
     Username: account.username,
     Pw: account.password,
   });
-  const { AccessToken } = await response.json();
-  const session = client(AccessToken);
+  const { AccessToken, ServerId, User } = await response.json();
+  return { session: client(AccessToken), serverId: ServerId, userId: User.Id };
+}
+
+export async function configureJellyfin(account) {
+  await setup(client(), account);
+  const { session } = await signInJellyfin(account);
 
   try {
     const config = await session.get("/System/Configuration");
