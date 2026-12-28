@@ -84,7 +84,7 @@ impl Database {
         Ok(())
     }
 
-    // Run before starting workers. Both clients persist ownership before submission.
+    // Run before starting workers or under the dispatch lock. Both clients persist ownership before submission.
     // Preserve uncertain submissions and replacements until the client reconciles.
     pub(crate) async fn repair_reservations(&self) -> sqlx::Result<()> {
         sqlx::query!(

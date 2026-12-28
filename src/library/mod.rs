@@ -1,7 +1,7 @@
 //! Jellyfin is authoritative for availability, never for file ownership.
 mod account;
 mod events;
-pub(crate) use events::listen;
+pub(crate) use events::{listen, recover};
 mod indexing;
 pub(crate) const INDEXING_DEADLINE: i64 = 300;
 mod matching;

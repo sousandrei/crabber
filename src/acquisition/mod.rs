@@ -197,13 +197,10 @@ impl Manager {
             let cleanup = cleanup.clone();
             async move { cleanup.expire(&job).await }
         });
-        let records = manager.db.clone();
+        let maintenance = manager.clone();
         let sweep = scheduler.register("retention_repair", move |_| {
-            let records = records.clone();
-            async move {
-                records.repair_retention().await?;
-                Ok(())
-            }
+            let maintenance = maintenance.clone();
+            async move { maintenance.repair_downloads().await }
         });
         sweep
             .ensure_recurring(

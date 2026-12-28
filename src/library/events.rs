@@ -58,7 +58,7 @@ pub(crate) async fn listen(db: &Database) {
     }
 }
 
-async fn recover(db: &Database) {
+pub(crate) async fn recover(db: &Database) {
     if let Ok(ids) = db.tracked_items().await {
         check_batches(db, &ids).await;
     }

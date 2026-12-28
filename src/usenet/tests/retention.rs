@@ -133,6 +133,25 @@ async fn pack_cleanup_rechecks_protection_history_playback_and_confirmation() ->
         "UPDATE retention_units SET completed_at=unixepoch('2024-01-01')",
         [],
     )?;
+    // Simulate a missed playback event and a lost expiry task.
+    rusqlite::Connection::open(dir.path().join("db"))?.execute_batch(
+        "DELETE FROM scheduled_jobs WHERE kind='retention';
+         UPDATE retention_units SET expires_at=NULL;",
+    )?;
+    service.repair_downloads().await?;
+    assert!(
+        db.upcoming_jobs(20)
+            .await?
+            .iter()
+            .any(|job| job.kind == "retention" && job.scope == "abc")
+    );
+    assert!(
+        db.retention_units("abc")
+            .await?
+            .iter()
+            .all(|unit| unit.expires_at.is_some())
+    );
+    assert!(service.review_cleanup(false).await.is_err());
     assert!(service.cleanup("abc", None).await.is_err());
     state.store(1, Ordering::SeqCst);
     assert!(service.review_cleanup(false).await?.is_empty());

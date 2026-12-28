@@ -21,12 +21,30 @@ struct Review {
 }
 
 impl Manager {
+    pub(crate) async fn repair_downloads(&self) -> Result<()> {
+        // A reservation can legitimately have no owner while submission is in flight.
+        {
+            let _guard = self.dispatch.lock().await;
+            self.db.repair_reservations().await?;
+        }
+        self.db.repair_retention().await?;
+        crate::library::recover(&self.db).await;
+        Ok(())
+    }
+
     async fn review(&self, job: &str) -> Result<Option<Review>> {
         let units = self.db.retention_units(job).await?;
         let Some(first) = units.first() else {
             return Ok(None);
         };
-        if units.iter().any(|u| u.expires_at.is_none()) {
+        let requester_only = matches!(
+            self.db.history.get(),
+            Some(crate::configuration::History::Requester)
+        );
+        if units
+            .iter()
+            .any(|u| u.expires_at.is_none() || (requester_only && u.requested_by.is_none()))
+        {
             return Ok(None);
         }
         let torrent = first.torrent_id.is_some();
@@ -93,9 +111,15 @@ impl Manager {
         let audience = if adult { "adult" } else { "general" };
         let jobs = self.db.cleanup_jobs(audience).await?;
         let mut candidates = Vec::new();
+        let mut incomplete = false;
         for job in jobs {
-            let Ok(Some(review)) = self.review(&job).await else {
-                continue;
+            let review = match self.review(&job).await {
+                Ok(Some(review)) => review,
+                Ok(None) => continue,
+                Err(_) => {
+                    incomplete = true;
+                    continue;
+                }
             };
             if review.history.iter().all(|(_, at)| at.is_some()) {
                 let library = self.db.library.get().context("Jellyfin unavailable")?;
@@ -104,6 +128,11 @@ impl Manager {
                 }
             }
         }
+        // Keep verified choices usable, but never report an outage as an empty library.
+        ensure!(
+            !incomplete || !candidates.is_empty(),
+            "cleanup review incomplete"
+        );
         Ok(candidates)
     }
 
