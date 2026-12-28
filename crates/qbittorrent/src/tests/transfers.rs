@@ -320,3 +320,33 @@ async fn removal_checks_the_manifest_and_verifies_absence_before_retrying() {
     client.remove(&current, destination()).await.unwrap();
     assert_eq!(count.load(Ordering::Relaxed), 1);
 }
+
+#[tokio::test]
+async fn metadata_recheck_accepts_only_the_original_magnet() {
+    for same in [true, false] {
+        let pending = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let app = Router::new().route(
+            "/proxy/api/v2/torrents/fetchMetadata",
+            post(move |body: String| {
+                let first = pending.swap(false, std::sync::atomic::Ordering::Relaxed);
+                async move {
+                    assert!(body.contains(HASH));
+                    if first {
+                        return (StatusCode::ACCEPTED, format!(r#"{{"hash":"{HASH}"}}"#));
+                    }
+                    let hash = if same { HASH } else { "f123456789abcdef0123456789abcdef01234567" };
+                    (StatusCode::OK, format!(r#"{{"hash":"{hash}","info":{{"length":90,"files":[{{"path":"episode.mkv","length":90}}]}}}}"#))
+                }
+            }),
+        );
+        let client = serve(app, Credentials::ApiKey("fixture".into())).await;
+        let inspected = client
+            .await_magnet(&format!("magnet:?xt=urn:btih:{HASH}"))
+            .await;
+        if same {
+            assert!(matches!(inspected, Ok(Inspection::Ready(meta)) if meta.hash()==HASH));
+        } else {
+            assert!(matches!(inspected, Err(Error::InvalidResponse)));
+        }
+    }
+}

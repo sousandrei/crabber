@@ -39,45 +39,90 @@ impl Progress {
 }
 
 impl Manager {
-    async fn prepare(&self, item: &Candidate, wanted: &Wanted<'_>) -> Option<Payload> {
+    async fn prepare(
+        &self,
+        item: &Candidate,
+        wanted: &Wanted<'_>,
+    ) -> Result<Payload, &'static str> {
         match item.protocol() {
             Protocol::Torrent => {
-                let client = &self.torrents.as_ref()?.client;
-                let link = item.resolve().await.ok()?;
+                let client = &self
+                    .torrents
+                    .as_ref()
+                    .ok_or("torrent client unavailable")?
+                    .client;
+                let link = item.resolve().await.map_err(|_| "link resolution failed")?;
                 let metadata = if link.starts_with("magnet:?") {
-                    match client.inspect_magnet(&link).await.ok()? {
+                    tracing::info!(indexer = item.source(), "requesting magnet metadata");
+                    match client
+                        .await_magnet(&link)
+                        .await
+                        .map_err(|_| "magnet inspection failed")?
+                    {
                         qbittorrent::Inspection::Ready(meta) => meta,
-                        qbittorrent::Inspection::Pending { .. } => return None,
+                        qbittorrent::Inspection::Pending { .. } => {
+                            return Err("magnet metadata still pending");
+                        }
                     }
                 } else {
-                    client
-                        .inspect_file(item.download(&link).await.ok()?)
+                    let bytes = item
+                        .download(&link)
                         .await
-                        .ok()?
+                        .map_err(|_| "torrent file unavailable")?;
+                    client
+                        .inspect_file(bytes)
+                        .await
+                        .map_err(|_| "torrent inspection failed")?
                 };
+
                 // Never change file priorities on an existing pack or reserve it twice.
-                if self.db.torrent(metadata.hash()).await.ok()?.is_some()
-                    || client.lookup(metadata.hash()).await.ok()?.is_some()
+                if self
+                    .db
+                    .torrent(metadata.hash())
+                    .await
+                    .map_err(|_| "ownership check failed")?
+                    .is_some()
+                    || client
+                        .lookup(metadata.hash())
+                        .await
+                        .map_err(|_| "torrent lookup failed")?
+                        .is_some()
                 {
-                    return None;
+                    return Err("torrent already present");
                 }
+
                 let s = item.settings();
-                let limits = qbittorrent::Seeding::new(s.ratio, s.minutes, s.inactive).ok()?;
-                Some(Payload::Torrent(
-                    Plan::prepare(metadata, wanted)
-                        .ok()?
-                        .with_source_limits(limits),
-                ))
+                let limits = qbittorrent::Seeding::new(s.ratio, s.minutes, s.inactive)
+                    .map_err(|_| "invalid seeding limits")?;
+                let plan = Plan::prepare(metadata, wanted).map_err(|_| "file selection failed")?;
+                Ok(Payload::Torrent(plan.with_source_limits(limits)))
             }
             Protocol::Usenet => {
-                self.usenet.as_ref()?.check().await.ok()?;
-                let data = item.download(&item.details().link).await.ok()?;
+                self.usenet
+                    .as_ref()
+                    .ok_or("Usenet client unavailable")?
+                    .check()
+                    .await
+                    .map_err(|_| "Usenet client check failed")?;
+                let data = item
+                    .download(&item.details().link)
+                    .await
+                    .map_err(|_| "NZB unavailable")?;
                 if !znab::valid_nzb(&data) {
-                    return None;
+                    return Err("invalid NZB");
                 }
-                Some(Payload::Nzb(data))
+                Ok(Payload::Nzb(data))
             }
         }
+    }
+
+    async fn prepare_match(&self, item: &Candidate, wanted: &Wanted<'_>) -> Option<Payload> {
+        self.prepare(item, wanted)
+            .await
+            .inspect_err(|reason| {
+                tracing::info!(indexer = item.source(), reason, "skipping matching release");
+            })
+            .ok()
     }
 
     async fn free(&self, protocol: Protocol) -> Result<i64, Error> {
@@ -344,6 +389,12 @@ impl Manager {
                 swap = Some(plan);
             }
         }
+        tracing::info!(
+            acquisition = id,
+            results = releases.len(),
+            matches = ranked.len(),
+            "release search finished"
+        );
         Ok(Some((ranked, swap)))
     }
 
@@ -355,6 +406,7 @@ impl Manager {
         current: Option<&Transfer>,
         observed: (bool, u64),
     ) -> Result<(), Error> {
+        tracing::info!(acquisition = id, "searching indexers");
         let results = self.search(req).await;
         state.incomplete_search = results.timed_out || !results.errors.is_empty();
         state.shortage = None;
@@ -379,7 +431,7 @@ impl Manager {
             {
                 continue;
             }
-            let Some(payload) = self.prepare(&candidate, &wanted).await else {
+            let Some(payload) = self.prepare_match(&candidate, &wanted).await else {
                 state.unavailable_matches += 1;
                 continue;
             };
@@ -437,6 +489,7 @@ impl Manager {
             let submitted = self
                 .submit(payload, &req.query.title, &wanted, plan)
                 .await?;
+            tracing::info!(acquisition = id, submitted, "download submission finished");
             if submitted || self.db.current_transfer(id).await?.is_some() {
                 return Ok(());
             }

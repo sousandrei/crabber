@@ -130,6 +130,29 @@ impl Client {
         }
     }
 
+    /// Give qBittorrent a short window to resolve a magnet without starting a transfer.
+    ///
+    /// # Errors
+    /// Reports inspection failures or a change of identity between responses.
+    pub async fn await_magnet(&self, magnet: &str) -> Result<Inspection, Error> {
+        let first = self.inspect_magnet(magnet).await?;
+        let Inspection::Pending { hash } = first else {
+            return Ok(first);
+        };
+
+        for seconds in [1, 2, 4, 8] {
+            tokio::time::sleep(std::time::Duration::from_secs(seconds)).await;
+            match self.inspect_magnet(magnet).await? {
+                Inspection::Ready(meta) if hash.eq_ignore_ascii_case(meta.hash()) => {
+                    return Ok(Inspection::Ready(meta));
+                }
+                Inspection::Pending { hash: other } if hash.eq_ignore_ascii_case(&other) => {}
+                _ => return Err(Error::InvalidResponse),
+            }
+        }
+        Ok(Inspection::Pending { hash })
+    }
+
     /// Request magnet metadata only. A pending result never starts a payload transfer.
     ///
     /// # Errors
