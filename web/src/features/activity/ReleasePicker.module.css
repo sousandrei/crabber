@@ -28,6 +28,11 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+.option .warning,
+.summary .warning {
+  color: var(--warning);
+  font-weight: 550;
+}
 .option:disabled {
   cursor: default;
   color: var(--muted);
